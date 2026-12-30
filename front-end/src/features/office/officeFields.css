@@ -1,0 +1,140 @@
+.co-options,
+.co-input-stack,
+.co-office .co-visit-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+.co .co-options label,
+.co .co-visit-actions button {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 56px;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--stroke);
+  border-radius: 16px;
+  background: var(--surface);
+  font-size: 16px;
+  cursor: pointer;
+}
+.co .co-options .co-icon {
+  color: var(--green);
+}
+.co .co-options input:is([type="radio"], [type="checkbox"]) {
+  margin: 0 0 0 auto;
+  width: 21px;
+  height: 21px;
+  min-height: 21px;
+  flex: none;
+  cursor: pointer;
+  accent-color: var(--green);
+}
+.co .co-options label:has(:checked) {
+  border-color: var(--green);
+  color: var(--green);
+  background: var(--mint);
+}
+.co .co-options label:has(:focus-visible) {
+  outline: 3px solid #dc9b33;
+  outline-offset: 3px;
+}
+.co .co-options.co-weekdays {
+  grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
+  gap: 8px;
+}
+.co .co-weekdays label:has(input) {
+  padding: 11px 12px;
+  min-height: 48px;
+}
+.co .co-input-stack input,
+.co .co-input-stack select,
+.co .co-options input {
+  max-width: 100%;
+}
+.co .co-input-stack textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+.co .co-warning {
+  background: var(--cream);
+  color: var(--gold);
+  padding: 12px 14px;
+  border-radius: 14px;
+  font-size: 14px;
+}
+.co .co-info-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.co .co-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--stroke);
+  overflow-wrap: anywhere;
+}
+.co .co-block span {
+  max-width: 100%;
+}
+.co .co-visit-actions,
+.co-office .co-config {
+  max-width: 650px;
+}
+.co-office .co-config > header {
+  gap: 10px;
+}
+.co-office .co-config .co-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.co-office .co-config details > summary {
+  cursor: pointer;
+  line-height: 44px;
+  font-weight: 600;
+  color: var(--green);
+}
+.co .co-appointments-date {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.co .co-pick label {
+  gap: 12px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.co .co-pick .co-initials {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  background: var(--mint);
+  color: var(--green);
+  border-radius: 50%;
+  font: 500 17px var(--serif);
+}
+.co .co-pick label:has(:checked) .co-initials {
+  color: var(--surface);
+  background: var(--green);
+}
+.co .co-pick .muted {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
+.co .co-empty [role="status"] {
+  color: var(--ink);
+  margin-block: 12px 6px;
+  font-size: 17px;
+  font-weight: 600;
+}

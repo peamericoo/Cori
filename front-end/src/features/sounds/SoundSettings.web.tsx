@@ -1,9 +1,17 @@
 import { useSyncExternalStore } from "react";
+import { owlCall } from "./owl";
+import { Info } from "../office/Flow.web";
 import { Icon } from "../office/ui.web";
 import { cue, readSound, setLevel, subscribeSound, switchSound } from "./cues";
 import "./sound.css";
 
-export function SoundSettings({ compact = false }: { compact?: boolean }) {
+export function SoundSettings({
+  compact = false,
+  inline = false,
+}: {
+  compact?: boolean;
+  inline?: boolean;
+}) {
   const { enabled, level, unavailable } = useSyncExternalStore(
     subscribeSound,
     readSound,
@@ -32,8 +40,7 @@ export function SoundSettings({ compact = false }: { compact?: boolean }) {
     );
   return (
     <section aria-label="Sons da Cori" className="co-sound">
-      <h2>Sons da Cori</h2>
-      <p>Só nesta sessão, com o app aberto.</p>
+      {!inline && <strong>Sons da Cori</strong>}
       <div>
         {toggle}
         <button type="button" onClick={() => void cue("saved", true)} disabled={!level}>
@@ -41,18 +48,35 @@ export function SoundSettings({ compact = false }: { compact?: boolean }) {
           Ouvir prévia
         </button>
       </div>
-      <label>
-        Volume
-        <input
-          type="range"
-          min="0"
-          max="100"
-          step="5"
-          value={level}
-          onChange={(e) => setLevel(e.target.valueAsNumber)}
-        />
-        <span>{level}%</span>
-      </label>
+      <button
+        type="button"
+        disabled={!level}
+        onClick={() => {
+          if (!enabled) switchSound(true);
+          void owlCall();
+        }}
+      >
+        <Icon name="musical-notes-outline" />
+        {enabled ? "Ouvir a Cori" : "Ativar e ouvir a Cori"}
+      </button>
+      <div style={{ alignItems: "center" }}>
+        <label style={{ flex: 1, minWidth: 160 }}>
+          Volume
+          <input
+            type="range"
+            min="0"
+            max="100"
+            step="5"
+            value={level}
+            onChange={(e) => setLevel(e.target.valueAsNumber)}
+          />
+          <span>{level}%</span>
+        </label>
+        <Info label="Sobre os sons">
+          Os sons duram só nesta sessão, com o app aberto. Você pode ouvir uma prévia antes de
+          ativar.
+        </Info>
+      </div>
       {problem}
     </section>
   );

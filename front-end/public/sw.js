@@ -57,20 +57,56 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
-// Do not trust push payload text, URLs, identifiers or images on a shared lock screen.
+// A push can carry one opaque delivery reference. Never render text or navigate to a URL
+// from the message. Authorization and the real destination come from the authenticated inbox.
+function delivery(value) {
+  return typeof value === "string" && /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(value)
+    ? value.toLowerCase()
+    : "inbox";
+}
+
 self.addEventListener("push", (event) => {
+  let notice = "inbox";
+  try {
+    const message = event.data?.json();
+    if (message?.kind === "refresh") notice = delivery(message.notice);
+  } catch {
+    // An empty or obsolete payload is just a request to check the inbox.
+  }
   event.waitUntil(
     self.registration.showNotification("Cori", {
       body: "Você tem uma atualização no Cori.",
       icon: "/icons/cori-192.png",
       lang: "pt-BR",
-      tag: "cori-update",
+      tag: "cori-" + notice,
+      data: { notice },
     }),
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  // A fresh navigation always crosses the login/identity boundary. Never target a stale view.
-  event.waitUntil(self.clients.openWindow("/"));
+  const notice = delivery(event.notification.data?.notice);
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window" });
+      for (const tab of windows) {
+        const url = new URL(tab.url);
+        if (
+          url.origin !== self.location.origin ||
+          !/^\/(?:psicologo\/|paciente\/portal|entrar)/.test(url.pathname)
+        )
+          continue;
+        try {
+          await tab.focus();
+          tab.postMessage({ type: "cori:pending", notice });
+          return;
+        } catch {
+          /* Browser may require opening a fresh window. */
+        }
+      }
+      // The fragment stays off HTTP logs. The entry script removes it before the router runs.
+      await self.clients.openWindow("/#aviso=" + notice);
+    })(),
+  );
 });

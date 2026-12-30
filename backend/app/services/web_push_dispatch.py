@@ -1,5 +1,6 @@
 """Opt-in Web Push. Simulation is read-only and never opens a provider connection."""
 
+import json
 import re
 from datetime import UTC, datetime
 from os import getenv
@@ -131,7 +132,7 @@ def _send(
             transport.max_redirects = 0
             response = webpush(
                 subscription_info=sub.model_dump(include={"endpoint", "keys"}),
-                data='{"kind":"refresh"}',
+                data=json.dumps({"kind": "refresh", "notice": str(delivery)}),
                 vapid_private_key=config[0],
                 vapid_claims={"sub": config[1]},
                 requests_session=transport,

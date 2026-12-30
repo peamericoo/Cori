@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { Info } from "../office/Flow.web";
 import { Failure, Icon, useResource, useSubmit } from "../office/ui.web";
 import { request } from "./api";
 import { webKey } from "./model";
@@ -31,10 +32,7 @@ function ReminderChoice({ token }: { token: string }) {
   if (!data) return <p>Consultando preferências…</p>;
   return (
     <section className="pt-stack">
-      <p>
-        Se o consultório habilitar os lembretes, você poderá receber um aviso discreto antes da
-        consulta. O horário de entrega depende da conexão e do aparelho.
-      </p>
+      <p>Os lembretes dependem do consultório e da conexão.</p>
       <button
         type="button"
         disabled={busy}
@@ -164,11 +162,7 @@ export function PushSettings({
   }
   return (
     <section className="cori-push" style={{ display: "grid", gap: 12 }}>
-      <h3>Avisos neste aparelho</h3>
-      <p>
-        O alerta mostra apenas que há uma atualização no Cori. Para ver detalhes, entre na sua
-        conta.
-      </p>
+      {!patient && <strong>Avisos neste aparelho</strong>}
       {status.error ? (
         <Failure message={status.error} again={status.retry} />
       ) : !status.data ? (
@@ -177,10 +171,19 @@ export function PushSettings({
         <>
           {unavailable && <p>{unavailable}</p>}
           {(enabled || !unavailable) && (
-            <button type="button" onClick={toggle} disabled={busy}>
-              <Icon name={enabled ? "notifications-off-outline" : "notifications-outline"} />
-              {enabled ? "Desativar neste aparelho" : "Permitir avisos neste aparelho"}
-            </button>
+            <>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <p>O alerta mostra só que há uma atualização.</p>
+                <Info label="Privacidade dos avisos">
+                  O nome Cori pode aparecer na tela bloqueada. Para abrir uma pendência, entre na
+                  sua conta.
+                </Info>
+              </div>
+              <button type="button" onClick={toggle} disabled={busy}>
+                <Icon name={enabled ? "notifications-off-outline" : "notifications-outline"} />
+                {enabled ? "Desativar neste aparelho" : "Permitir avisos neste aparelho"}
+              </button>
+            </>
           )}
         </>
       )}

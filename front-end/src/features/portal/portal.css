@@ -294,3 +294,190 @@
 .pt .pt-month [aria-current="date"] {
   box-shadow: inset 0 0 0 2px var(--green);
 }
+
+/* One task at a time, in the normal scrolling area above the guide. */
+.co.pt [hidden] {
+  display: none !important;
+}
+.co.pt .pt-content h1 {
+  font-size: clamp(27px, 7.6vw, 38px);
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.co.pt .pt-content h1:focus {
+  outline: none;
+}
+.co.pt > header {
+  gap: 4px;
+}
+.co.pt > header > .pt-row {
+  gap: 3px;
+}
+.co.pt .pt-help {
+  padding: 0;
+}
+.co.pt .pt-help .co-mark {
+  gap: 5px;
+  font-size: 27px;
+}
+.pt-speech strong {
+  display: block;
+  font: 500 clamp(19px, 5vw, 23px)/1.25 var(--serif);
+  margin-bottom: 4px;
+}
+.pt-guide {
+  max-height: 48dvh;
+  overflow-y: auto;
+}
+.pt .pt-scene time {
+  display: block;
+  font:
+    600 clamp(32px, 9vw, 42px)/1.15 system-ui,
+    sans-serif;
+  letter-spacing: -0.045em;
+  margin: 3px 0;
+  font-variant-numeric: tabular-nums;
+}
+.pt-scene time span {
+  font-size: 0.62em;
+  letter-spacing: -0.025em;
+  font-weight: 450;
+}
+.pt .pt-list,
+.pt .pt-question,
+.pt .pt-schedule {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+}
+.co.pt .pt-item {
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  border: 1px solid var(--stroke);
+  border-radius: 18px;
+  color: var(--ink);
+  gap: 14px;
+}
+.pt-item > span:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  font-weight: 600;
+}
+.co.pt .pt-item small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.co.pt .pt-item .co-icon:first-child {
+  color: var(--green);
+  border-radius: 50%;
+  padding: 10px;
+  background: var(--mint);
+}
+.pt-profile {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.co.pt .pt-profile strong {
+  font-size: 17px;
+}
+.pt-profile p {
+  font-size: 14px;
+}
+.pt .pt-stack .cori-push {
+  border: 0;
+}
+.pt .pt-stack .co-appearance,
+.pt .pt-stack .co-sound {
+  margin: 0;
+  padding: 8px 0;
+  border: 0;
+}
+.pt .pt-question progress {
+  accent-color: var(--green);
+  width: 100%;
+  height: 6px;
+}
+.pt .pt-question input,
+.pt .pt-question textarea,
+.pt .pt-question select {
+  min-height: 52px;
+  max-width: 100%;
+}
+.pt .pt-question input[type="checkbox"] {
+  min-height: 20px;
+}
+.pt .pt-question label {
+  gap: 12px;
+  cursor: pointer;
+  min-height: 48px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.pt-check .co-recap dd,
+.pt-instructions {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.co.pt .pt-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  overflow-x: visible;
+  padding-inline: 0;
+}
+.co.pt .pt-days button {
+  padding-inline: 6px;
+}
+.co.pt .pt-days button[aria-pressed="true"],
+.co.pt .pt-times button[aria-pressed="true"] {
+  background: var(--green);
+  color: var(--surface);
+}
+@media (max-width: 365px) {
+  .co.pt > header {
+    padding-inline: 10px;
+  }
+  .co.pt .pt-help .co-mark {
+    font-size: 23px;
+    gap: 2px;
+  }
+  .co.pt .pt-help .co-emblem {
+    width: 32px;
+  }
+  .co.pt .pt-indicator {
+    gap: 3px;
+    font-size: 11px;
+  }
+  .co.pt .pt-question .pt-row button {
+    padding-inline: 8px;
+  }
+}
+.co.pt > nav:has(.pt-call) {
+  grid-template-columns: 1fr 1.2fr 1.27fr 1fr 1fr 46px;
+}
+.co.pt > nav button.pt-call {
+  padding: 0;
+  align-self: center;
+  min-height: 46px;
+  background: var(--cream);
+  border-radius: 50%;
+}
+@media (max-width: 365px) {
+  .co.pt > nav:has(.pt-call) button {
+    letter-spacing: -0.03em;
+    font-size: 10.8px;
+  }
+}

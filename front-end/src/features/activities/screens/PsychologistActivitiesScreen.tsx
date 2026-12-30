@@ -9,10 +9,21 @@ import {
   useRef,
   useState,
 } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Text, View } from "react-native";
 
-import { shellStyles } from "../../../shared/ui/shellStyles";
-import { typographyContract } from "../../../shared/ui/typography";
+import {
+  Button,
+  Field,
+  Flow,
+  Message,
+  Page,
+  People,
+  Section,
+  Summary,
+  ui,
+} from "../../../shared/ui/ClassicFlow";
+import { DateField } from "../../../shared/ui/ClassicDate";
+import { takeOfficeTarget } from "../../../shared/officeTarget";
 import { useNotificationsStore } from "../../notifications/hooks/useNotificationsStore";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
 import { authStore } from "../../auth/store/authStore";
@@ -27,6 +38,8 @@ import {
   type ActivityTemplatesApiClient,
 } from "../api/activityTemplatesApiClient";
 import type {
+  ActivityDetail,
+  ActivityStatus,
   ActivityRecurrenceRule,
   ActivityTemplateAssignPayload,
   ActivityTemplateCreatePayload,
@@ -34,7 +47,7 @@ import type {
   ActivityType,
   TemplateSendMode,
 } from "../api/types";
-import type { ActivitiesApiClient } from "../api/activitiesApiClient";
+import { createActivitiesApiClient, type ActivitiesApiClient } from "../api/activitiesApiClient";
 
 type WorkspaceIntent = "activity" | "document";
 type ComposerStep =
@@ -117,6 +130,7 @@ interface SubmitFeedback {
   message: string;
 }
 
+const activitiesApiClient = createActivitiesApiClient();
 const templatesApiClient = createActivityTemplatesApiClient();
 const patientsApiClient = createPatientsApiClient();
 
@@ -151,7 +165,7 @@ const WEEKDAY_OPTIONS: Array<{ value: number; label: string }> = [
   { value: 3, label: "Qua" },
   { value: 4, label: "Qui" },
   { value: 5, label: "Sex" },
-  { value: 6, label: "Sab" },
+  { value: 6, label: "Sáb" },
   { value: 0, label: "Dom" },
 ];
 
@@ -169,19 +183,19 @@ const ACTIVITY_TYPE_OPTIONS: Array<{
   },
   {
     value: "guided_meditation",
-    label: "Meditacao guiada",
+    label: "Meditação guiada",
     iconName: "leaf-outline",
-    description: "Pratica guiada para respiracao e foco.",
+    description: "Prática de respiração e foco.",
   },
   {
     value: "habit",
-    label: "Habito",
+    label: "Hábito",
     iconName: "repeat-outline",
-    description: "Rotina terapeutica com repeticao estruturada.",
+    description: "Rotina com repetição.",
   },
   {
     value: "document_reading",
-    label: "Leitura/documento",
+    label: "Leitura ou documento",
     iconName: "document-text-outline",
     description: "Leitura, material externo ou link de apoio.",
   },
@@ -258,7 +272,14 @@ function isTimeValid(value: string): boolean {
   const hour = Number.parseInt(hourRaw, 10);
   const minute = Number.parseInt(minuteRaw, 10);
 
-  return Number.isFinite(hour) && Number.isFinite(minute) && hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
+  return (
+    Number.isFinite(hour) &&
+    Number.isFinite(minute) &&
+    hour >= 0 &&
+    hour <= 23 &&
+    minute >= 0 &&
+    minute <= 59
+  );
 }
 
 function toLocalDate(dateKey: string, timeKey: string): Date | null {
@@ -279,7 +300,11 @@ function toLocalDate(dateKey: string, timeKey: string): Date | null {
     0,
   );
 
-  if (Number.isNaN(parsed.getTime())) {
+  if (
+    Number.isNaN(parsed.getTime()) ||
+    toDateKey(parsed) !== dateKey ||
+    toTimeKey(parsed) !== timeKey
+  ) {
     return null;
   }
   return parsed;
@@ -296,7 +321,7 @@ function toIsoFromDateAndTime(dateKey: string, timeKey: string): string | null {
 function toFriendlyDate(isoDate: string): string {
   const parsed = new Date(isoDate);
   if (Number.isNaN(parsed.getTime())) {
-    return "Data invalida";
+    return "Data inválida";
   }
   return parsed.toLocaleString("pt-BR");
 }
@@ -393,34 +418,43 @@ function normalizeQueuePayload(value: unknown): PendingQueueItem[] {
   return queue;
 }
 
-function resolveStepQuestion(step: ComposerStep): string {
-  switch (step) {
-    case "intent":
-      return "Que atividade deseja criar agora?";
-    case "title":
-      return "Qual o titulo da atividade?";
-    case "description":
-      return "Deseja adicionar uma descricao? (opcional)";
-    case "instructions":
-      return "Quais instrucoes serao enviadas para o paciente?";
-    case "resource":
-      return "Deseja incluir documento, link ou video para apoio?";
-    case "patient":
-      return "Para qual paciente devemos atribuir este conteudo?";
-    case "due":
-      return "Quer definir um prazo para conclusao?";
-    case "recurrence":
-      return "Esta atividade possui recorrencia?";
-    case "send":
-      return "Deseja enviar agora ou agendar?";
-    case "confirm":
-      return "Confirma criacao, armazenamento e atribuicao?";
-    case "result":
-      return "Resultado do fluxo";
-    default:
-      return "Fluxo de criacao";
-  }
-}
+const activityStatus: Record<ActivityStatus, string> = {
+  scheduled: "Agendada",
+  assigned: "Enviada",
+  opened: "Aberta",
+  in_progress: "Em andamento",
+  paused: "Pausada",
+  completed: "Concluída",
+  canceled: "Cancelada",
+  overdue: "Em atraso",
+};
+const questions: Record<ComposerStep, [string, string]> = {
+  intent: ["Que tipo de atividade?", "Escolha uma tarefa, meditação, hábito ou leitura."],
+  title: ["Como se chama a atividade?", "O título aparece para o paciente e na lista de modelos."],
+  description: ["Qual é o objetivo?", "O paciente verá esta descrição."],
+  instructions: ["Como realizar a atividade?", "Prefira passos simples e breves."],
+  resource: [
+    "Quer incluir um material?",
+    "Cole o endereço de um material que o paciente possa acessar.",
+  ],
+  patient: ["Quem vai receber?", "Escolha uma pessoa e confira o nome antes de enviar."],
+  due: ["Qual é o prazo?", "A data usa o horário deste aparelho."],
+  recurrence: [
+    "Quando a atividade se repete?",
+    "O intervalo define a próxima data após a conclusão. Os dias preferidos ficam registrados no modelo.",
+  ],
+  send: ["Quando enviar?", "O envio deve acontecer antes do prazo de conclusão."],
+  confirm: [
+    "Confira a atividade",
+    "A confirmação salva o modelo e atribui a atividade à pessoa escolhida.",
+  ],
+  result: ["Resultado", "Você pode acompanhar a atividade pelos avisos."],
+};
+const recurrenceLabels: Record<ActivityRecurrenceRule, string> = {
+  none: "Não repetir",
+  daily: "Diariamente",
+  weekly: "Semanalmente",
+};
 
 function parseTemplateToDraft(
   template: ActivityTemplateListItem,
@@ -463,49 +497,8 @@ function parseTemplateToDraft(
   };
 }
 
-function StepTag({ text }: { text: string }) {
-  return (
-    <View style={styles.stepTag}>
-      <Text style={styles.stepTagText}>{text}</Text>
-    </View>
-  );
-}
-
-function normalizeTextSearch(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-}
-
-function patientInitials(fullName: string): string {
-  const tokens = fullName
-    .trim()
-    .split(/\s+/)
-    .filter((token) => token.length > 0)
-    .slice(0, 2)
-    .map((token) => token[0]?.toUpperCase() ?? "");
-  if (tokens.length === 0) {
-    return "P";
-  }
-  return tokens.join("");
-}
-
-function patientSummary(patient: PatientListItem): string {
-  if (patient.preferredName !== null && patient.preferredName.trim().length > 0) {
-    return `Nome preferido: ${patient.preferredName}`;
-  }
-  if (patient.phone !== null && patient.phone.trim().length > 0) {
-    return `Contato: ${patient.phone}`;
-  }
-  if (patient.email !== null && patient.email.trim().length > 0) {
-    return `Contato: ${patient.email}`;
-  }
-  return "Perfil pronto para atribuicao.";
-}
-
 export function PsychologistActivitiesScreen({
+  apiClient = activitiesApiClient,
   templatesClient = templatesApiClient,
   patientsClient = patientsApiClient,
 }: PsychologistActivitiesScreenProps) {
@@ -533,7 +526,20 @@ export function PsychologistActivitiesScreen({
 
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-  const [patientSearchText, setPatientSearchText] = useState("");
+  const userId = useAuthStore((state) => state.profile?.userId ?? "");
+  const [selectedActivity, selectActivity] = useState<ActivityDetail | null>(null);
+  const submitting = useRef(false);
+  useEffect(() => {
+    if (!userId || !accessToken) return;
+    const target = takeOfficeTarget(userId, "activity");
+    if (!target) return;
+    void apiClient
+      .getActivity(accessToken, target)
+      .then((item) => {
+        if (item.id === target) selectActivity(item);
+      })
+      .catch(() => setError("Atividade indisponível."));
+  }, [userId, accessToken, apiClient]);
 
   const queueProcessingRef = useRef(false);
   const lastHandledRealtimeNotificationIdRef = useRef<string | null>(null);
@@ -543,7 +549,7 @@ export function PsychologistActivitiesScreen({
   const runWithTokenRetry = useCallback(
     async <TResult,>(operation: (token: string) => Promise<TResult>): Promise<TResult> => {
       if (accessToken === null) {
-        throw new Error("Sessao expirada. Entre novamente.");
+        throw new Error("Sessão expirada. Entre novamente.");
       }
 
       try {
@@ -557,12 +563,12 @@ export function PsychologistActivitiesScreen({
           await authStore.actions.refreshSession();
         } catch {
           await authStore.actions.logout();
-          throw new Error("Sessao expirada. Entre novamente para continuar.");
+          throw new Error("Sessão expirada. Entre novamente para continuar.");
         }
 
         const refreshedToken = authStore.getState().tokens?.accessToken ?? null;
         if (refreshedToken === null) {
-          throw new Error("Sessao expirada. Entre novamente para continuar.");
+          throw new Error("Sessão expirada. Entre novamente para continuar.");
         }
 
         return operation(refreshedToken);
@@ -597,8 +603,8 @@ export function PsychologistActivitiesScreen({
           [...templatesResult].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)),
         );
       });
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Falha ao carregar workspace.");
+    } catch {
+      setError("Não foi possível carregar as atividades.");
     } finally {
       setIsLoading(false);
     }
@@ -684,18 +690,6 @@ export function PsychologistActivitiesScreen({
   }, [pendingQueue, queueHydrated]);
 
   useEffect(() => {
-    if (patients.length === 0) {
-      return;
-    }
-
-    if (draft.patientId.length > 0 && patients.some((item) => item.id === draft.patientId)) {
-      return;
-    }
-
-    setDraft((current) => ({ ...current, patientId: patients[0]?.id ?? "" }));
-  }, [draft.patientId, patients]);
-
-  useEffect(() => {
     if (
       latestNotification === null ||
       latestNotification.eventType === null ||
@@ -726,11 +720,17 @@ export function PsychologistActivitiesScreen({
     let completed = 0;
     const nextQueue: PendingQueueItem[] = [];
 
-    for (const item of pendingQueue) {
+    for (const queued of pendingQueue) {
+      const item = { ...queued };
       try {
         await runWithTokenRetry(async (token) => {
           if (item.kind === "create_and_assign") {
-            const createdTemplate = await templatesClient.createTemplate(token, item.templatePayload);
+            const createdTemplate = await templatesClient.createTemplate(
+              token,
+              item.templatePayload,
+            );
+            item.templateId = createdTemplate.id;
+            item.kind = "update_and_assign";
             await templatesClient.assignTemplate(
               token,
               createdTemplate.id,
@@ -741,7 +741,7 @@ export function PsychologistActivitiesScreen({
           }
 
           if (item.templateId === null) {
-            throw new Error("Item da fila sem template para atualizacao.");
+            throw new Error("Item da fila sem template para atualização.");
           }
 
           await templatesClient.updateTemplate(token, item.templateId, item.templatePayload);
@@ -760,11 +760,7 @@ export function PsychologistActivitiesScreen({
           continue;
         }
 
-        setError(
-          requestError instanceof Error
-            ? `Item removido da fila: ${requestError.message}`
-            : "Item removido da fila por erro invalido.",
-        );
+        setError("Um envio não foi aceito. Revise a atividade antes de repetir.");
       }
     }
 
@@ -773,12 +769,18 @@ export function PsychologistActivitiesScreen({
       await loadWorkspace();
     }
 
-    setPendingQueue(nextQueue);
+    setPendingQueue((current) => [
+      ...nextQueue,
+      ...current.filter((item) => !pendingQueue.some((old) => old.id === item.id)),
+    ]);
     queueProcessingRef.current = false;
   }, [accessToken, loadWorkspace, pendingQueue, runWithTokenRetry, templatesClient]);
 
   useEffect(() => {
-    void flushPendingQueue();
+    if (typeof window === "undefined") return;
+    const retry = () => void flushPendingQueue();
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
   }, [flushPendingQueue]);
 
   const stepIndex = useMemo(() => {
@@ -796,60 +798,45 @@ export function PsychologistActivitiesScreen({
     [editingTemplateId, templates],
   );
 
-  const filteredPatients = useMemo(() => {
-    const query = normalizeTextSearch(patientSearchText);
-    if (query.length === 0) {
-      return patients;
-    }
-
-    return patients.filter((patient) => {
-      const candidates = [
-        patient.fullName,
-        patient.preferredName ?? "",
-        patient.email ?? "",
-        patient.phone ?? "",
-      ];
-      return candidates.some((candidate) => normalizeTextSearch(candidate).includes(query));
-    });
-  }, [patientSearchText, patients]);
-
   const openNewComposer = useCallback(() => {
-    const firstPatientId = patients[0]?.id ?? draft.patientId;
+    const firstPatientId = "";
     setEditingTemplateId(null);
     setComposerErrors({});
     setSubmitFeedback({ status: "idle", title: "", message: "" });
-    setPatientSearchText("");
+
     setDraft(createDefaultDraft(firstPatientId));
     setCurrentStep("intent");
     setIsComposerVisible(true);
     setInfo(null);
     setError(null);
-  }, [draft.patientId, patients]);
+  }, []);
 
-  const openTemplateComposer = useCallback(
-    (template: ActivityTemplateListItem) => {
-      const firstPatientId = patients[0]?.id ?? draft.patientId;
-      setDraft(parseTemplateToDraft(template, firstPatientId));
-      setEditingTemplateId(template.id);
-      setCurrentStep("title");
-      setComposerErrors({});
-      setSubmitFeedback({ status: "idle", title: "", message: "" });
-      setPatientSearchText("");
-      setIsComposerVisible(true);
-      setInfo(`Template "${template.title}" pronto para ajuste e atribuicao.`);
-      setError(null);
-    },
-    [draft.patientId, patients],
-  );
+  const openTemplateComposer = useCallback((template: ActivityTemplateListItem) => {
+    const firstPatientId = "";
+    setDraft(parseTemplateToDraft(template, firstPatientId));
+    setEditingTemplateId(template.id);
+    setCurrentStep("title");
+    setComposerErrors({});
+    setSubmitFeedback({ status: "idle", title: "", message: "" });
+
+    setIsComposerVisible(true);
+    setInfo(null);
+    setError(null);
+  }, []);
 
   const closeComposer = useCallback(() => {
     setIsComposerVisible(false);
+    setEditingTemplateId(null);
+    setDraft(createDefaultDraft(""));
+    setCurrentStep("intent");
     setComposerErrors({});
-    setPatientSearchText("");
   }, []);
 
   const updateDraft = useCallback(
-    <TKey extends keyof ActivitiesComposerDraft>(key: TKey, value: ActivitiesComposerDraft[TKey]) => {
+    <TKey extends keyof ActivitiesComposerDraft>(
+      key: TKey,
+      value: ActivitiesComposerDraft[TKey],
+    ) => {
       setDraft((current) => ({ ...current, [key]: value }));
       setComposerErrors((current) => ({ ...current, [key]: undefined }));
     },
@@ -884,44 +871,44 @@ export function PsychologistActivitiesScreen({
 
       if (step === "title") {
         if (draft.title.trim().length < 3) {
-          nextErrors.title = "Titulo precisa ter ao menos 3 caracteres.";
+          nextErrors.title = "Use ao menos 3 caracteres no título.";
         }
       }
 
       if (step === "resource" && draft.resourceUrl.trim().length > 0) {
         if (!/^https?:\/\//i.test(draft.resourceUrl.trim())) {
-          nextErrors.resourceUrl = "Use um link valido iniciando com http:// ou https://.";
+          nextErrors.resourceUrl = "Use um endereço que comece com https:// ou http://.";
         }
       }
 
       if (step === "patient") {
-        if (draft.patientId.trim().length === 0) {
+        if (!patients.some((patient) => patient.id === draft.patientId)) {
           nextErrors.patientId = "Selecione um paciente antes de continuar.";
         }
       }
 
       if (step === "due" && draft.dueEnabled) {
-        if (!isDateKeyValid(draft.dueDateKey)) {
-          nextErrors.dueDateKey = "Data invalida. Use YYYY-MM-DD.";
+        if ((toLocalDate(draft.dueDateKey, draft.dueTime)?.getTime() ?? 0) <= Date.now()) {
+          nextErrors.dueDateKey = "Escolha uma data e hora futuras.";
         }
         if (!isTimeValid(draft.dueTime)) {
-          nextErrors.dueTime = "Hora invalida. Use HH:mm.";
+          nextErrors.dueTime = "Hora inválida. Use HH:mm.";
         }
       }
 
       if (step === "recurrence" && draft.recurrenceRule !== "none") {
-        const interval = Number.parseInt(draft.recurrenceInterval, 10);
-        if (!Number.isFinite(interval) || interval <= 0) {
-          nextErrors.recurrenceInterval = "Intervalo precisa ser um numero maior que zero.";
+        const interval = Number(draft.recurrenceInterval);
+        if (!Number.isInteger(interval) || interval <= 0 || interval > 30) {
+          nextErrors.recurrenceInterval = "Escolha um intervalo inteiro de 1 a 30.";
         }
       }
 
       if (step === "send" && draft.sendMode === "scheduled") {
         if (!isDateKeyValid(draft.scheduledDateKey)) {
-          nextErrors.scheduledDateKey = "Data invalida para envio agendado.";
+          nextErrors.scheduledDateKey = "Data inválida para envio agendado.";
         }
         if (!isTimeValid(draft.scheduledTime)) {
-          nextErrors.scheduledTime = "Hora invalida para envio agendado.";
+          nextErrors.scheduledTime = "Hora inválida para envio agendado.";
         }
 
         const scheduled = toLocalDate(draft.scheduledDateKey, draft.scheduledTime);
@@ -930,10 +917,18 @@ export function PsychologistActivitiesScreen({
         }
       }
 
+      if (step === "send" && draft.sendMode === "scheduled") {
+        const due = draft.dueEnabled
+          ? toLocalDate(draft.dueDateKey, draft.dueTime)
+          : defaultDueDate();
+        const send = toLocalDate(draft.scheduledDateKey, draft.scheduledTime);
+        if (due && send && send >= due)
+          nextErrors.scheduledTime = "Programe o envio antes do prazo de conclusão.";
+      }
       setComposerErrors(nextErrors);
       return Object.keys(nextErrors).length === 0;
     },
-    [draft],
+    [draft, patients],
   );
 
   const moveStep = useCallback(
@@ -972,8 +967,7 @@ export function PsychologistActivitiesScreen({
       composer_version: "workspace_v1",
       recurrence_rule: draft.recurrenceRule,
       recurrence_interval: recurrenceInterval,
-      recurrence_weekdays:
-        draft.recurrenceRule === "weekly" ? draft.recurrenceWeekdays : [],
+      recurrence_weekdays: draft.recurrenceRule === "weekly" ? draft.recurrenceWeekdays : [],
       assignment_note_default: draft.additionalNote.trim(),
     };
 
@@ -1002,7 +996,7 @@ export function PsychologistActivitiesScreen({
       sendMode: draft.sendMode,
       scheduledSendAt:
         draft.sendMode === "scheduled"
-          ? toIsoFromDateAndTime(draft.scheduledDateKey, draft.scheduledTime) ?? undefined
+          ? (toIsoFromDateAndTime(draft.scheduledDateKey, draft.scheduledTime) ?? undefined)
           : undefined,
       dueAt: dueIso ?? fallbackDue,
       overrides: {
@@ -1014,34 +1008,35 @@ export function PsychologistActivitiesScreen({
         recurrenceRule: draft.recurrenceRule,
         recurrenceInterval,
         recurrenceEndAt:
-          draft.recurrenceEndDateKey.trim().length > 0 ? `${draft.recurrenceEndDateKey}T23:59:00.000Z` : undefined,
+          draft.recurrenceEndDateKey.trim().length > 0
+            ? `${draft.recurrenceEndDateKey}T23:59:00.000Z`
+            : undefined,
         configuration: {
-          recurrence_weekdays:
-            draft.recurrenceRule === "weekly" ? draft.recurrenceWeekdays : [],
+          recurrence_weekdays: draft.recurrenceRule === "weekly" ? draft.recurrenceWeekdays : [],
           assignment_note_default: draft.additionalNote.trim(),
         },
       },
     };
   }, [draft]);
 
-  const enqueueFailedOperation = useCallback(
-    (item: PendingQueueItem) => {
-      setPendingQueue((current) => [...current, item]);
-      setSubmitFeedback({
-        status: "queued",
-        title: "Operacao enfileirada",
-        message:
-          "Sem conectividade estavel no momento. O app vai reenviar automaticamente assim que possivel.",
-      });
-      setInfo("Fluxo enfileirado com sucesso para envio posterior.");
-    },
-    [],
-  );
+  const enqueueFailedOperation = useCallback((item: PendingQueueItem) => {
+    setPendingQueue((current) => [...current, item]);
+    setSubmitFeedback({
+      status: "queued",
+      title: "Envio pendente",
+      message: "Mantenha a sessão aberta. Tente sincronizar quando a conexão voltar.",
+    });
+    setInfo("Envio aguardando conexão.");
+  }, []);
 
   const submitComposer = useCallback(async () => {
-    if (!validateStep("confirm")) {
+    if (submitting.current) return;
+    const invalid = COMPOSER_STEPS.find((step) => !validateStep(step));
+    if (invalid) {
+      setCurrentStep(invalid);
       return;
     }
+    submitting.current = true;
 
     setIsSubmitting(true);
     setError(null);
@@ -1049,13 +1044,14 @@ export function PsychologistActivitiesScreen({
     setCurrentStep("result");
     setSubmitFeedback({
       status: "loading",
-      title: "Processando atribuicao",
-      message: "Criando item, armazenando e enviando para o paciente em tempo real.",
+      title: "Salvando atividade",
+      message: "Aguarde a confirmação.",
     });
 
     const templatePayload = buildTemplatePayload();
     const assignPayload = buildAssignPayload();
     const idempotencyKey = buildIdempotencyKey();
+    let savedId = editingTemplateId;
 
     try {
       const templateId =
@@ -1071,6 +1067,8 @@ export function PsychologistActivitiesScreen({
               )
             ).id;
 
+      savedId = templateId;
+      setEditingTemplateId(templateId);
       await runWithTokenRetry((token) =>
         templatesClient.assignTemplate(token, templateId, assignPayload, idempotencyKey),
       );
@@ -1078,9 +1076,8 @@ export function PsychologistActivitiesScreen({
       await loadWorkspace();
       setSubmitFeedback({
         status: "success",
-        title: "Fluxo concluido",
-        message:
-          "Atividade criada/atualizada, armazenada no inventario e atribuida ao paciente com sucesso.",
+        title: "Atividade salva",
+        message: "Modelo salvo. Confira os dados do envio abaixo.",
       });
       setEditingTemplateId(templateId);
     } catch (requestError) {
@@ -1088,25 +1085,23 @@ export function PsychologistActivitiesScreen({
         enqueueFailedOperation({
           id: `queue-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           createdAt: new Date().toISOString(),
-          kind: editingTemplateId === null ? "create_and_assign" : "update_and_assign",
-          templateId: editingTemplateId,
+          kind: savedId === null ? "create_and_assign" : "update_and_assign",
+          templateId: savedId,
           templatePayload,
           assignPayload,
           idempotencyKey,
         });
       } else {
-        const message =
-          requestError instanceof Error
-            ? requestError.message
-            : "Falha ao concluir a atribuicao.";
+        const message = "Não foi possível confirmar o envio. Confira os dados e tente novamente.";
         setSubmitFeedback({
           status: "error",
-          title: "Falha na atribuicao",
+          title: "Envio não confirmado",
           message,
         });
         setError(message);
       }
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
     }
   }, [
@@ -1120,21 +1115,6 @@ export function PsychologistActivitiesScreen({
     validateStep,
   ]);
 
-  const workspaceCards = useMemo(
-    () => [
-      {
-        kind: "create" as const,
-        id: "create-card",
-      },
-      ...templates.map((template) => ({
-        kind: "template" as const,
-        id: template.id,
-        template,
-      })),
-    ],
-    [templates],
-  );
-
   const selectedPatient = useMemo(
     () => patients.find((patient) => patient.id === draft.patientId) ?? null,
     [draft.patientId, patients],
@@ -1142,1100 +1122,373 @@ export function PsychologistActivitiesScreen({
 
   const duePreview = useMemo(() => {
     if (!draft.dueEnabled) {
-      return "Prazo automatico (fallback do sistema)";
+      return "Amanhã às 18h";
     }
     const iso = toIsoFromDateAndTime(draft.dueDateKey, draft.dueTime);
-    return iso === null ? "Prazo invalido" : toFriendlyDate(iso);
+    return iso === null ? "Prazo inválido" : toFriendlyDate(iso);
   }, [draft.dueDateKey, draft.dueEnabled, draft.dueTime]);
 
   const sendPreview = useMemo(() => {
     if (draft.sendMode === "immediate") {
-      return "Envio imediato apos concluir.";
+      return "Imediato";
     }
     const iso = toIsoFromDateAndTime(draft.scheduledDateKey, draft.scheduledTime);
-    return iso === null ? "Agendamento invalido" : `Envio agendado para ${toFriendlyDate(iso)}.`;
+    return iso === null ? "Agendamento inválido" : `Agendado para ${toFriendlyDate(iso)}.`;
   }, [draft.scheduledDateKey, draft.scheduledTime, draft.sendMode]);
 
-  return (
-    <ScrollView contentContainerStyle={[styles.container, shellStyles.scrollContainer]}>
-      {!isComposerVisible ? (
-        <>
-          {pendingQueue.length > 0 ? (
-            <View style={styles.queueBadge}>
-              <Text style={styles.queueBadgeText}>Fila desta sessão: {pendingQueue.length}</Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void flushPendingQueue()}
-                style={styles.queueBadgeButton}
-              >
-                <Text style={styles.queueBadgeButtonText}>Sincronizar agora</Text>
-              </Pressable>
-            </View>
-          ) : null}
-
-          <Text style={styles.sectionTitle}>Atividades</Text>
-          <View style={styles.cardsGrid}>
-            {workspaceCards.map((card) => {
-              if (card.kind === "create") {
-                return (
-                  <Pressable
-                    key={card.id}
-                    accessibilityRole="button"
-                    testID="activities-create-card"
-                    onPress={openNewComposer}
-                    style={[styles.workspaceCard, styles.createWorkspaceCard]}
-                  >
-                    <View style={styles.workspaceIconWrap}>
-                      <Ionicons name="add-outline" size={20} color="#155EEF" />
-                    </View>
-                    <Text style={styles.createCardTitle}>Criar atividade</Text>
-                    <Text style={styles.createCardSubtitle}>Nova atividade, documento ou link</Text>
-                  </Pressable>
-                );
-              }
-
-              const template = card.template;
-              const isActive = template.id === editingTemplateId;
-
-              return (
-                <Pressable
-                  key={card.id}
-                  accessibilityRole="button"
-                  testID={`activity-item-${template.id}`}
-                  onPress={() => openTemplateComposer(template)}
-                  style={[styles.workspaceCard, isActive ? styles.workspaceCardActive : null]}
-                >
-                  <View style={styles.workspaceIconWrap}>
-                    <Ionicons
-                      name={iconForTemplateType(template.activityType)}
-                      size={20}
-                      color="#475467"
-                    />
-                  </View>
-                  <Text numberOfLines={2} style={styles.workspaceTitle}>
-                    {template.title}
-                  </Text>
-                  <Text numberOfLines={1} style={styles.workspaceMeta}>
-                    {labelForTemplateType(template.activityType)}
-                  </Text>
-                  <Text numberOfLines={1} style={styles.workspaceMeta}>
-                    Atualizado: {toFriendlyDate(template.updatedAt)}
-                  </Text>
-                </Pressable>
-              );
-            })}
+  const go = (to: ComposerStep) => {
+    setComposerErrors({});
+    setCurrentStep(to);
+  };
+  const assignment = (
+    <>
+      <Summary
+        label="Paciente"
+        value={selectedPatient?.fullName}
+        edit={currentStep === "confirm" ? () => go("patient") : undefined}
+      />
+      <Summary
+        label="Título"
+        value={draft.title}
+        edit={currentStep === "confirm" ? () => go("title") : undefined}
+      />
+      <Summary
+        label="Prazo"
+        value={duePreview}
+        edit={currentStep === "confirm" ? () => go("due") : undefined}
+      />
+      <Summary
+        label="Envio"
+        value={sendPreview}
+        edit={currentStep === "confirm" ? () => go("send") : undefined}
+      />
+    </>
+  );
+  if (selectedActivity)
+    return (
+      <Page step="activity">
+        <View style={ui.card}>
+          <Section
+            title={selectedActivity.title}
+            help="Este é o registro da atividade atribuída ao paciente."
+          />
+          <Summary label="Paciente" value={selectedActivity.patientName} />
+          <Summary label="Situação" value={activityStatus[selectedActivity.status]} />
+          <Summary label="Prazo" value={toFriendlyDate(selectedActivity.dueAt)} />
+          <Summary label="Objetivo" value={selectedActivity.description} />
+          <Summary label="Instruções" value={selectedActivity.instructions} />
+          <Summary label="Material" value={selectedActivity.documentUrl} />
+          <Summary label="Retorno" value={selectedActivity.feedbackNote} />
+          <Button primary label="Ver atividades" onPress={() => selectActivity(null)} />
+        </View>
+      </Page>
+    );
+  if (!isComposerVisible)
+    return (
+      <Page step="list">
+        <Message error={error} info={info} />
+        {pendingQueue.length ? (
+          <View style={ui.mutedBox}>
+            <Text style={ui.heading}>{pendingQueue.length} na fila desta sessão</Text>
+            <Button label="Sincronizar agora" onPress={() => void flushPendingQueue()} />
           </View>
-
-          {isLoading ? <Text style={styles.loadingText}>Carregando atividades...</Text> : null}
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
-          {info ? <Text style={styles.infoText}>{info}</Text> : null}
-        </>
-      ) : (
-        <>
-          <View style={[styles.composerCard, styles.composerCardFullscreen]}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Acoes das atividades</Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={closeComposer}
-                style={styles.modalCloseButton}
-              >
-                <Ionicons name="close-outline" size={18} color="#344054" />
-              </Pressable>
+        ) : null}
+        <Button
+          primary
+          label="Criar atividade"
+          testID="activities-create-card"
+          onPress={openNewComposer}
+          disabled={!composerHydrated}
+        />
+        <View style={ui.card}>
+          <Section
+            title="Modelos"
+            help="Abra um modelo para ajustar as instruções e escolher quem vai receber a atividade."
+          />
+          {!templates.length ? (
+            <Text style={ui.meta}>
+              {isLoading ? "Carregando…" : "Você ainda não criou modelos."}
+            </Text>
+          ) : null}
+          {templates.map((item) => (
+            <View key={item.id} style={ui.line}>
+              <View style={ui.row}>
+                <Ionicons name={iconForTemplateType(item.activityType)} size={20} color="#548c7d" />
+                <Text style={ui.meta}>{labelForTemplateType(item.activityType)}</Text>
+              </View>
+              <Text style={ui.heading}>{item.title}</Text>
+              <Text style={ui.meta}>Atualizado em {toFriendlyDate(item.updatedAt)}</Text>
+              <Button
+                label="Usar modelo"
+                testID={"activity-item-" + item.id}
+                onPress={() => openTemplateComposer(item)}
+              />
             </View>
-            <View style={styles.metaRow}>
-              <StepTag text={currentStep === "result" ? "Conclusao" : `Etapa ${stepIndex}/${totalSteps}`} />
-              {currentStep === "patient" ? (
-                <View style={styles.patientSearchWrap}>
-                  <Ionicons name="search-outline" size={14} color="#667085" />
-                  <TextInput
-                    value={patientSearchText}
-                    onChangeText={setPatientSearchText}
-                    placeholder="Buscar paciente"
-                    placeholderTextColor="#98A2B3"
-                    style={styles.patientSearchInput}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    clearButtonMode="while-editing"
-                    testID="activities-patient-search"
-                  />
-                </View>
-              ) : null}
-            </View>
-
-            <View style={styles.body}>
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.scrollBodyContent}
-                keyboardShouldPersistTaps="handled"
-              >
-                <View style={styles.modalSection}>
-                  <Text style={styles.stepTitle}>
-                    {editingTemplateId === null ? "Criar atividade" : "Editar e atribuir"}
-                  </Text>
-                  <Text style={styles.stepDescription}>{resolveStepQuestion(currentStep)}</Text>
-                  {currentStep === "intent" ? (
-                    <>
-                      <View style={styles.intentChoiceStack}>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => {
-                            updateDraft("intent", "activity");
-                            updateDraft("activityType", "simple_task");
-                          }}
-                          style={[
-                            styles.choiceCard,
-                            draft.intent === "activity" ? styles.choiceCardActive : null,
-                          ]}
-                        >
-                          <Text style={styles.choiceCardTitle}>Atividade terapeutica</Text>
-                          <Text style={styles.choiceCardSubtitle}>Fluxo clinico com instrucoes e prazo.</Text>
-                        </Pressable>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => {
-                            updateDraft("intent", "document");
-                            updateDraft("activityType", "document_reading");
-                          }}
-                          style={[
-                            styles.choiceCard,
-                            draft.intent === "document" ? styles.choiceCardActive : null,
-                          ]}
-                        >
-                          <Text style={styles.choiceCardTitle}>Atribuir documento</Text>
-                          <Text style={styles.choiceCardSubtitle}>Links, materiais e leitura guiada.</Text>
-                        </Pressable>
-                      </View>
-                      {draft.intent === "activity" ? (
-                        <View style={styles.activityTypeStack}>
-                          {ACTIVITY_TYPE_OPTIONS.filter((option) => option.value !== "document_reading").map((option) => (
-                            <Pressable
-                              key={option.value}
-                              accessibilityRole="button"
-                              onPress={() => updateDraft("activityType", option.value)}
-                              style={[
-                                styles.activityTypeCard,
-                                draft.activityType === option.value ? styles.activityTypeCardActive : null,
-                              ]}
-                            >
-                              <View
-                                style={[
-                                  styles.activityTypeIconWrap,
-                                  draft.activityType === option.value ? styles.activityTypeIconWrapActive : null,
-                                ]}
-                              >
-                                <Ionicons
-                                  name={option.iconName}
-                                  size={16}
-                                  color={draft.activityType === option.value ? "#0F766E" : "#667085"}
-                                />
-                              </View>
-                              <View style={styles.activityTypeTextWrap}>
-                                <Text style={styles.activityTypeTitle}>{option.label}</Text>
-                                <Text style={styles.activityTypeSubtitle}>{option.description}</Text>
-                              </View>
-                              {draft.activityType === option.value ? (
-                                <Ionicons name="checkmark-circle" size={18} color="#0F766E" />
-                              ) : null}
-                            </Pressable>
-                          ))}
-                        </View>
-                      ) : null}
-                      {composerErrors.intent ? <Text style={styles.errorText}>{composerErrors.intent}</Text> : null}
-                    </>
-                  ) : null}
-
-                  {currentStep === "title" ? (
-                    <>
-                      <TextInput
-                        testID="activities-form-title"
-                        value={draft.title}
-                        onChangeText={(value) => updateDraft("title", value)}
-                        placeholder="Ex: Respiracao 4-7-8"
-                        placeholderTextColor="#98A2B3"
-                        style={styles.input}
-                      />
-                      {composerErrors.title ? <Text style={styles.errorText}>{composerErrors.title}</Text> : null}
-                    </>
-                  ) : null}
-
-                  {currentStep === "description" ? (
-                    <TextInput
-                      value={draft.description}
-                      onChangeText={(value) => updateDraft("description", value)}
-                      placeholder="Contexto clinico e objetivo (opcional)"
-                      placeholderTextColor="#98A2B3"
-                      multiline
-                      style={[styles.input, styles.multilineInput]}
-                    />
-                  ) : null}
-
-                  {currentStep === "instructions" ? (
-                    <TextInput
-                      value={draft.instructions}
-                      onChangeText={(value) => updateDraft("instructions", value)}
-                      placeholder="Passo a passo do que o paciente deve executar"
-                      placeholderTextColor="#98A2B3"
-                      multiline
-                      style={[styles.input, styles.multilineInput]}
-                    />
-                  ) : null}
-
-                  {currentStep === "resource" ? (
-                    <>
-                      <TextInput
-                        value={draft.resourceUrl}
-                        onChangeText={(value) => updateDraft("resourceUrl", value)}
-                        placeholder="Cole URL do documento, video ou site"
-                        placeholderTextColor="#98A2B3"
-                        autoCapitalize="none"
-                        style={styles.input}
-                      />
-                      <Text style={styles.hintText}>
-                        Importacao direta de arquivo local entra na proxima iteracao. Ja suporta links de apoio.
-                      </Text>
-                      {composerErrors.resourceUrl ? <Text style={styles.errorText}>{composerErrors.resourceUrl}</Text> : null}
-                    </>
-                  ) : null}
-
-                  {currentStep === "patient" ? (
-                    <>
-                      <Text style={styles.helperText}>
-                        Selecao individual para manter rastreabilidade e evitar atribuicoes em lote.
-                      </Text>
-                      {filteredPatients.length === 0 ? (
-                        <Text style={styles.patientsEmptyText}>
-                          Nenhum paciente encontrado para o filtro informado.
-                        </Text>
-                      ) : (
-                        filteredPatients.map((patient) => {
-                          const active = patient.id === draft.patientId;
-                          return (
-                            <Pressable
-                              key={patient.id}
-                              accessibilityRole="button"
-                              testID={`activities-form-patient-${patient.id}`}
-                              onPress={() => updateDraft("patientId", patient.id)}
-                              style={[styles.patientCard, active ? styles.patientCardActive : null]}
-                            >
-                              <View style={styles.patientAvatar}>
-                                <Text style={styles.patientAvatarText}>{patientInitials(patient.fullName)}</Text>
-                              </View>
-                              <View style={styles.patientInfo}>
-                                <Text style={styles.patientName}>{patient.fullName}</Text>
-                                <Text style={styles.patientMeta}>Idade: nao informada</Text>
-                                <Text style={styles.patientMeta}>{patientSummary(patient)}</Text>
-                              </View>
-                              {active ? <Ionicons name="checkmark-circle" size={20} color="#0F766E" /> : null}
-                            </Pressable>
-                          );
-                        })
-                      )}
-                      {composerErrors.patientId ? <Text style={styles.errorText}>{composerErrors.patientId}</Text> : null}
-                    </>
-                  ) : null}
-
-                  {currentStep === "due" ? (
-                    <>
-                      <View style={styles.choiceRow}>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => updateDraft("dueEnabled", true)}
-                          style={[styles.choiceCardCompact, draft.dueEnabled ? styles.choiceCardActive : null]}
-                        >
-                          <Text style={styles.choiceCardTitle}>Definir prazo</Text>
-                        </Pressable>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => updateDraft("dueEnabled", false)}
-                          style={[styles.choiceCardCompact, !draft.dueEnabled ? styles.choiceCardActive : null]}
-                        >
-                          <Text style={styles.choiceCardTitle}>Sem prazo manual</Text>
-                        </Pressable>
-                      </View>
-                      {draft.dueEnabled ? (
-                        <View style={styles.inlineInputsRow}>
-                          <TextInput
-                            value={draft.dueDateKey}
-                            onChangeText={(value) => updateDraft("dueDateKey", value)}
-                            placeholder="YYYY-MM-DD"
-                            placeholderTextColor="#98A2B3"
-                            style={[styles.input, styles.inlineInput]}
-                          />
-                          <TextInput
-                            value={draft.dueTime}
-                            onChangeText={(value) => updateDraft("dueTime", value)}
-                            placeholder="HH:mm"
-                            placeholderTextColor="#98A2B3"
-                            style={[styles.input, styles.inlineInput]}
-                          />
-                        </View>
-                      ) : (
-                        <Text style={styles.hintText}>Sistema aplicara prazo padrao de seguranca automaticamente.</Text>
-                      )}
-                      {composerErrors.dueDateKey ? <Text style={styles.errorText}>{composerErrors.dueDateKey}</Text> : null}
-                      {composerErrors.dueTime ? <Text style={styles.errorText}>{composerErrors.dueTime}</Text> : null}
-                    </>
-                  ) : null}
-
-                  {currentStep === "recurrence" ? (
-                    <>
-                      <View style={styles.optionsRow}>
-                        {[
-                          { value: "none", label: "Sem recorrencia" },
-                          { value: "daily", label: "Diaria" },
-                          { value: "weekly", label: "Semanal" },
-                        ].map((option) => (
-                          <Pressable
-                            key={option.value}
-                            accessibilityRole="button"
-                            onPress={() => updateDraft("recurrenceRule", option.value as ActivityRecurrenceRule)}
-                            style={[
-                              styles.optionButton,
-                              draft.recurrenceRule === option.value ? styles.optionButtonActive : null,
-                            ]}
-                          >
-                            <Text style={styles.optionButtonText}>{option.label}</Text>
-                          </Pressable>
-                        ))}
-                      </View>
-
-                      {draft.recurrenceRule !== "none" ? (
-                        <>
-                          <TextInput
-                            value={draft.recurrenceInterval}
-                            onChangeText={(value) => updateDraft("recurrenceInterval", value)}
-                            keyboardType="numeric"
-                            placeholder="Intervalo (ex: 1)"
-                            placeholderTextColor="#98A2B3"
-                            style={styles.input}
-                          />
-                          {draft.recurrenceRule === "weekly" ? (
-                            <View style={styles.optionsRow}>
-                              {WEEKDAY_OPTIONS.map((option) => {
-                                const selected = draft.recurrenceWeekdays.includes(option.value);
-                                return (
-                                  <Pressable
-                                    key={option.value}
-                                    accessibilityRole="button"
-                                    onPress={() => toggleWeekday(option.value)}
-                                    style={[styles.optionButton, selected ? styles.optionButtonActive : null]}
-                                  >
-                                    <Text style={styles.optionButtonText}>{option.label}</Text>
-                                  </Pressable>
-                                );
-                              })}
-                            </View>
-                          ) : null}
-                        </>
-                      ) : null}
-                      {composerErrors.recurrenceInterval ? <Text style={styles.errorText}>{composerErrors.recurrenceInterval}</Text> : null}
-                    </>
-                  ) : null}
-
-                  {currentStep === "send" ? (
-                    <>
-                      <View style={styles.choiceRow}>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => updateDraft("sendMode", "immediate")}
-                          style={[styles.choiceCardCompact, draft.sendMode === "immediate" ? styles.choiceCardActive : null]}
-                        >
-                          <Text style={styles.choiceCardTitle}>Enviar agora</Text>
-                        </Pressable>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => updateDraft("sendMode", "scheduled")}
-                          style={[styles.choiceCardCompact, draft.sendMode === "scheduled" ? styles.choiceCardActive : null]}
-                        >
-                          <Text style={styles.choiceCardTitle}>Agendar envio</Text>
-                        </Pressable>
-                      </View>
-                      {draft.sendMode === "scheduled" ? (
-                        <View style={styles.inlineInputsRow}>
-                          <TextInput
-                            value={draft.scheduledDateKey}
-                            onChangeText={(value) => updateDraft("scheduledDateKey", value)}
-                            placeholder="YYYY-MM-DD"
-                            placeholderTextColor="#98A2B3"
-                            style={[styles.input, styles.inlineInput]}
-                          />
-                          <TextInput
-                            value={draft.scheduledTime}
-                            onChangeText={(value) => updateDraft("scheduledTime", value)}
-                            placeholder="HH:mm"
-                            placeholderTextColor="#98A2B3"
-                            style={[styles.input, styles.inlineInput]}
-                          />
-                        </View>
-                      ) : null}
-                      {composerErrors.scheduledDateKey ? <Text style={styles.errorText}>{composerErrors.scheduledDateKey}</Text> : null}
-                      {composerErrors.scheduledTime ? <Text style={styles.errorText}>{composerErrors.scheduledTime}</Text> : null}
-                    </>
-                  ) : null}
-
-                  {currentStep === "confirm" ? (
-                    <View style={styles.summaryCard}>
-                      <Text style={styles.summaryTitle}>{draft.title.trim() || "Sem titulo"}</Text>
-                      <Text style={styles.summaryLine}>Tipo: {labelForTemplateType(draft.intent === "document" ? "document_reading" : draft.activityType)}</Text>
-                      <Text style={styles.summaryLine}>Paciente: {selectedPatient?.fullName ?? "Nao selecionado"}</Text>
-                      <Text style={styles.summaryLine}>Prazo: {duePreview}</Text>
-                      <Text style={styles.summaryLine}>Envio: {sendPreview}</Text>
-                      <Text style={styles.summaryLine}>
-                        Recorrencia: {draft.recurrenceRule === "none" ? "Nao" : `${draft.recurrenceRule} (intervalo ${draft.recurrenceInterval || "1"})`}
-                      </Text>
-                      {selectedTemplate ? (
-                        <Text style={styles.summaryLine}>Template base: {selectedTemplate.title}</Text>
-                      ) : null}
-                    </View>
-                  ) : null}
-
-                  {currentStep === "result" ? (
-                    <View style={styles.resultCard}>
-                      <Text style={styles.resultTitle}>{submitFeedback.title}</Text>
-                      <Text style={styles.resultMessage}>{submitFeedback.message}</Text>
-                      <View style={styles.resultActionsRow}>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={openNewComposer}
-                          style={styles.navButton}
-                        >
-                          <Text style={styles.navButtonText}>Nova atividade</Text>
-                        </Pressable>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={closeComposer}
-                          style={styles.navButton}
-                        >
-                          <Text style={styles.navButtonText}>Fechar editor</Text>
-                        </Pressable>
-                      </View>
-                    </View>
-                  ) : null}
-                </View>
-              </ScrollView>
-            </View>
-
-            {currentStep !== "result" ? (
-              <View style={styles.footerRow}>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={currentStep === "intent" || isSubmitting}
-                  onPress={() => moveStep("back")}
-                  testID="activities-step-back"
-                  style={[
-                    styles.navButton,
-                    currentStep === "intent" || isSubmitting ? styles.navButtonDisabled : null,
-                  ]}
-                >
-                  <Text style={styles.navButtonText}>Voltar</Text>
-                </Pressable>
-
-                {currentStep === "confirm" ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    testID="activities-create-submit"
-                    disabled={isSubmitting}
-                    onPress={() => void submitComposer()}
-                    style={[styles.submitButton, isSubmitting ? styles.navButtonDisabled : null]}
-                  >
-                    <Text style={styles.submitButtonText}>
-                      {isSubmitting ? "Concluindo..." : "Concluir fluxo"}
-                    </Text>
-                  </Pressable>
-                ) : (
-                  <Pressable
-                    accessibilityRole="button"
-                    testID="activities-step-next"
-                    onPress={() => moveStep("next")}
-                    style={styles.submitButton}
-                  >
-                    <Text style={styles.submitButtonText}>Continuar</Text>
-                  </Pressable>
-                )}
+          ))}
+        </View>
+      </Page>
+    );
+  if (currentStep === "result")
+    return (
+      <Page step={currentStep}>
+        <View style={ui.card}>
+          <Text style={ui.title} accessibilityLiveRegion="polite">
+            {submitFeedback.title || "Confira a atividade"}
+          </Text>
+          <Text style={ui.text}>{submitFeedback.message}</Text>
+          {assignment}
+          {submitFeedback.status === "error" || submitFeedback.status === "idle" ? (
+            <Button label="Voltar à revisão" primary onPress={() => go("confirm")} />
+          ) : !isSubmitting ? (
+            <>
+              <Button label="Nova atividade" primary onPress={openNewComposer} />
+              <Button label="Voltar aos modelos" onPress={closeComposer} />
+            </>
+          ) : null}
+        </View>
+      </Page>
+    );
+  const confirm = currentStep === "confirm";
+  return (
+    <Page step={currentStep}>
+      <Flow
+        id="activities"
+        title={questions[currentStep][0]}
+        help={
+          currentStep === "intent"
+            ? (ACTIVITY_TYPE_OPTIONS.find((item) => item.value === draft.activityType)
+                ?.description ?? questions.intent[1])
+            : questions[currentStep][1]
+        }
+        step={stepIndex}
+        total={totalSteps}
+        error={Object.values(composerErrors).find(Boolean)}
+        back={
+          stepIndex > 1
+            ? () => {
+                setComposerErrors({});
+                moveStep("back");
+              }
+            : undefined
+        }
+        next={confirm ? () => void submitComposer() : () => moveStep("next")}
+        nextLabel={
+          confirm
+            ? draft.sendMode === "scheduled"
+              ? "Salvar e agendar"
+              : "Salvar e enviar"
+            : undefined
+        }
+        nextID={confirm ? "activities-create-submit" : undefined}
+        dirty={currentStep !== "intent" || draft.activityType !== "simple_task" || !!draft.title}
+        close={closeComposer}
+        busy={isSubmitting}
+      >
+        {currentStep === "intent"
+          ? ACTIVITY_TYPE_OPTIONS.map((item) => (
+              <Button
+                key={item.value}
+                label={item.label}
+                testID={"activity-type-" + item.value}
+                selected={draft.activityType === item.value}
+                onPress={() => {
+                  updateDraft(
+                    "intent",
+                    item.value === "document_reading" ? "document" : "activity",
+                  );
+                  updateDraft("activityType", item.value);
+                }}
+              />
+            ))
+          : null}
+        {currentStep === "title" ? (
+          <Field
+            label="Título"
+            testID="activities-form-title"
+            value={draft.title}
+            maxLength={180}
+            onChangeText={(value) => updateDraft("title", value)}
+            placeholder="Exercício de respiração"
+          />
+        ) : null}
+        {currentStep === "description" ? (
+          <Field
+            label="Descrição (opcional)"
+            value={draft.description}
+            maxLength={1000}
+            multiline
+            onChangeText={(value) => updateDraft("description", value)}
+          />
+        ) : null}
+        {currentStep === "instructions" ? (
+          <Field
+            label="Instruções (opcional)"
+            value={draft.instructions}
+            maxLength={2000}
+            multiline
+            onChangeText={(value) => updateDraft("instructions", value)}
+          />
+        ) : null}
+        {currentStep === "resource" ? (
+          <Field
+            label="Link (opcional)"
+            autoCapitalize="none"
+            keyboardType="url"
+            maxLength={500}
+            value={draft.resourceUrl}
+            onChangeText={(value) => updateDraft("resourceUrl", value)}
+            placeholder="https://"
+          />
+        ) : null}
+        {currentStep === "patient" ? (
+          <People
+            patients={patients}
+            selected={draft.patientId}
+            prefix="activities-form-patient"
+            choose={(id) => updateDraft("patientId", id)}
+          />
+        ) : null}
+        {currentStep === "due" ? (
+          <>
+            <Button
+              label="Escolher prazo"
+              selected={draft.dueEnabled}
+              onPress={() => updateDraft("dueEnabled", true)}
+            />
+            <Button
+              label="Amanhã às 18h"
+              selected={!draft.dueEnabled}
+              onPress={() => updateDraft("dueEnabled", false)}
+            />
+            {draft.dueEnabled ? (
+              <View style={ui.row}>
+                <DateField
+                  label="Data"
+                  kind="date"
+                  testID="activities-due-date"
+                  value={draft.dueDateKey}
+                  onChange={(value) => updateDraft("dueDateKey", value)}
+                />
+                <DateField
+                  label="Hora local"
+                  kind="time"
+                  value={draft.dueTime}
+                  onChange={(value) => updateDraft("dueTime", value)}
+                />
               </View>
             ) : null}
-          </View>
-
-          {isLoading ? <Text style={styles.loadingText}>Carregando atividades...</Text> : null}
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
-          {info ? <Text style={styles.infoText}>{info}</Text> : null}
-        </>
-      )}
-    </ScrollView>
+          </>
+        ) : null}
+        {currentStep === "recurrence" ? (
+          <>
+            <View style={ui.row}>
+              {(Object.keys(recurrenceLabels) as ActivityRecurrenceRule[]).map((rule) => (
+                <Button
+                  key={rule}
+                  selected={draft.recurrenceRule === rule}
+                  label={recurrenceLabels[rule]}
+                  onPress={() => updateDraft("recurrenceRule", rule)}
+                />
+              ))}
+            </View>
+            {draft.recurrenceRule !== "none" ? (
+              <Field
+                label={
+                  draft.recurrenceRule === "daily" ? "Intervalo em dias" : "Intervalo em semanas"
+                }
+                value={draft.recurrenceInterval}
+                onChangeText={(value) => updateDraft("recurrenceInterval", value)}
+                keyboardType="number-pad"
+                maxLength={2}
+              />
+            ) : null}
+            {draft.recurrenceRule === "weekly" ? (
+              <>
+                <Text style={ui.heading}>Dias preferidos (opcional)</Text>
+                <View style={ui.row}>
+                  {WEEKDAY_OPTIONS.map((day) => (
+                    <Button
+                      key={day.value}
+                      label={day.label}
+                      selected={draft.recurrenceWeekdays.includes(day.value)}
+                      onPress={() => toggleWeekday(day.value)}
+                    />
+                  ))}
+                </View>
+              </>
+            ) : null}
+          </>
+        ) : null}
+        {currentStep === "send" ? (
+          <>
+            <Button
+              label="Agora"
+              selected={draft.sendMode === "immediate"}
+              onPress={() => updateDraft("sendMode", "immediate")}
+            />
+            <Button
+              label="Agendar"
+              selected={draft.sendMode === "scheduled"}
+              testID="activities-schedule"
+              onPress={() => updateDraft("sendMode", "scheduled")}
+            />
+            {draft.sendMode === "scheduled" ? (
+              <View style={ui.row}>
+                <DateField
+                  label="Data"
+                  kind="date"
+                  value={draft.scheduledDateKey}
+                  onChange={(value) => updateDraft("scheduledDateKey", value)}
+                />
+                <DateField
+                  label="Hora local"
+                  kind="time"
+                  value={draft.scheduledTime}
+                  onChange={(value) => updateDraft("scheduledTime", value)}
+                />
+              </View>
+            ) : null}
+          </>
+        ) : null}
+        {confirm ? (
+          <>
+            {assignment}
+            <Summary label="Tipo" value={labelForTemplateType(draft.activityType)} />
+            <Summary label="Modelo que será atualizado" value={selectedTemplate?.title} />
+            <Summary label="Objetivo" value={draft.description} />
+            <Summary label="Instruções" value={draft.instructions} />
+            <Summary label="Material" value={draft.resourceUrl} />
+            <Summary
+              label="Repetição"
+              value={
+                draft.recurrenceRule === "none"
+                  ? "Não repetir"
+                  : "A cada " +
+                    draft.recurrenceInterval +
+                    " " +
+                    (draft.recurrenceRule === "daily"
+                      ? draft.recurrenceInterval === "1"
+                        ? "dia"
+                        : "dias"
+                      : draft.recurrenceInterval === "1"
+                        ? "semana"
+                        : "semanas")
+              }
+              edit={() => go("recurrence")}
+            />
+            {draft.recurrenceRule === "weekly" ? (
+              <Summary
+                label="Dias preferidos"
+                value={WEEKDAY_OPTIONS.filter((item) =>
+                  draft.recurrenceWeekdays.includes(item.value),
+                )
+                  .map((item) => item.label)
+                  .join(", ")}
+              />
+            ) : null}
+          </>
+        ) : null}
+      </Flow>
+    </Page>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    gap: 14,
-  },
-  queueBadge: {
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#FEC84B",
-    backgroundColor: "#FFFAEB",
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    gap: 8,
-  },
-  queueBadgeText: {
-    color: "#B54708",
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: "700",
-    fontFamily: typographyContract.fontFamily,
-  },
-  queueBadgeButton: {
-    alignSelf: "flex-start",
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#D0D5DD",
-    backgroundColor: "#FFFFFF",
-    minHeight: 32,
-    justifyContent: "center",
-    paddingHorizontal: 12,
-  },
-  queueBadgeButtonText: {
-    color: "#344054",
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: typographyContract.fontWeight,
-    fontFamily: typographyContract.fontFamily,
-  },
-  sectionTitle: {
-    color: "#101828",
-    fontSize: 16,
-    lineHeight: 22,
-    fontWeight: "700",
-    fontFamily: typographyContract.fontFamily,
-  },
-  cardsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    rowGap: 10,
-  },
-  workspaceCard: {
-    width: "48.5%",
-    minHeight: 160,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#E4E7EC",
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    gap: 6,
-  },
-  createWorkspaceCard: {
-    borderStyle: "dashed",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-  },
-  createCardTitle: {
-    color: "#101828",
-    fontSize: 16,
-    lineHeight: 20,
-    fontWeight: "700",
-    textAlign: "center",
-    fontFamily: typographyContract.fontFamily,
-  },
-  createCardSubtitle: {
-    color: "#667085",
-    fontSize: 11.5,
-    lineHeight: 15,
-    textAlign: "center",
-    fontFamily: typographyContract.fontFamily,
-    fontWeight: typographyContract.fontWeight,
-  },
-  workspaceCardActive: {
-    borderColor: "#0F766E",
-    backgroundColor: "#ECFDF3",
-  },
-  workspaceIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#E4E7EC",
-    backgroundColor: "#F8FAFC",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  workspaceTitle: {
-    color: "#101828",
-    fontSize: 14,
-    lineHeight: 18,
-    fontWeight: "700",
-    fontFamily: typographyContract.fontFamily,
-  },
-  workspaceMeta: {
-    color: "#667085",
-    fontSize: 11,
-    lineHeight: 14,
-    fontFamily: typographyContract.fontFamily,
-    fontWeight: typographyContract.fontWeight,
-  },
-  loadingText: {
-    color: "#667085",
-    fontSize: 13,
-    lineHeight: 18,
-    fontFamily: typographyContract.fontFamily,
-    fontWeight: typographyContract.fontWeight,
-  },
-  errorText: {
-    color: "#B42318",
-    fontSize: 12,
-    lineHeight: 16,
-    fontFamily: typographyContract.fontFamily,
-    fontWeight: "700",
-  },
-  infoText: {
-    color: "#027A48",
-    fontSize: 12,
-    lineHeight: 16,
-    fontFamily: typographyContract.fontFamily,
-    fontWeight: "700",
-  },
-  composerCard: {
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: "#D0D5DD",
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    gap: 10,
-    shadowColor: "#0F172A",
-    shadowOpacity: 0.08,
-    shadowOffset: { width: 0, height: 6 },
-    shadowRadius: 16,
-    elevation: 2,
-  },
-  composerCardFullscreen: {
-    minHeight: 640,
-  },
-  modalHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  modalTitle: {
-    color: "#101828",
-    fontSize: 17,
-    lineHeight: 24,
-    fontWeight: typographyContract.fontWeight,
-    fontFamily: typographyContract.fontFamily,
-  },
-  modalCloseButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#F2F4F7",
-  },
-  metaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-    minHeight: 28,
-    paddingHorizontal: 2,
-  },
-  patientSearchWrap: {
-    flex: 1,
-    minHeight: 30,
-    maxWidth: 260,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "#D0D5DD",
-    backgroundColor: "#FFFFFF",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 10,
-  },
-  patientSearchInput: {
-    flex: 1,
-    minHeight: 28,
-    color: "#101828",
-    fontFamily: typographyContract.fontFamily,
-    fontSize: 12.5,
-    lineHeight: 17,
-    fontWeight: typographyContract.fontWeight,
-    paddingVertical: 0,
-  },
-  stepTag: {
-    alignSelf: "flex-start",
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "#D0D5DD",
-    paddingHorizontal: 10,
-    minHeight: 26,
-    minWidth: 82,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#F8FAFC",
-  },
-  stepTagText: {
-    color: "#344054",
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: typographyContract.fontWeight,
-    fontFamily: typographyContract.fontFamily,
-  },
-  body: {
-    flex: 1,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#EAECF0",
-    backgroundColor: "#FCFCFD",
-    overflow: "hidden",
-  },
-  scrollBodyContent: {
-    padding: 10,
-    gap: 10,
-  },
-  modalSection: {
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#E4E7EC",
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    gap: 8,
-    backgroundColor: "#FFFFFF",
-  },
-  stepTitle: {
-    fontFamily: typographyContract.fontFamily,
-    color: "#101828",
-    fontSize: 15,
-    lineHeight: 21,
-    fontWeight: typographyContract.fontWeight,
-  },
-  stepDescription: {
-    fontFamily: typographyContract.fontFamily,
-    color: "#667085",
-    fontSize: 12.5,
-    lineHeight: 18,
-    fontWeight: typographyContract.fontWeight,
-  },
-  helperText: {
-    fontFamily: typographyContract.fontFamily,
-    color: "#475467",
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: typographyContract.fontWeight,
-  },
-  intentChoiceStack: {
-    gap: 8,
-  },
-  choiceRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  choiceCard: {
-    flex: 1,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#D0D5DD",
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    gap: 4,
-  },
-  choiceCardCompact: {
-    flex: 1,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#D0D5DD",
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  choiceCardActive: {
-    borderColor: "#0F766E",
-    backgroundColor: "#ECFDF5",
-  },
-  choiceCardTitle: {
-    color: "#101828",
-    fontSize: 13,
-    lineHeight: 17,
-    fontWeight: "700",
-    fontFamily: typographyContract.fontFamily,
-  },
-  choiceCardSubtitle: {
-    color: "#667085",
-    fontSize: 11.5,
-    lineHeight: 14,
-    fontFamily: typographyContract.fontFamily,
-    fontWeight: typographyContract.fontWeight,
-  },
-  activityTypeStack: {
-    gap: 8,
-  },
-  activityTypeCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#D0D5DD",
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  activityTypeCardActive: {
-    borderColor: "#0F766E",
-    backgroundColor: "#ECFDF3",
-  },
-  activityTypeIconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#E4E7EC",
-    backgroundColor: "#F8FAFC",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  activityTypeIconWrapActive: {
-    borderColor: "#99F6E4",
-    backgroundColor: "#ECFDF5",
-  },
-  activityTypeTextWrap: {
-    flex: 1,
-    gap: 1,
-  },
-  activityTypeTitle: {
-    color: "#101828",
-    fontSize: 13,
-    lineHeight: 17,
-    fontWeight: typographyContract.fontWeight,
-    fontFamily: typographyContract.fontFamily,
-  },
-  activityTypeSubtitle: {
-    color: "#667085",
-    fontSize: 11.5,
-    lineHeight: 15,
-    fontWeight: typographyContract.fontWeight,
-    fontFamily: typographyContract.fontFamily,
-  },
-  optionsRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  optionButton: {
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#D0D5DD",
-    backgroundColor: "#FFFFFF",
-    minHeight: 34,
-    justifyContent: "center",
-    paddingHorizontal: 10,
-  },
-  optionButtonActive: {
-    borderColor: "#0F766E",
-    backgroundColor: "#ECFDF3",
-  },
-  optionButtonText: {
-    color: "#344054",
-    fontSize: 12,
-    lineHeight: 16,
-    fontFamily: typographyContract.fontFamily,
-    fontWeight: typographyContract.fontWeight,
-  },
-  input: {
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#D0D5DD",
-    backgroundColor: "#FFFFFF",
-    color: "#101828",
-    minHeight: 40,
-    paddingHorizontal: 10,
-    fontSize: 13,
-    lineHeight: 18,
-    fontFamily: typographyContract.fontFamily,
-    fontWeight: typographyContract.fontWeight,
-  },
-  multilineInput: {
-    minHeight: 96,
-    textAlignVertical: "top",
-    paddingTop: 12,
-  },
-  hintText: {
-    color: "#667085",
-    fontSize: 11.5,
-    lineHeight: 16,
-    fontFamily: typographyContract.fontFamily,
-    fontWeight: typographyContract.fontWeight,
-  },
-  patientCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#D0D5DD",
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    shadowColor: "#0F172A",
-    shadowOpacity: 0.08,
-    shadowOffset: { width: 0, height: 6 },
-    shadowRadius: 14,
-    elevation: 2,
-  },
-  patientCardActive: {
-    borderColor: "#0F766E",
-    backgroundColor: "#ECFDF3",
-    shadowOpacity: 0.12,
-    elevation: 3,
-  },
-  patientAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 999,
-    backgroundColor: "#E2E8F0",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  patientAvatarText: {
-    fontFamily: typographyContract.fontFamily,
-    color: "#1E293B",
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: typographyContract.fontWeight,
-  },
-  patientInfo: {
-    flex: 1,
-    gap: 2,
-  },
-  patientName: {
-    fontFamily: typographyContract.fontFamily,
-    color: "#101828",
-    fontSize: 13.5,
-    lineHeight: 18,
-    fontWeight: typographyContract.fontWeight,
-  },
-  patientMeta: {
-    fontFamily: typographyContract.fontFamily,
-    color: "#667085",
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: typographyContract.fontWeight,
-  },
-  patientsEmptyText: {
-    fontFamily: typographyContract.fontFamily,
-    color: "#667085",
-    fontSize: 12.5,
-    lineHeight: 17,
-    fontWeight: typographyContract.fontWeight,
-    paddingVertical: 6,
-  },
-  inlineInputsRow: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  inlineInput: {
-    flex: 1,
-  },
-  summaryCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#E4E7EC",
-    backgroundColor: "#F9FAFB",
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    gap: 4,
-  },
-  summaryTitle: {
-    color: "#101828",
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: "700",
-    fontFamily: typographyContract.fontFamily,
-  },
-  summaryLine: {
-    color: "#475467",
-    fontSize: 12,
-    lineHeight: 16,
-    fontFamily: typographyContract.fontFamily,
-    fontWeight: typographyContract.fontWeight,
-  },
-  resultCard: {
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#EAECF0",
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    alignItems: "center",
-    gap: 8,
-  },
-  resultTitle: {
-    color: "#101828",
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: "700",
-    fontFamily: typographyContract.fontFamily,
-  },
-  resultMessage: {
-    color: "#475467",
-    fontSize: 12.5,
-    lineHeight: 17,
-    fontFamily: typographyContract.fontFamily,
-    fontWeight: typographyContract.fontWeight,
-    textAlign: "center",
-  },
-  resultActionsRow: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  footerRow: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  navButton: {
-    flex: 1,
-    minHeight: 42,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#D0D5DD",
-    backgroundColor: "#F2F4F7",
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 12,
-  },
-  navButtonText: {
-    color: "#344054",
-    fontSize: 13,
-    lineHeight: 18,
-    fontFamily: typographyContract.fontFamily,
-    fontWeight: typographyContract.fontWeight,
-  },
-  navButtonDisabled: {
-    opacity: 0.55,
-  },
-  submitButton: {
-    flex: 1.6,
-    minHeight: 42,
-    borderRadius: 10,
-    backgroundColor: "#0F766E",
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 12,
-  },
-  submitButtonText: {
-    color: "#FFFFFF",
-    fontSize: 13,
-    lineHeight: 18,
-    fontFamily: typographyContract.fontFamily,
-    fontWeight: typographyContract.fontWeight,
-  },
-});

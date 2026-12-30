@@ -1,0 +1,149 @@
+.co-greece {
+  display: block;
+  isolation: isolate;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(140deg, #fff0cc, #bde4e4);
+}
+.co-depth {
+  display: block;
+  position: absolute;
+  inset: -22px -11px;
+  transform: translate3d(var(--dx, 0), var(--dy, 0), 0);
+  transition: transform 0.36s ease-out;
+  pointer-events: none;
+}
+.co-depth img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+}
+.co-depth .co-dissolve {
+  animation: co-dissolve 1.1s ease-in-out forwards;
+}
+@keyframes co-dissolve {
+  to {
+    opacity: 0;
+  }
+}
+.co-photo-actions {
+  position: absolute;
+  inset: auto 10px 10px auto;
+  display: flex;
+  border-radius: 25px;
+  overflow: hidden;
+  box-shadow: 0 3px 16px #1c261c23;
+  background: #fff9e8da;
+  backdrop-filter: blur(12px);
+}
+.co .co-photo-actions button,
+.co-photo-actions button {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 24px;
+  background: none;
+  color: #153e38;
+  cursor: pointer;
+  padding: 0;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+}
+.co .co-photo-actions button:is(:hover, [aria-pressed="true"]) {
+  background: #1b443f;
+  color: #fff;
+}
+.co-photo-actions button:focus-visible {
+  outline-offset: -4px;
+}
+.co-sensor-error {
+  position: absolute;
+  bottom: 58px;
+  right: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  padding: 6px 10px;
+  border-radius: 12px;
+}
+.co-landscape > .co-greece:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(#fff1d3de 5%, #fff8de66 40%, transparent 65%);
+  pointer-events: none;
+}
+.co-landscape > .co-greece .co-photo-actions {
+  bottom: 41px;
+}
+.co-login .co-landscape .co-mark {
+  text-shadow: 0 1px 12px #fff5d5;
+}
+.co-greece.co-panorama {
+  position: relative;
+  flex: none;
+  margin-top: 15px;
+  height: clamp(95px, 17svh, 176px);
+  border-radius: 23px;
+  box-shadow: var(--shade);
+}
+.co-journey .co-question {
+  padding-top: 25px;
+}
+.co-journey .co-progress {
+  margin-top: 16px;
+}
+dialog > .co-panorama {
+  margin: 0 0 15px;
+  height: 120px;
+}
+.co dialog h1 {
+  font-size: 25px;
+}
+.co-home > header .co-greece,
+.pt-scene > .co-greece {
+  inset: 0 0 0 auto;
+  width: 52%;
+  background: none;
+  z-index: -1;
+}
+.co-home > header .co-depth,
+.pt-scene > .co-greece .co-depth {
+  mask-image: linear-gradient(90deg, transparent 4%, #000 64%);
+}
+.co-home > header .co-photo-actions,
+.pt-scene > .co-greece .co-photo-actions {
+  right: 6px;
+  bottom: 7px;
+}
+@media (max-width: 540px) {
+  .co-home > header .co-greece,
+  .pt-scene > .co-greece {
+    width: 48%;
+  }
+}
+@media (max-height: 560px) {
+  .co-greece.co-panorama {
+    height: 70px;
+    margin-top: 8px;
+  }
+  .co-journey .co-question {
+    padding-top: 17px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .co-depth {
+    transform: none;
+    transition: none;
+  }
+  .co-dissolve {
+    display: none;
+  }
+}

@@ -13,8 +13,10 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.dependencies import AuthContext, get_db, get_patient
 from app.models import (
+    Activity,
     AssignmentIdempotencyKey,
     AuthRefreshToken,
+    ClinicalForm,
     NotificationDelivery,
     Patient,
     PracticeProfile,
@@ -24,9 +26,9 @@ from app.models import (
 from app.models import Session as Visit
 from app.schemas.session import SessionActionRequest, SessionCreateRequest, SessionLocationMode
 from app.services.availability import Availability, professional, slots
-from app.services.material_scope import pending_counts
+from app.services.material_scope import active_activities, active_forms, pending_counts
 from app.services.notification_outbox import enqueue_realtime
-from app.services.notification_service import notification_service
+from app.services.notification_service import notification_service, resolve_entity_reference
 from app.services.session_service import SessionServiceError, session_service
 from app.services.timeline_service import append_timeline_event
 
@@ -73,6 +75,8 @@ class Notice(Strict):
     id: UUID
     title: str
     opened_at: datetime | None
+    entity_type: Literal["session", "activity", "form"] | None = None
+    entity_id: UUID | None = None
 
 
 class PendingMaterials(Strict):
@@ -120,6 +124,44 @@ def inbox(context: AuthContext) -> Select[tuple[NotificationDelivery]]:
     )
 
 
+def project_notices(context: AuthContext, db: Session, visits: list[Appointment]) -> list[Notice]:
+    """Project only navigable targets in this patient's current view, never raw metadata."""
+    notices = db.scalars(inbox(context).order_by(NotificationDelivery.created_at.desc()).limit(100))
+    result: list[Notice] = []
+    candidates: dict[UUID, tuple[str, UUID]] = {}
+    for row in notices:
+        result.append(Notice.model_validate(row, from_attributes=True))
+        kind, identifier = resolve_entity_reference(
+            event_type=row.event_type, metadata=row.metadata_payload
+        )
+        if kind not in ("session", "activity", "form") or not identifier:
+            continue
+        try:
+            candidates[row.id] = (kind, UUID(identifier))
+        except ValueError:
+            continue
+    allowed = {"session": {visit.id for visit in visits}}
+    for kind, column, scope in (
+        ("activity", Activity.id, active_activities),
+        ("form", ClinicalForm.id, active_forms),
+    ):
+        ids = {key for target, key in candidates.values() if target == kind}
+        if ids:
+            allowed[kind] = set(db.scalars(select(column).where(column.in_(ids), scope(context))))
+    for item in result:
+        if item.id in candidates:
+            kind, key = candidates[item.id]
+            if key in allowed.get(kind, set()):
+                item.entity_id = key
+                if kind == "session":
+                    item.entity_type = "session"
+                elif kind == "activity":
+                    item.entity_type = "activity"
+                elif kind == "form":
+                    item.entity_type = "form"
+    return result
+
+
 @router.get("/home")
 def home(context: Self, db: DB) -> Home:
     owner = professional(db, context.tenant_id)
@@ -137,7 +179,7 @@ def home(context: Self, db: DB) -> Home:
         .where(Visit.patient_id == patient.id, Visit.tenant_id == context.tenant_id)
         .order_by(Visit.scheduled_start_at)
     )
-    notices = db.scalars(inbox(context).order_by(NotificationDelivery.created_at.desc()).limit(100))
+    appointments = [appointment(v) for v in visits]
     rule = Availability.model_validate(owner.availability or {})
     activities, forms = pending_counts(context, db)
     return Home(
@@ -148,11 +190,11 @@ def home(context: Self, db: DB) -> Home:
         service_modality=checked_mode(profile.service_modality if profile else "online"),
         notice_hours=rule.notice_hours,
         timezone=rule.timezone,
-        sessions=[appointment(v) for v in visits],
+        sessions=appointments,
         slots=[
             Slot(scheduled_start_at=b.start_at, scheduled_end_at=b.end_at) for b in slots(db, owner)
         ],
-        notifications=[Notice.model_validate(n, from_attributes=True) for n in notices],
+        notifications=project_notices(context, db, appointments),
         push_enabled=bool(db.scalar(select(User.push_enabled).where(User.id == context.user_id))),
     )
 
@@ -267,7 +309,12 @@ def book(
         tenant_id=context.tenant_id,
         patient_id=visit.patient_id,
         event_type=event,
-        title="Sua agenda foi atualizada",
+        title={
+            "session_created": "Consulta agendada",
+            "session_canceled": "Consulta cancelada",
+            "session_confirmed_by_patient": "Presença confirmada",
+            "session_rescheduled": "Horário alterado",
+        }[event],
         body="Você tem uma atualização no Cori.",
         metadata={"session_id": str(visit.id)},
     )

@@ -1,12 +1,25 @@
-from typing import Literal, cast
+from datetime import datetime
+from typing import Any, Literal, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+from sqlalchemy import Select, String, and_, exists, func, literal, select, union_all
+from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import AuthContext, get_auth_context, get_db, get_tenant_db
 from app.core.link_code import LinkHeader, resolve_link
-from app.models import NotificationDelivery, TimelineEvent
+from app.models import (
+    Activity,
+    ClinicalForm,
+    NotificationDelivery,
+    Patient,
+    PatientIntake,
+    Psychologist,
+    TimelineEvent,
+)
+from app.models import Session as ClinicalSession
 from app.schemas.notification import (
     NotificationCategory,
     NotificationDeliveryResponse,
@@ -139,6 +152,102 @@ def _parse_categories(raw: str | None) -> set[str] | None:
             detail=f"Categoria invalida para filtro de timeline: {', '.join(invalid)}.",
         )
     return values
+
+
+class OfficeNotice(BaseModel):
+    id: UUID
+    patient_id: UUID | None
+    event_type: str
+    entity_type: Literal["session", "activity", "form", "document", "intake"]
+    entity_id: str
+    created_at: datetime
+
+
+@router.get("/notifications/office")
+def list_office_notices(
+    limit: int = Query(default=200, ge=1, le=500),
+    context: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_tenant_db),
+) -> list[OfficeNotice]:
+    """Return only verifiable destinations owned by this professional."""
+    delivery = NotificationDelivery
+    metadata = delivery.metadata_payload
+    owner = (
+        select(Psychologist.id)
+        .where(Psychologist.user_id == context.user_id, Psychologist.tenant_id == context.tenant_id)
+        .scalar_subquery()
+    )
+
+    def projection(kind: str, key: str) -> Select[Any]:
+        # A malformed metadata ID must neither fail the query nor select another patient.
+        identifier = func.coalesce(metadata[key].astext, metadata["entity_id"].astext)
+        return (
+            select(
+                delivery.id,
+                delivery.patient_id,
+                delivery.event_type,
+                literal(kind).label("entity_type"),
+                identifier.label("entity_id"),
+                delivery.created_at,
+            )
+            .select_from(delivery)
+            .join(Patient, Patient.id == delivery.patient_id)
+            .where(
+                delivery.tenant_id == context.tenant_id,
+                Patient.tenant_id == context.tenant_id,
+                Patient.archived_at.is_(None),
+                delivery.event_type.startswith(kind + "_"),
+            )
+        )
+
+    def by_entity(
+        kind: str, model: type[Activity] | type[ClinicalForm] | type[ClinicalSession]
+    ) -> Select[Any]:
+        key = kind + "_id"
+        return projection(kind, key).join(
+            model,
+            and_(
+                model.tenant_id == context.tenant_id,
+                model.patient_id == delivery.patient_id,
+                model.psychologist_id == owner,
+                sql_cast(model.id, String)
+                == func.coalesce(metadata[key].astext, metadata["entity_id"].astext),
+            ),
+        )
+
+    documents = projection("document", "document_id").where(
+        exists().where(
+            TimelineEvent.tenant_id == context.tenant_id,
+            TimelineEvent.patient_id == delivery.patient_id,
+            TimelineEvent.actor_type == "psychologist",
+            TimelineEvent.actor_id == context.user_id,
+            TimelineEvent.event_type == "document_shared",
+            TimelineEvent.payload["document_id"].astext == metadata["document_id"].astext,
+        )
+    )
+    # An intake can be pending before a patient account exists. Expose no answers or contact.
+    intake = select(
+        PatientIntake.id,
+        PatientIntake.activated_patient_id,
+        literal("intake_submitted"),
+        literal("intake"),
+        sql_cast(PatientIntake.id, String),
+        PatientIntake.submitted_at,
+    ).where(
+        PatientIntake.tenant_id == context.tenant_id,
+        PatientIntake.created_by_user_id == context.user_id,
+        PatientIntake.status == "submitted",
+        PatientIntake.submitted_at.is_not(None),
+    )
+    events = union_all(
+        by_entity("activity", Activity),
+        by_entity("form", ClinicalForm),
+        by_entity("session", ClinicalSession),
+        documents,
+        intake,
+    ).subquery()
+    query = select(events).order_by(events.c.created_at.desc(), events.c.id.desc()).limit(limit)
+    return [OfficeNotice.model_validate(row) for row in db.execute(query).mappings()]
 
 
 @router.get(

@@ -250,7 +250,17 @@ function buildTimelinePath(
     : `/patients/${patientId}/timeline-unified`;
 }
 
+export interface OfficeNotice {
+  id: string;
+  patient_id: string | null;
+  event_type: string;
+  entity_type: "activity" | "session" | "form" | "document" | "intake";
+  entity_id: string;
+  created_at: string;
+}
+
 export interface NotificationsApiClient {
+  listOfficeNotices?: (accessToken: string) => Promise<OfficeNotice[]>;
   listUnifiedTimeline: (
     accessToken: string,
     patientId: string,
@@ -303,6 +313,12 @@ export function createNotificationsApiClient(
   const fetchImpl = options.fetchImpl ?? fetch;
 
   return {
+    async listOfficeNotices(accessToken: string) {
+      return requestJson<OfficeNotice[]>(fetchImpl, baseUrl, "/notifications/office", {
+        method: "GET", headers: { Authorization: "Bearer " + accessToken },
+      });
+    },
+
     async listUnifiedTimeline(
       accessToken: string,
       patientId: string,

@@ -1,0 +1,8 @@
+Cori · Chamado da coruja
+Owl hoot — Anthousai. CC0 1.0.
+https://freesound.org/people/Anthousai/sounds/398734/
+https://creativecommons.org/publicdomain/zero/1.0/
+Arquivo de origem e créditos
+https://github.com/mayerwin/halloween-soundboard/blob/f311c441fa67d6f6dc3661d1c28511ab255bd4b0/src/sounds/sfx/animals/owl-hoot.mp3
+SHA-256 74769a07c990d8fda602ad8dcff1951ed241ff42009b6eb55e8184a7b40e72f8
+Edição para o Cori · trecho de 0,78 s a 1,98 s em mono a 24 kHz, filtro de graves, volume reduzido e transições suaves.

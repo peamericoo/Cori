@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { appearance, palettes } from "./appearance";
 import { Icon } from "./ui.web";
 
-export function ThemeChoices() {
+export function ThemeChoices({ compact = false }: { compact?: boolean } = {}) {
   const { palette, mode } = useSyncExternalStore(
     appearance.listen,
     appearance.read,
@@ -10,7 +10,7 @@ export function ThemeChoices() {
   );
   return (
     <section className="co-appearance" aria-label="Aparência">
-      <h2>Aparência</h2>
+      {!compact && <strong>Aparência</strong>}
       <div className="co-modes" role="group" aria-label="Luminosidade">
         {(
           [

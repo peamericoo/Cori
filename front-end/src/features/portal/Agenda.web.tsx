@@ -1,5 +1,7 @@
+import { Landscape } from "../office/Landscape.web";
 import { Month } from "./Month.web";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { Review } from "../office/Flow.web";
 import { Icon } from "../office/ui.web";
 import { clock, format, groupSlots, partition, type Home, type Slot, type Visit } from "./model";
 
@@ -19,7 +21,7 @@ const modes: Record<string, string> = {
 export type Intent = {
   visit?: Visit;
   title: string;
-  detail: string;
+  detail: ReactNode;
   label: string;
   success: string;
   path: string;
@@ -28,6 +30,7 @@ export type Intent = {
   key?: string;
   danger?: boolean;
   after?: () => void;
+  onConflict?: () => void;
 };
 type Props = { data: Home; ask: (i: Intent) => void; change: (v?: Visit) => void };
 export function summary(slot: Slot, zone: string) {
@@ -39,7 +42,17 @@ export function summary(slot: Slot, zone: string) {
     clock(slot.scheduled_end_at, zone)
   );
 }
-export function Agenda({ data, ask, change, materials }: Props & { materials: () => void }) {
+export function zoneLabel(zone: string) {
+  return zone.replaceAll("_", " ").split("/").slice(-1)[0].replace("Sao Paulo", "São Paulo");
+}
+export function Agenda({
+  data,
+  ask,
+  change,
+  materials,
+  focus,
+  back,
+}: Props & { materials: () => void; focus?: string; back: () => void }) {
   const counts = data.pending_materials;
   const pending =
     counts &&
@@ -63,7 +76,11 @@ export function Agenda({ data, ask, change, materials }: Props & { materials: ()
       ask({
         visit: v,
         title: cancel ? "Cancelar consulta?" : "Confirmar presença?",
-        detail: summary(v, zone) + (cancel ? ". O horário ficará livre para outra pessoa." : ""),
+        detail:
+          summary(v, zone) +
+          " · Horário de " +
+          zoneLabel(zone) +
+          (cancel ? ". O horário ficará livre para outra pessoa." : ""),
         label: cancel ? "Sim, cancelar" : "Sim, confirmar",
         success: cancel ? "Consulta cancelada." : "Presença confirmada.",
         path: "/v1/patient/sessions/" + v.id + "/actions",
@@ -76,11 +93,11 @@ export function Agenda({ data, ask, change, materials }: Props & { materials: ()
       <article key={v.id} className={first ? "pt-hero" : "pt-visit"} data-visit={v.status}>
         {first ? (
           <div className="pt-scene">
-            <img src="/serra.webp" alt="" />
+            <Landscape tilt />
             <small>Próxima consulta</small>
-            <h2>
+            <time dateTime={v.scheduled_start_at}>
               {clock(v.scheduled_start_at, zone)} <span>– {clock(v.scheduled_end_at, zone)}</span>
-            </h2>
+            </time>
             <p>
               {format(v.scheduled_start_at, zone, {
                 weekday: "short",
@@ -129,14 +146,27 @@ export function Agenda({ data, ask, change, materials }: Props & { materials: ()
                 </button>
               </>
             ) : (
-              <p>
-                <Icon name="information-circle-outline" size={17} /> Mudanças em menos de{" "}
-                {data.notice_hours} h só com o consultório.
-              </p>
+              <p>Faltam menos de {data.notice_hours} h. Para mudar, fale com o consultório.</p>
             )}
           </div>
         )}
       </article>
+    );
+  }
+  if (focus) {
+    const item = data.sessions.find((v) => v.id === focus);
+    return (
+      <>
+        {item ? (
+          appointment(item, false, future.includes(item))
+        ) : (
+          <p role="status">Esta consulta já não está disponível.</p>
+        )}
+        <button onClick={back}>
+          <Icon name="arrow-back-outline" />
+          Voltar aos avisos
+        </button>
+      </>
     );
   }
   return (
@@ -146,7 +176,7 @@ export function Agenda({ data, ask, change, materials }: Props & { materials: ()
       ) : (
         <div className="pt-empty">
           <img alt="" src="/guide/cori9.png" />
-          <h2>Agenda livre</h2>
+          <p>Agenda livre</p>
         </div>
       )}
       {pending && (
@@ -168,7 +198,7 @@ export function Agenda({ data, ask, change, materials }: Props & { materials: ()
       <Month visits={data.sessions} zone={zone} states={states} />
       {future.length > 1 && (
         <section>
-          <h2>Mais adiante</h2>
+          <span className="muted">Próximas consultas</span>
           {future.slice(1).map((v) => appointment(v, false, true))}
         </section>
       )}
@@ -197,31 +227,45 @@ export function Schedule({
   ask,
   original,
   back,
+  interact,
 }: {
   data: Home;
   ask: Props["ask"];
   original?: Visit;
   back: () => void;
+  interact: () => void;
 }) {
   const zone = data.timezone;
   const days = useMemo(() => groupSlots(data.slots, zone), [data.slots, zone]);
   const key = (slot: Slot) => format(slot.scheduled_start_at, zone, { dateStyle: "short" });
-  const [choice, choose] = useState(() => (days.length ? key(days[0][0]) : ""));
-  const selected = choice ? days.find((day) => key(day[0]) === choice) : days[0];
+  const [choice, choose] = useState<Slot>();
+  const [choosingTime, setChoosingTime] = useState(false);
+  const [last, remember] = useState<string>();
+  const selected = choice ? days.find((day) => key(day[0]) === key(choice)) : days[0];
+  const mode = modes[original?.location_mode ?? data.service_modality];
   function select(slot: Slot) {
+    remember(slot.scheduled_start_at);
     const path = "/v1/patient/sessions";
     ask({
       visit: original,
-      title: original ? "Trocar horário?" : "Reservar este horário?",
-      detail:
-        (original
-          ? "De " + summary(original, zone) + " para "
-          : "Consulta " + modes[data.service_modality].toLowerCase() + " em ") +
-        summary(slot, zone) +
-        ". " +
-        (data.notice_hours
-          ? "Alterações com pelo menos " + data.notice_hours + " h de antecedência."
-          : ""),
+      title: original ? "Revisar troca" : "Revisar reserva",
+      detail: (
+        <>
+          <Review
+            rows={[
+              ...(original ? [["Horário atual", summary(original, zone)] as [string, string]] : []),
+              [original ? "Novo horário" : "Consulta", summary(slot, zone)],
+              ["Fuso horário", zoneLabel(zone)],
+              ["Modalidade", mode],
+            ]}
+          />
+          {!!data.notice_hours && (
+            <p>
+              Para alterar ou cancelar, avise com pelo menos {data.notice_hours} h de antecedência.
+            </p>
+          )}
+        </>
+      ),
       label: original ? "Confirmar troca" : "Confirmar reserva",
       success: original ? "Consulta reagendada." : "Consulta agendada.",
       path: original ? path + "/" + original.id + "/actions" : path,
@@ -233,55 +277,81 @@ export function Schedule({
     });
   }
   return (
-    <section className="pt-stack">
-      {original && (
+    <section className="pt-stack pt-schedule">
+      <h1 tabIndex={-1} aria-live="polite">
+        {choosingTime && choice
+          ? format(choice.scheduled_start_at, zone)
+          : original
+            ? "Para qual dia?"
+            : "Qual é o melhor dia?"}
+      </h1>
+      {original && <p>Horário atual · {summary(original, zone)}</p>}
+      {!choosingTime || !choice ? (
         <>
-          <p>Horário atual · {summary(original, zone)}</p>
-          <button onClick={back}>
+          {!days.length ? (
+            <p>
+              Nenhum horário livre nos próximos 31 dias. Fale com o consultório para combinar outra
+              data.
+            </p>
+          ) : (
+            <div className="pt-days" role="group" aria-label="Dias disponíveis">
+              {days.map((day) => {
+                const iso = day[0].scheduled_start_at;
+                return (
+                  <button
+                    key={iso}
+                    aria-label={format(iso, zone)}
+                    aria-pressed={day === selected}
+                    onClick={() => {
+                      if (!choice || key(day[0]) !== key(choice)) remember(undefined);
+                      choose(day[0]);
+                      setChoosingTime(true);
+                      interact();
+                    }}
+                  >
+                    {format(iso, zone, { weekday: "short" }).replace(".", "")}
+                    <strong>{format(iso, zone, { day: "2-digit" })}</strong>
+                    {format(iso, zone, { month: "short" }).replace(".", "")}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <button className="co-quiet" onClick={back}>
             <Icon name="arrow-back-outline" />
-            Manter horário atual
+            {original ? "Manter horário atual" : "Voltar ao início"}
           </button>
         </>
-      )}
-      {!days.length ? (
-        <p>
-          Não há horários livres nos próximos 31 dias. Fale com o consultório para combinar outra
-          data.
-        </p>
       ) : (
         <>
-          <h2 className="co-sr">Escolha o dia</h2>
-          <div className="pt-days">
-            {days.map((day) => {
-              const iso = day[0].scheduled_start_at;
-              return (
+          <p className="pt-zone">
+            <Icon name="globe-outline" size={16} />
+            Horário de {zoneLabel(zone)}
+          </p>
+          {selected ? (
+            <div className="pt-times" role="group" aria-label="Horários disponíveis">
+              {selected.map((slot) => (
                 <button
-                  key={iso}
-                  aria-label={format(iso, zone)}
-                  aria-pressed={day === selected}
-                  onClick={() => choose(key(day[0]))}
+                  key={slot.scheduled_start_at}
+                  aria-pressed={last === slot.scheduled_start_at}
+                  onClick={() => select(slot)}
                 >
-                  {format(iso, zone, { weekday: "short" }).replace(".", "")}
-                  <strong>{format(iso, zone, { day: "2-digit" })}</strong>
-                  {format(iso, zone, { month: "short" }).replace(".", "")}
+                  {clock(slot.scheduled_start_at, zone)}
                 </button>
-              );
-            })}
-          </div>
-          {!selected ? (
-            <p role="status">Não há mais vagas em {choice}. Escolha outro dia.</p>
+              ))}
+            </div>
           ) : (
-            <>
-              <h2 aria-live="polite">{format(selected[0].scheduled_start_at, zone)}</h2>
-              <div className="pt-times">
-                {selected.map((slot) => (
-                  <button key={slot.scheduled_start_at} onClick={() => select(slot)}>
-                    {clock(slot.scheduled_start_at, zone)}
-                  </button>
-                ))}
-              </div>
-            </>
+            <p role="status">Não há mais vagas em {key(choice)}. Escolha outro dia.</p>
           )}
+          <button
+            onClick={() => {
+              setChoosingTime(false);
+              interact();
+            }}
+          >
+            <Icon name="arrow-back-outline" />
+            Escolher outro dia
+          </button>
         </>
       )}
     </section>

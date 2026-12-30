@@ -1,10 +1,18 @@
-import { Link } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-
-import { shellStyles } from "../../../shared/ui/shellStyles";
-import { ScreenFadeIn } from "../../../shared/ui/ScreenFadeIn";
-
+import { useRouter } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Text, View } from "react-native";
+import { rememberOfficeTarget } from "../../../shared/officeTarget";
+import {
+  Button,
+  Field,
+  Flow,
+  Message,
+  Page,
+  People,
+  Section,
+  Summary,
+  ui,
+} from "../../../shared/ui/ClassicFlow";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
 import {
   createPatientsApiClient,
@@ -13,454 +21,492 @@ import {
 import type { PatientListItem } from "../../patients/api/types";
 import {
   createNotificationsApiClient,
-  NotificationsApiError,
   type NotificationsApiClient,
+  type OfficeNotice,
 } from "../api/notificationsApiClient";
 import type {
+  NotificationCategory,
   NotificationDelivery,
   NotificationPreferences,
   UnifiedTimelineEvent,
 } from "../api/types";
+import { useNotificationsStore } from "../hooks/useNotificationsStore";
 
 const notificationsApiClient = createNotificationsApiClient();
 const patientsApiClient = createPatientsApiClient();
-
-interface PsychologistTimelineScreenProps {
-  apiClient?: NotificationsApiClient;
-  patientsClient?: PatientsApiClient;
-}
-
-const TIMELINE_FILTERS = [
-  "sessions",
-  "activities",
-  "forms",
-  "documents",
-  "notifications",
-  "app_usage",
-] as const;
-
+const filters: Record<NotificationCategory, string> = {
+  sessions: "Consultas",
+  activities: "Atividades",
+  forms: "Formulários",
+  documents: "Documentos",
+  notifications: "Avisos",
+  app_usage: "Uso do app",
+};
+const types: Record<OfficeNotice["entity_type"], string> = {
+  activity: "Atividade",
+  form: "Formulário",
+  document: "Documento",
+  session: "Consulta",
+  intake: "Triagem",
+};
+const titles: Record<string, string> = {
+  session_created: "Consulta marcada",
+  session_confirm: "Consulta confirmada",
+  session_confirmed_by_patient: "Consulta confirmada pelo paciente",
+  session_reschedule: "Consulta reagendada",
+  session_rescheduled_by_patient: "Reagendamento pelo paciente",
+  session_canceled_by_patient: "Cancelamento pelo paciente",
+  session_cancel: "Consulta cancelada",
+  session_complete: "Consulta realizada",
+  session_no_show: "Falta registrada",
+  session_reminder: "Lembrete de consulta",
+  activity_assigned: "Atividade enviada",
+  activity_complete: "Atividade concluída",
+  activity_open: "Atividade aberta",
+  activity_start: "Atividade iniciada",
+  activity_pause: "Atividade pausada",
+  activity_resend: "Atividade reenviada",
+  activity_cancel: "Atividade cancelada",
+  activity_reopen: "Atividade reaberta",
+  form_assigned: "Formulário enviado",
+  form_submitted: "Nova resposta ao formulário",
+  form_reviewed: "Formulário revisado",
+  document_shared: "Documento compartilhado",
+  intake_submitted: "Triagem para revisar",
+};
+const deliveryLabels = {
+  queued: "Na fila",
+  sent: "Enviado",
+  delivered: "Entregue",
+  opened: "Aberto",
+  action_taken: "Ação registrada",
+  failed: "Falha",
+};
+const shareSteps = [
+  [
+    "Qual é o código do documento?",
+    "Use o código do material já combinado com o paciente. Esta etapa não envia um arquivo.",
+  ],
+  ["Qual é o título?", "Use um nome curto para identificar o material."],
+  ["Confirme o compartilhamento", "O aviso será registrado para o paciente selecionado."],
+];
+const privacy: Record<string, string> = {
+  access: "Solicitação de acesso aos dados",
+  correction: "Solicitação de correção de dados",
+  deletion: "Solicitação de exclusão de dados",
+};
+const allFilters = Object.keys(filters) as NotificationCategory[];
 export function PsychologistTimelineScreen({
   apiClient = notificationsApiClient,
   patientsClient = patientsApiClient,
-}: PsychologistTimelineScreenProps) {
-  const accessToken = useAuthStore((state) => state.tokens?.accessToken ?? null);
-
-  const [patients, setPatients] = useState<PatientListItem[]>([]);
-  const [selectedPatientId, setSelectedPatientId] = useState<string>("");
-  const [timeline, setTimeline] = useState<UnifiedTimelineEvent[]>([]);
+}: {
+  apiClient?: NotificationsApiClient;
+  patientsClient?: PatientsApiClient;
+}) {
+  const router = useRouter();
+  const push = useRef(router.push);
+  push.current = router.push;
+  const token = useAuthStore((s) => s.tokens?.accessToken ?? null);
+  const userId = useAuthStore((s) => s.profile?.userId ?? "");
+  const latest = useNotificationsStore((s) => s.items[0]?.id);
+  const [inbox, setInbox] = useState(true);
+  const [notices, setNotices] = useState<OfficeNotice[]>([]);
+  const [people, setPeople] = useState<PatientListItem[]>([]);
+  const names = useMemo(() => new Map(people.map((item) => [item.id, item.fullName])), [people]);
+  const [selected, choose] = useState("");
+  const [categories, setCategories] = useState(allFilters);
+  const [history, setHistory] = useState<UnifiedTimelineEvent[]>([]);
   const [deliveries, setDeliveries] = useState<NotificationDelivery[]>([]);
-  const [patientPreferences, setPatientPreferences] = useState<NotificationPreferences | null>(null);
-  const [selectedFilters, setSelectedFilters] = useState<Record<string, boolean>>({
-    sessions: true,
-    activities: true,
-    forms: true,
-    documents: true,
-    notifications: true,
-    app_usage: true,
-  });
-  const [documentId, setDocumentId] = useState("");
-  const [documentTitle, setDocumentTitle] = useState("");
+  const [preferences, setPreferences] = useState<NotificationPreferences | null>(null);
+  const [document, setDocument] = useState<OfficeNotice | null>(null);
+  const [step, setStep] = useState(0);
+  const [code, setCode] = useState("");
+  const [title, setTitle] = useState("");
+  const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [sharingDocument, setSharingDocument] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-
-  const selectedCategories = useMemo(() => {
-    return TIMELINE_FILTERS.filter((item) => selectedFilters[item]);
-  }, [selectedFilters]);
-
-  const loadTimeline = useCallback(async () => {
-    if (accessToken === null || selectedPatientId.trim().length === 0) {
-      return;
-    }
+  const lock = useRef(false);
+  const inboxVersion = useRef(0);
+  const detailVersion = useRef(0);
+  const pending = useRef<string | null>(null);
+  const loadHistory = useCallback(async () => {
+    if (!token || !selected || inbox) return;
+    const request = ++detailVersion.current;
     setLoading(true);
     setError(null);
-    setInfo(null);
     try {
-      const [timelinePayload, notificationsPayload, prefs] = await Promise.all([
-        apiClient.listUnifiedTimeline(accessToken, selectedPatientId, {
-          categories: selectedCategories,
-          limit: 250,
-        }),
-        apiClient.listPatientNotifications(accessToken, selectedPatientId, 250),
-        apiClient.getPatientPreferences(accessToken, selectedPatientId),
+      const [rows, tracking, prefs] = await Promise.all([
+        apiClient.listUnifiedTimeline(token, selected, { categories, limit: 250 }),
+        apiClient.listPatientNotifications(token, selected, 250),
+        apiClient.getPatientPreferences(token, selected),
       ]);
-      setTimeline(timelinePayload);
-      setDeliveries(notificationsPayload);
-      setPatientPreferences(prefs);
-      setInfo("Timeline consolidada carregada.");
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Falha ao carregar timeline do paciente.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [accessToken, apiClient, selectedCategories, selectedPatientId]);
-
-  const loadPatients = useCallback(async () => {
-    if (accessToken === null) {
-      return;
-    }
-    setError(null);
-    try {
-      const list = await patientsClient.list(accessToken);
-      setPatients(list);
-      if (list.length > 0 && selectedPatientId.trim().length === 0) {
-        setSelectedPatientId(list[0].id);
+      if (request === detailVersion.current) {
+        setHistory(rows);
+        setDeliveries(tracking);
+        setPreferences(prefs);
       }
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error ? requestError.message : "Falha ao listar pacientes.",
-      );
+    } catch {
+      if (request === detailVersion.current) setError("Não foi possível carregar o histórico.");
+    } finally {
+      if (request === detailVersion.current) setLoading(false);
     }
-  }, [accessToken, patientsClient, selectedPatientId]);
-
-  useEffect(() => {
-    void loadPatients();
-  }, [loadPatients]);
-
-  useEffect(() => {
-    if (selectedPatientId.trim().length > 0) {
-      void loadTimeline();
+  }, [token, apiClient, selected, inbox, categories]);
+  const loadInbox = useCallback(async () => {
+    if (!token) return;
+    const version = ++inboxVersion.current;
+    try {
+      const [list, patients] = await Promise.all([
+        apiClient.listOfficeNotices?.(token) ?? [],
+        patientsClient.list(token),
+      ]);
+      if (version !== inboxVersion.current) return;
+      setPeople(patients);
+      setNotices(list);
+      const hint = pending.current;
+      if (hint && !step) {
+        pending.current = null;
+        setInbox(true);
+        setDocument(null);
+        const target = list.find((item) => item.id === hint);
+        if (target) {
+          if (target.entity_type === "document") setDocument(target);
+          else {
+            const path = rememberOfficeTarget(userId, target.entity_type, target.entity_id);
+            if (path) push.current(path);
+          }
+        }
+      }
+    } catch {
+      if (version === inboxVersion.current) setError("Não foi possível carregar os avisos.");
     }
-  }, [loadTimeline, selectedPatientId]);
-
-  const toggleFilter = (filter: (typeof TIMELINE_FILTERS)[number]) => {
-    setSelectedFilters((current) => ({
-      ...current,
-      [filter]: !current[filter],
-    }));
+  }, [apiClient, patientsClient, token, userId, step]);
+  useEffect(() => {
+    const receive = () => {
+      try {
+        const hint = window.sessionStorage.getItem("cori.pending");
+        if (hint) {
+          window.sessionStorage.removeItem("cori.pending");
+          pending.current = hint;
+        }
+      } catch {
+        /* Storage can be unavailable in private browsing. */
+      }
+      void loadInbox();
+    };
+    if (typeof window === "undefined") {
+      void loadInbox();
+      return;
+    }
+    receive();
+    window.addEventListener("cori:pending", receive);
+    return () => window.removeEventListener("cori:pending", receive);
+  }, [loadInbox, latest]);
+  useEffect(() => {
+    void loadHistory();
+  }, [loadHistory, latest]);
+  const open = (item: OfficeNotice) => {
+    if (item.entity_type === "document") {
+      setDocument(item);
+      return;
+    }
+    const path = rememberOfficeTarget(userId, item.entity_type, item.entity_id);
+    if (path) push.current(path);
+    else setError("Este item não está disponível.");
   };
-
-  const handleShareDocument = async () => {
-    if (accessToken === null || selectedPatientId.trim().length === 0) {
-      return;
-    }
-    if (documentId.trim().length < 2 || documentTitle.trim().length < 2) {
-      setError("Documento exige identificador e titulo validos.");
-      return;
-    }
-    setSharingDocument(true);
+  const clear = () => {
     setError(null);
     setInfo(null);
+  };
+  const changePatient = (id: string) => {
+    if (id === selected) return;
+    ++detailVersion.current;
+    setHistory([]);
+    setDeliveries([]);
+    setPreferences(null);
+    clear();
+    choose(id);
+  };
+  const leave = () => {
+    setStep(0);
+    setTitle("");
+    setCode("");
+    clear();
+  };
+  const advance = async () => {
+    if (!token || !selected || lock.current) return;
+    clear();
+    if (step === 1 && !/^[a-zA-Z0-9_-]{2,120}$/.test(code.trim())) {
+      setError("Use de 2 a 120 letras, números, traços ou sublinhados.");
+      return;
+    }
+    if (step === 2 && title.trim().length < 2) {
+      setError("Use ao menos 2 caracteres no título.");
+      return;
+    }
+    if (step < 3) {
+      setStep(step + 1);
+      return;
+    }
+    lock.current = true;
+    setBusy(true);
     try {
-      await apiClient.shareDocument(accessToken, selectedPatientId, documentId.trim(), {
-        documentTitle: documentTitle.trim(),
-      });
-      setInfo("Documento compartilhado e registrado na timeline.");
-      await loadTimeline();
-    } catch (requestError) {
-      setError(
-        requestError instanceof NotificationsApiError
-          ? requestError.message
-          : "Falha ao compartilhar documento.",
-      );
+      await apiClient.shareDocument(token, selected, code.trim(), { documentTitle: title.trim() });
+      leave();
+      setInfo("Compartilhamento registrado.");
+      await loadHistory();
+    } catch {
+      setError("Não foi possível compartilhar o documento.");
     } finally {
-      setSharingDocument(false);
+      lock.current = false;
+      setBusy(false);
     }
   };
-
+  const toggle = (item: NotificationCategory) => {
+    if (categories.length === 1 && categories.includes(item)) {
+      setError("Mantenha ao menos um filtro.");
+      return;
+    }
+    setCategories(
+      categories.includes(item)
+        ? categories.filter((value) => value !== item)
+        : [...categories, item],
+    );
+  };
+  if (step)
+    return (
+      <Page step={step}>
+        <Flow
+          id="timeline"
+          step={step}
+          total={3}
+          title={shareSteps[step - 1][0]}
+          help={shareSteps[step - 1][1]}
+          error={error}
+          busy={busy}
+          dirty={!!code || !!title}
+          close={leave}
+          back={
+            step > 1
+              ? () => {
+                  clear();
+                  setStep(step - 1);
+                }
+              : undefined
+          }
+          next={() => void advance()}
+          nextID={step === 3 ? "timeline-share-document" : undefined}
+          nextLabel={step === 3 ? "Compartilhar documento" : undefined}
+        >
+          {step === 1 ? (
+            <Field
+              label="Código do documento"
+              testID="timeline-document-id"
+              value={code}
+              maxLength={120}
+              autoCapitalize="none"
+              onChangeText={setCode}
+            />
+          ) : null}
+          {step === 2 ? (
+            <Field
+              label="Título"
+              testID="timeline-document-title"
+              value={title}
+              maxLength={200}
+              onChangeText={setTitle}
+            />
+          ) : null}
+          {step === 3 ? (
+            <>
+              <Summary label="Paciente" value={names.get(selected)} />
+              <Summary label="Documento" value={title.trim()} />
+              <Summary label="Código" value={code.trim()} />
+            </>
+          ) : null}
+        </Flow>
+      </Page>
+    );
+  if (document)
+    return (
+      <Page step="document">
+        <View style={ui.card}>
+          <Section
+            title="Documento compartilhado"
+            help="Este registro confirma o compartilhamento. O arquivo não fica anexado ao aviso."
+          />
+          <Summary label="Paciente" value={names.get(document.patient_id ?? "")} />
+          <Summary label="Código" value={document.entity_id} />
+          <Summary label="Data" value={new Date(document.created_at).toLocaleString("pt-BR")} />
+          <Button
+            label="Voltar aos avisos"
+            onPress={() => {
+              setDocument(null);
+              setInbox(true);
+            }}
+          />
+        </View>
+      </Page>
+    );
   return (
-    <ScreenFadeIn>
-      <ScrollView contentContainerStyle={[styles.container, shellStyles.scrollContainer]}>
-      <View style={[styles.card, shellStyles.surface]}>
-        <Text style={styles.sectionTitle}>Paciente</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          {patients.map((patient) => (
-            <Pressable
-              key={patient.id}
-              testID={`timeline-patient-${patient.id}`}
-              onPress={() => setSelectedPatientId(patient.id)}
-              style={[
-                styles.chip,
-                selectedPatientId === patient.id ? styles.chipActive : null,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.chipText,
-                  selectedPatientId === patient.id ? styles.chipTextActive : null,
-                ]}
-              >
-                {patient.fullName}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-
-        <Text style={styles.sectionTitle}>Filtros de timeline</Text>
-        <View style={styles.filtersRow}>
-          {TIMELINE_FILTERS.map((filter) => (
-            <Pressable
-              key={filter}
-              testID={`timeline-filter-${filter}`}
-              onPress={() => toggleFilter(filter)}
-              style={[
-                styles.filterButton,
-                selectedFilters[filter] ? styles.filterButtonActive : null,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.filterButtonText,
-                  selectedFilters[filter] ? styles.filterButtonTextActive : null,
-                ]}
-              >
-                {filter}
-              </Text>
-            </Pressable>
+    <Page step={inbox ? "inbox" : "history"}>
+      <View style={ui.row}>
+        <Button
+          label="Avisos"
+          selected={inbox}
+          onPress={() => {
+            clear();
+            setInbox(true);
+            void loadInbox();
+          }}
+        />
+        <Button
+          label="Por paciente"
+          testID="timeline-history"
+          selected={!inbox}
+          onPress={() => {
+            clear();
+            setInbox(false);
+          }}
+        />
+      </View>
+      <Message info={info} error={error} />
+      {inbox ? (
+        <View style={ui.card}>
+          <Section
+            title="Avisos recentes"
+            help="Toque em um aviso para abrir o item. Em Por paciente, você também pode consultar o histórico e compartilhar documentos."
+          />
+          <Button
+            label="Atualizar avisos"
+            onPress={() => {
+              clear();
+              void loadInbox();
+            }}
+          />
+          {!notices.length ? <Text style={ui.meta}>Nenhum aviso disponível.</Text> : null}
+          {notices.map((item, i) => (
+            <View key={item.id} style={ui.line}>
+              <Text style={ui.meta}>{new Date(item.created_at).toLocaleString("pt-BR")}</Text>
+              <Button
+                label={[
+                  titles[item.event_type] ?? types[item.entity_type],
+                  names.get(item.patient_id ?? ""),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                testID={"office-notice-" + i}
+                onPress={() => open(item)}
+              />
+            </View>
           ))}
         </View>
-
-        <Pressable testID="timeline-load" onPress={() => void loadTimeline()} style={styles.primaryButton}>
-          <Text style={styles.primaryButtonText}>
-            {loading ? "Carregando..." : "Atualizar timeline"}
-          </Text>
-        </Pressable>
-
-        <Text style={styles.sectionTitle}>Documentos v1</Text>
-        <TextInput
-          testID="timeline-document-id"
-          value={documentId}
-          onChangeText={setDocumentId}
-          placeholder="doc-001"
-          placeholderTextColor="#64748B"
-          style={styles.input}
-        />
-        <TextInput
-          testID="timeline-document-title"
-          value={documentTitle}
-          onChangeText={setDocumentTitle}
-          placeholder="Titulo do documento"
-          placeholderTextColor="#64748B"
-          style={styles.input}
-        />
-        <Pressable
-          testID="timeline-share-document"
-          disabled={sharingDocument || selectedPatientId.length === 0}
-          onPress={() => void handleShareDocument()}
-          style={[styles.secondaryButton, sharingDocument ? styles.disabledButton : null]}
-        >
-          <Text style={styles.secondaryButtonText}>
-            {sharingDocument ? "Compartilhando..." : "Compartilhar documento"}
-          </Text>
-        </Pressable>
-
-        {patientPreferences ? (
-          <Text style={styles.metaText}>
-            Preferencias do paciente: max/h {patientPreferences.maxNotificationsPerHour} | fonte{" "}
-            {patientPreferences.source}
-          </Text>
-        ) : null}
-
-        <Text style={styles.sectionTitle}>Eventos da timeline</Text>
-        {timeline.length === 0 ? (
-          <Text style={styles.emptyText}>Sem eventos para os filtros atuais.</Text>
-        ) : (
-          timeline.map((event) => (
-            <View key={event.id} style={styles.timelineEntry}>
-              <Text style={styles.timelineTitle}>
-                {event.category} | {event.eventType}
-              </Text>
-              <Text style={styles.timelineMeta}>
-                {new Date(event.createdAt).toLocaleString("pt-BR")} | {event.actorType}
-              </Text>
-            </View>
-          ))
-        )}
-
-        <Text style={styles.sectionTitle}>Tracking de notificacoes</Text>
-        {deliveries.length === 0 ? (
-          <Text style={styles.emptyText}>Sem notificacoes rastreadas para este paciente.</Text>
-        ) : (
-          deliveries.map((delivery) => (
-            <View key={delivery.id} style={styles.notificationEntry}>
-              <Text style={styles.notificationTitle}>{delivery.title}</Text>
-              <Text style={styles.notificationMeta}>
-                {delivery.status} | {delivery.category} | {new Date(delivery.createdAt).toLocaleString("pt-BR")}
-              </Text>
-            </View>
-          ))
-        )}
-
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
-        {info ? <Text style={styles.infoText}>{info}</Text> : null}
-
-        <Link href="/psicologo/sessao" style={styles.backLink}>
-          <Text style={styles.backLink}>Voltar para sessao do psicologo</Text>
-        </Link>
-      </View>
-      </ScrollView>
-    </ScreenFadeIn>
+      ) : (
+        <>
+          <View style={ui.card}>
+            <Section
+              title="Escolha o paciente"
+              help="O histórico e as entregas são mostrados para uma pessoa por vez."
+            />
+            <People
+              patients={people}
+              prefix="timeline-patient"
+              selected={selected}
+              choose={changePatient}
+            />
+          </View>
+          {selected ? (
+            <>
+              <View style={ui.card}>
+                <Section title="Histórico" help="Selecione as categorias que deseja consultar." />
+                <View style={ui.row}>
+                  {allFilters.map((category) => (
+                    <Button
+                      key={category}
+                      label={filters[category]}
+                      selected={categories.includes(category)}
+                      onPress={() => toggle(category)}
+                      testID={"timeline-filter-" + category}
+                    />
+                  ))}
+                </View>
+                <Button
+                  label={loading ? "Carregando…" : "Atualizar histórico"}
+                  disabled={loading}
+                  testID="timeline-load"
+                  onPress={() => void loadHistory()}
+                />
+                <Button
+                  label="Compartilhar documento"
+                  testID="timeline-new"
+                  primary
+                  onPress={() => {
+                    clear();
+                    setStep(1);
+                  }}
+                />
+                {history.length === 0 ? (
+                  <Text style={ui.meta}>Sem registros para os filtros atuais.</Text>
+                ) : (
+                  history.map((event) => {
+                    const item = notices.find(
+                      (notice) => notice.id === event.notificationDeliveryId,
+                    );
+                    return (
+                      <View key={event.id} style={ui.line}>
+                        <Text style={ui.heading}>
+                          {event.eventType === "privacy_requested"
+                            ? (privacy[String(event.payload.kind)] ?? "Solicitação de privacidade")
+                            : (event.naturalTitle ??
+                              event.naturalEventLabel ??
+                              titles[event.eventType] ??
+                              filters[event.category])}
+                        </Text>
+                        <Text style={ui.meta}>
+                          {new Date(event.createdAt).toLocaleString("pt-BR")}
+                          {event.actorLabel ? " · " + event.actorLabel : ""}
+                        </Text>
+                        {item ? <Button label="Abrir item" onPress={() => open(item)} /> : null}
+                      </View>
+                    );
+                  })
+                )}
+              </View>
+              <View style={ui.card}>
+                <Section
+                  title="Entregas"
+                  help="O estado indica se o aviso foi entregue ou aberto pelo paciente."
+                />
+                {preferences ? (
+                  <Text style={ui.meta}>
+                    Limite de {preferences.maxNotificationsPerHour} avisos por hora ·{" "}
+                    {preferences.source === "explicit"
+                      ? "Preferência individual"
+                      : "Padrão do consultório"}
+                  </Text>
+                ) : null}
+                {!deliveries.length ? (
+                  <Text style={ui.meta}>Nenhuma entrega registrada.</Text>
+                ) : (
+                  deliveries.map((delivery) => {
+                    const match = notices.find((item) => item.id === delivery.id);
+                    return (
+                      <View key={delivery.id} style={ui.line}>
+                        <Text style={ui.heading}>{delivery.naturalTitle ?? delivery.title}</Text>
+                        <Text style={ui.meta}>
+                          {deliveryLabels[delivery.status]} ·{" "}
+                          {new Date(delivery.createdAt).toLocaleString("pt-BR")}
+                        </Text>
+                        {match ? <Button label="Abrir item" onPress={() => open(match)} /> : null}
+                      </View>
+                    );
+                  })
+                )}
+              </View>
+            </>
+          ) : null}
+        </>
+      )}
+    </Page>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
-    backgroundColor: "#EFF6FF",
-    paddingHorizontal: 14,
-    paddingVertical: 20,
-  },
-  card: {
-    borderRadius: 16,
-    backgroundColor: "#FFFFFF",
-    padding: 16,
-    gap: 8,
-    shadowColor: "#000000",
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
-  },
-  sectionTitle: {
-    marginTop: 8,
-    color: "#0F172A",
-    fontSize: 16,
-    fontWeight: "800",
-  },
-  chip: {
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "#BFDBFE",
-    backgroundColor: "#E0F2FE",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginRight: 8,
-  },
-  chipActive: {
-    borderColor: "#1D4ED8",
-    backgroundColor: "#1E40AF",
-  },
-  chipText: {
-    color: "#1D4ED8",
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  chipTextActive: {
-    color: "#FFFFFF",
-  },
-  filtersRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-  },
-  filterButton: {
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#CBD5E1",
-    backgroundColor: "#F8FAFC",
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  filterButtonActive: {
-    borderColor: "#0E7490",
-    backgroundColor: "#0E7490",
-  },
-  filterButtonText: {
-    color: "#334155",
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  filterButtonTextActive: {
-    color: "#FFFFFF",
-  },
-  primaryButton: {
-    borderRadius: 10,
-    backgroundColor: "#1D4ED8",
-    paddingVertical: 11,
-    alignItems: "center",
-  },
-  primaryButtonText: {
-    color: "#FFFFFF",
-    fontWeight: "700",
-    fontSize: 14,
-  },
-  input: {
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#CBD5E1",
-    backgroundColor: "#F8FAFC",
-    color: "#0F172A",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  secondaryButton: {
-    borderRadius: 10,
-    backgroundColor: "#0369A1",
-    paddingVertical: 11,
-    alignItems: "center",
-  },
-  secondaryButtonText: {
-    color: "#FFFFFF",
-    fontWeight: "700",
-    fontSize: 14,
-  },
-  disabledButton: {
-    opacity: 0.6,
-  },
-  metaText: {
-    color: "#475569",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  timelineEntry: {
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#BFDBFE",
-    backgroundColor: "#F8FAFF",
-    padding: 10,
-    gap: 2,
-  },
-  timelineTitle: {
-    color: "#1E3A8A",
-    fontWeight: "700",
-    fontSize: 13,
-  },
-  timelineMeta: {
-    color: "#334155",
-    fontSize: 12,
-  },
-  notificationEntry: {
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#BAE6FD",
-    backgroundColor: "#ECFEFF",
-    padding: 10,
-    gap: 2,
-  },
-  notificationTitle: {
-    color: "#155E75",
-    fontWeight: "700",
-    fontSize: 13,
-  },
-  notificationMeta: {
-    color: "#0F172A",
-    fontSize: 12,
-  },
-  emptyText: {
-    color: "#475569",
-    fontSize: 13,
-  },
-  errorText: {
-    color: "#B91C1C",
-    fontWeight: "600",
-    fontSize: 12,
-  },
-  infoText: {
-    color: "#166534",
-    fontWeight: "600",
-    fontSize: 12,
-  },
-  backLink: {
-    marginTop: 8,
-    color: "#0F766E",
-    textAlign: "center",
-    fontSize: 14,
-    fontWeight: "600",
-    textDecorationLine: "underline",
-  },
-});

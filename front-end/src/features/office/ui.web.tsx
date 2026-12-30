@@ -1,3 +1,4 @@
+import { Landscape } from "../office/Landscape.web";
 import { cue } from "../sounds/cues";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -97,8 +98,9 @@ export function Dialog({
       }}
       aria-labelledby="co-dialog-title"
     >
+      <Landscape compact />
       <header>
-        <h2 id="co-dialog-title">{title}</h2>
+        <h1 id="co-dialog-title">{title}</h1>
         <button
           type="button"
           className="co-quiet"

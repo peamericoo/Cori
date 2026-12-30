@@ -1,3 +1,4 @@
+import { Info } from "../office/Flow.web";
 import { ThemeChoices } from "../office/ThemeChoices.web";
 import { SoundSettings } from "../sounds/SoundSettings.web";
 import { useCallback, useState, type ReactNode } from "react";
@@ -36,36 +37,53 @@ export function Account({
   const [kind, setKind] = useState<keyof typeof choices>("access");
   return (
     <div className="pt-stack">
-      <section className="pt-stack">
-        <h2>{data.patient_name}</h2>
-        <p>{data.practice_name}</p>
-        {guide}
-        <InstallApp />
+      <section className="pt-profile">
+        <div>
+          <strong>{data.patient_name}</strong>
+          <p>{data.practice_name}</p>
+        </div>
+        <InstallApp compact />
       </section>
-      <ThemeChoices />
-      <SoundSettings />
-      <PushSettings patient key={String(data.push_enabled)} token={token} onChange={refresh} />
-      {data.push_enabled && (
-        <button
-          onClick={() =>
-            ask({
-              title: "Desativar todos os avisos externos?",
-              detail:
-                "Você continua recebendo atualizações na aba Avisos. Para voltar a receber alertas, ative cada aparelho novamente.",
-              label: "Desativar em todos",
-              method: "PUT",
-              payload: { push_enabled: false },
-              path: "/v1/patient/preferences",
-              success: "Avisos externos desativados.",
-            })
-          }
-        >
-          Desativar em todos os aparelhos
-        </button>
-      )}
-      <details>
+      {guide}
+      <details name="settings">
+        <summary>Aparência</summary>
+        <ThemeChoices compact />
+      </details>
+      <details name="settings">
+        <summary>Sons da Cori</summary>
+        <SoundSettings inline />
+      </details>
+      <details name="settings">
+        <summary>Avisos neste aparelho</summary>
+        <PushSettings patient key={String(data.push_enabled)} token={token} onChange={refresh} />
+        {data.push_enabled && (
+          <button
+            onClick={() =>
+              ask({
+                title: "Desativar todos os avisos externos?",
+                detail:
+                  "Você continua recebendo atualizações na aba Avisos. Para voltar a receber alertas, ative cada aparelho novamente.",
+                label: "Desativar em todos",
+                method: "PUT",
+                payload: { push_enabled: false },
+                path: "/v1/patient/preferences",
+                success: "Avisos externos desativados.",
+              })
+            }
+          >
+            Desativar em todos os aparelhos
+          </button>
+        )}
+      </details>
+      <details name="settings">
         <summary>Meus acessos</summary>
-        <p>Encerre acessos que não reconhecer.</p>
+        <div className="pt-row">
+          <span>Encerre os acessos desconhecidos.</span>
+          <Info label="Sobre meus acessos">
+            As datas mostram quando as sessões expiram. Se sair sem internet, encerre o acesso
+            anterior aqui e confira as permissões do navegador.
+          </Info>
+        </div>
         {error ? (
           <Failure message={error} again={retry} />
         ) : !sessions ? (
@@ -99,32 +117,38 @@ export function Account({
           ))
         )}
       </details>
-      <details>
+      <details name="settings">
         <summary>Dados e privacidade</summary>
         <div className="pt-stack">
-          <p>
-            O consultório usa seus dados para organizar o atendimento. Só use este aplicativo em um
-            aparelho de confiança.
-          </p>
-          <label>
-            O que você deseja solicitar?
-            <select value={kind} onChange={(e) => setKind(e.target.value as keyof typeof choices)}>
-              {Object.entries(choices).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p>
-            O pedido será registrado para análise do consultório. A exclusão depende das obrigações
-            legais de guarda.
-          </p>
+          <div className="pt-row">
+            <label htmlFor="pt-kind">O que deseja solicitar?</label>
+            <Info label="Uso dos dados">
+              O consultório usa seus dados para organizar o atendimento. Use um aparelho de
+              confiança.
+            </Info>
+          </div>
+          <select
+            id="pt-kind"
+            value={kind}
+            onChange={(e) => setKind(e.target.value as keyof typeof choices)}
+          >
+            {Object.entries(choices).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+          {kind === "deletion" && <p>A exclusão depende das obrigações legais de guarda.</p>}
           <button
             onClick={() =>
               ask({
                 title: "Registrar solicitação?",
-                detail: choices[kind],
+                detail:
+                  choices[kind] +
+                  ". O consultório analisará seu pedido." +
+                  (kind === "deletion"
+                    ? " A exclusão depende das obrigações legais de guarda."
+                    : ""),
                 label: "Registrar pedido",
                 path: "/v1/patient/privacy",
                 payload: { kind },
@@ -137,10 +161,11 @@ export function Account({
           </button>
         </div>
       </details>
-      <p>
-        Se sair sem internet, a sessão pode continuar ativa no servidor. Ao retornar, encerre o
-        acesso anterior em Meus acessos e confira as permissões do navegador.
-      </p>
+      {!navigator.onLine && (
+        <p role="alert">
+          Ao sair sem internet, o acesso pode ficar ativo. Encerre a sessão anterior ao voltar.
+        </p>
+      )}
       <button onClick={() => void authStore.actions.logout()}>
         <Icon name="log-out-outline" />
         Sair da conta

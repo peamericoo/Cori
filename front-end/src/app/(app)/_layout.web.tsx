@@ -1,4 +1,6 @@
-import { Redirect, Slot, usePathname, useGlobalSearchParams } from "expo-router";
+import { OfficeGuide } from "../../features/office/OfficeGuide.web";
+import { Landscape } from "../../features/office/Landscape.web";
+import { Redirect, useRouter, Slot, usePathname, useGlobalSearchParams } from "expo-router";
 import { useState, useEffect } from "react";
 import { useAuthStore } from "../../features/auth/hooks/useAuthStore";
 import { authStore } from "../../features/auth/store/authStore";
@@ -28,6 +30,7 @@ const tabs: [string, string, IconName][] = [
 ];
 
 export default function Workspace() {
+  const router = useRouter();
   const role = useAuthStore((s) => s.role);
   const profile = useAuthStore((s) => s.profile);
   const status = useRealtimeStore((s) => s.status);
@@ -36,6 +39,22 @@ export default function Workspace() {
   const [open, setOpen] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
   const section = path.split("/").pop() + (aba ? "?aba=" + aba : "");
+  useEffect(() => {
+    if (role !== "psychologist" || !profile?.onboardingCompleted) return;
+    const check = () => {
+      try {
+        if (sessionStorage.getItem("cori.pending")) {
+          setOpen(false);
+          if (section !== "timeline") router.navigate("/psicologo/timeline");
+        }
+      } catch {
+        /* private browsing */
+      }
+    };
+    check();
+    window.addEventListener("cori:pending", check);
+    return () => window.removeEventListener("cori:pending", check);
+  }, [role, profile?.onboardingCompleted, section, router]);
   const modern =
     ["sessao", "agenda", "pacientes", "onboarding", "configuracoes"].some((key) =>
       path.endsWith("/" + key),
@@ -45,6 +64,14 @@ export default function Workspace() {
     const main = document.getElementById("office");
     main?.scrollTo(0, 0);
     main?.focus({ preventScroll: true });
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      main?.animate(
+        [
+          { opacity: 0.55, transform: "translateY(5px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 190, easing: "ease-out" },
+      );
   }, [section, modo]);
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -70,6 +97,15 @@ export default function Workspace() {
         if (e.key === "Escape") setOpen(false);
       }}
     >
+      {profile.onboardingCompleted && (
+        <OfficeGuide
+          key={profile.userId}
+          owner={profile.userId}
+          section={section}
+          menu={open}
+          hideMenu={() => setOpen(false)}
+        />
+      )}
       <a className="co-skip" href="#office">
         Ir ao conteúdo
       </a>
@@ -89,7 +125,7 @@ export default function Workspace() {
             onClick={() => setOpen(!open)}
             aria-label="Menu"
           >
-            <Icon name={open ? "close-outline" : "menu-outline"} size={28} />
+            <Icon name={open ? "close-outline" : "apps-outline"} size={28} />
           </button>
         </div>
       </div>
@@ -101,14 +137,32 @@ export default function Workspace() {
         }}
       >
         <Mark />
+        {open && (
+          <div className="co-tools-intro">
+            <h1>Ferramentas</h1>
+            <Landscape compact tilt />
+          </div>
+        )}
         <nav aria-label="Principal">
           {profile.onboardingCompleted &&
             routes.map(([page, title, icon]) => (
               <Go path={"/psicologo/" + page} key={page} current={section === page}>
-                <Icon name={icon} />
+                <span className="co-tile">
+                  <Icon name={icon} size={22} />
+                </span>
                 {title}
               </Go>
             ))}
+          {open && profile.onboardingCompleted && (
+            <button
+              type="button"
+              className="co-menu-guide"
+              onClick={() => window.dispatchEvent(new Event("cori:guide"))}
+            >
+              <img src="/guide/cori0.png" alt="" width="54" height="54" />
+              Guia da Cori
+            </button>
+          )}
         </nav>
         <div className="co-account">
           <strong>{profile.fullName}</strong>

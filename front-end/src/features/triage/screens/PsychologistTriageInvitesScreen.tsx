@@ -1,640 +1,541 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Text, View } from "react-native";
+import { takeOfficeTarget } from "../../../shared/officeTarget";
 import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-
-import { shellStyles } from "../../../shared/ui/shellStyles";
-import { ScreenFadeIn } from "../../../shared/ui/ScreenFadeIn";
-
+  Button,
+  Field,
+  Flow,
+  Message,
+  Page,
+  PrivateLink,
+  Section,
+  Summary,
+  ui,
+} from "../../../shared/ui/ClassicFlow";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
-import {
-  createTriageApiClient,
-  type TriageApiClient,
-} from "../api/triageApiClient";
+import { createTriageApiClient, type TriageApiClient } from "../api/triageApiClient";
 import type {
-  IntakeInviteCreatePayload,
+  IntakeDetail,
   IntakeInviteCreateResult,
   IntakeMode,
   IntakeQueueItem,
   IntakeReviewAction,
+  IntakeStatus,
   TimelineEvent,
 } from "../api/types";
 
 const triageApiClient = createTriageApiClient();
-
-interface PsychologistTriageInvitesScreenProps {
-  apiClient?: TriageApiClient;
-}
+const statuses: Record<IntakeStatus, string> = {
+  pending_submission: "Aguardando resposta",
+  submitted: "Recebida",
+  complement_requested: "Aguardando complemento",
+  approved: "Aprovada",
+  rejected: "Recusada",
+  expired: "Expirada",
+};
+const modes: Record<IntakeMode, string> = {
+  simple_invite: "Convite simples",
+  custom_triage: "Com perguntas",
+};
+const decisions: Record<IntakeReviewAction, string> = {
+  approve: "Aprovar",
+  request_complement: "Pedir complemento",
+  reject: "Recusar",
+};
+const eventLabels: Record<string, string> = {
+  intake_created: "Convite criado",
+  intake_invite_created: "Convite criado",
+  intake_opened: "Convite aberto",
+  intake_submitted: "Triagem recebida",
+  intake_complement_requested: "Complemento solicitado",
+  intake_approved: "Triagem aprovada",
+  intake_rejected: "Triagem recusada",
+};
+const guide = {
+  mode: [
+    "Qual tipo de convite?",
+    "O convite simples coleta os dados básicos. Você também pode incluir perguntas.",
+  ],
+  expiry: [
+    "Por quanto tempo o link vale?",
+    "A validade começa na criação. Escolha de 1 a 720 horas.",
+  ],
+  message: ["Quer incluir uma mensagem?", "O texto aparece ao abrir o convite."],
+  question: [
+    "O que você quer perguntar?",
+    "Cada pergunta exige uma resposta. Você pode incluir até 12.",
+  ],
+  review: ["Revise o convite", "O link é privado. Criá-lo não envia uma mensagem."],
+};
+type Step = keyof typeof guide;
 
 export function PsychologistTriageInvitesScreen({
   apiClient = triageApiClient,
-}: PsychologistTriageInvitesScreenProps) {
-  const accessToken = useAuthStore((state) => state.tokens?.accessToken ?? null);
-
+}: {
+  apiClient?: TriageApiClient;
+}) {
+  const token = useAuthStore((s) => s.tokens?.accessToken ?? null);
+  const userId = useAuthStore((s) => s.profile?.userId ?? "");
   const [mode, setMode] = useState<IntakeMode>("simple_invite");
-  const [expiresInHours, setExpiresInHours] = useState("72");
-  const [inviteMessage, setInviteMessage] = useState("");
-  const [customQuestionsRaw, setCustomQuestionsRaw] = useState(
-    "Qual o principal motivo para iniciar terapia?\nExiste preferencia de horario?",
-  );
-  const [reviewNote, setReviewNote] = useState("");
-
-  const [creating, setCreating] = useState(false);
-  const [createdInvite, setCreatedInvite] = useState<IntakeInviteCreateResult | null>(null);
-  const [queueLoading, setQueueLoading] = useState(false);
-  const [actionLoadingIntakeId, setActionLoadingIntakeId] = useState<string | null>(null);
+  const [hours, setHours] = useState("72");
+  const [message, setMessage] = useState("");
+  const [questions, setQuestions] = useState([""]);
+  const [index, setIndex] = useState(0);
+  const [step, setStep] = useState<Step | null>(null);
   const [queue, setQueue] = useState<IntakeQueueItem[]>([]);
-  const [selectedIntakeId, setSelectedIntakeId] = useState<string | null>(null);
-  const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
-
-  const [error, setError] = useState<string | null>(null);
+  const [detail, setDetail] = useState<IntakeDetail | null>(null);
+  const [events, setEvents] = useState<TimelineEvent[]>([]);
+  const [decision, setDecision] = useState<IntakeReviewAction | null>(null);
+  const [note, setNote] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  const [created, setCreated] = useState<IntakeInviteCreateResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const request = useRef(0);
   const [info, setInfo] = useState<string | null>(null);
-
-  const selectedIntake = useMemo(
-    () => queue.find((item) => item.intakeId === selectedIntakeId) ?? null,
-    [queue, selectedIntakeId],
-  );
-
-  const customQuestions = useMemo(
-    () =>
-      customQuestionsRaw
-        .split("\n")
-        .map((line) => line.trim())
-        .filter((line) => line.length > 0)
-        .map((prompt) => ({
-          prompt,
-          required: true,
-        })),
-    [customQuestionsRaw],
-  );
+  const [error, setError] = useState<string | null>(null);
 
   const loadQueue = useCallback(async () => {
-    if (accessToken === null) {
-      return;
-    }
-    setQueueLoading(true);
-    setError(null);
+    if (!token) return;
+    setLoading(true);
     try {
-      const data = await apiClient.getQueue(accessToken);
-      setQueue(data);
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Falha ao carregar fila de triagens.",
-      );
+      setQueue(await apiClient.getQueue(token));
+    } catch {
+      setError("Não foi possível atualizar as triagens.");
     } finally {
-      setQueueLoading(false);
+      setLoading(false);
     }
-  }, [accessToken, apiClient]);
-
-  const loadTimeline = useCallback(
-    async (intakeId: string) => {
-      if (accessToken === null) {
-        return;
-      }
+  }, [token, apiClient]);
+  const open = useCallback(
+    async (id: string) => {
+      if (!token) return;
+      const version = ++request.current;
+      setError(null);
+      setInfo(null);
+      setEvents([]);
       try {
-        const events = await apiClient.getTimelineEvents(accessToken, {
-          intakeId,
-          limit: 100,
-        });
-        setTimelineEvents(events);
-      } catch (requestError) {
-        setError(
-          requestError instanceof Error
-            ? requestError.message
-            : "Falha ao carregar eventos de timeline.",
-        );
+        const item = await apiClient.getIntakeDetail(token, id);
+        if (request.current !== version || item.intakeId !== id) return;
+        setDetail(item);
+        const history = await apiClient.getTimelineEvents(token, { intakeId: id, limit: 100 });
+        if (request.current === version) setEvents(history);
+      } catch {
+        if (request.current === version) setError("Não foi possível abrir os dados da triagem.");
       }
     },
-    [accessToken, apiClient],
+    [token, apiClient],
   );
-
   useEffect(() => {
     void loadQueue();
   }, [loadQueue]);
-
-  const handleCreateInvite = async () => {
-    if (accessToken === null) {
-      setError("Sessao expirada. Entre novamente.");
-      return;
+  useEffect(() => {
+    if (token && userId) {
+      const id = takeOfficeTarget(userId, "intake");
+      if (id) void open(id);
     }
+  }, [token, userId, open]);
 
-    const parsedExpires = Number.parseInt(expiresInHours.trim(), 10);
-    if (!Number.isInteger(parsedExpires) || parsedExpires < 1 || parsedExpires > 720) {
-      setError("Expiracao deve estar entre 1 e 720 horas.");
-      return;
-    }
-
-    if (mode === "custom_triage" && customQuestions.length === 0) {
-      setError("Triagem personalizada exige ao menos uma pergunta.");
-      return;
-    }
-
-    const payload: IntakeInviteCreatePayload = {
-      mode,
-      expiresInHours: parsedExpires,
-      inviteMessage: inviteMessage.trim() || undefined,
-      customQuestions: mode === "custom_triage" ? customQuestions : undefined,
-    };
-
-    setCreating(true);
+  const go = (to: Step | null) => {
+    setStep(to);
+    setError(null);
+    setInfo(null);
+  };
+  const reset = () => {
+    setMode("simple_invite");
+    setHours("72");
+    setMessage("");
+    setQuestions([""]);
+    setIndex(0);
+    go(null);
+  };
+  const edit = (i: number) => {
+    setIndex(i);
+    go("question");
+  };
+  const path: Step[] = ["mode", "expiry", "message"];
+  if (mode === "custom_triage") path.push("question");
+  path.push("review");
+  const position = step ? path.indexOf(step) : 0;
+  const perform = async (operation: () => Promise<void>) => {
+    if (!token || lock.current) return;
+    lock.current = true;
+    setBusy(true);
     setError(null);
     setInfo(null);
     try {
-      const created = await apiClient.createInvite(accessToken, payload);
-      setCreatedInvite(created);
-      setInfo("Convite gerado com sucesso.");
+      await operation();
       await loadQueue();
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Falha ao gerar convite de triagem.",
-      );
+    } catch {
+      setError("Não foi possível confirmar a ação. Confira a conexão e tente novamente.");
     } finally {
-      setCreating(false);
+      lock.current = false;
+      setBusy(false);
     }
   };
-
-  const handleReview = async (intakeId: string, action: IntakeReviewAction) => {
-    if (accessToken === null) {
-      setError("Sessao expirada. Entre novamente.");
+  const create = async () => {
+    if (!token) return;
+    const result = await apiClient.createInvite(token, {
+      mode,
+      expiresInHours: Number(hours),
+      inviteMessage: message.trim() || undefined,
+      customQuestions:
+        mode === "custom_triage"
+          ? questions.map((prompt) => ({ prompt: prompt.trim(), required: true }))
+          : undefined,
+    });
+    reset();
+    setCreated(result);
+  };
+  const advance = () => {
+    if (step === "expiry" && (!/^\d+$/.test(hours) || Number(hours) < 1 || Number(hours) > 720)) {
+      setError("Use de 1 a 720 horas inteiras.");
       return;
     }
-
-    let note = reviewNote.trim();
-    if (action === "reject" && note.length === 0) {
-      note = "Triagem rejeitada sem aderencia aos criterios iniciais.";
+    if (step === "question" && questions[index].trim().length < 3) {
+      setError("Escreva pelo menos 3 caracteres.");
+      return;
     }
-    if (action === "request_complement" && note.length === 0) {
-      note = "Descreva melhor disponibilidade e contexto da demanda.";
+    if (step === "review") {
+      const invalid = questions.findIndex((item) => item.trim().length < 3);
+      if (mode === "custom_triage" && invalid >= 0) {
+        edit(invalid);
+        setError("Complete a pergunta antes de criar o link.");
+        return;
+      }
+      void perform(create);
+      return;
     }
-
-    setActionLoadingIntakeId(intakeId);
+    go(path[position + 1]);
+  };
+  const startReview = (action: IntakeReviewAction | null) => {
+    setDecision(action);
+    setNote("");
+    setConfirm(false);
     setError(null);
-    try {
-      await apiClient.reviewIntake(accessToken, intakeId, {
-        action,
-        note: note.length > 0 ? note : undefined,
-      });
-      setInfo("Status atualizado com sucesso.");
-      await loadQueue();
-      await loadTimeline(intakeId);
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error ? requestError.message : "Falha ao revisar triagem.",
-      );
-    } finally {
-      setActionLoadingIntakeId(null);
+    setInfo(null);
+  };
+  const review = async () => {
+    if (!detail || !decision || !token) return;
+    await apiClient.reviewIntake(token, detail.intakeId, {
+      action: decision,
+      note: note.trim() || undefined,
+    });
+    ++request.current;
+    setDetail(null);
+    startReview(null);
+    setInfo("Decisão registrada.");
+  };
+  const choose = () => {
+    if (decision !== "approve" && !note.trim()) {
+      setError("Escreva uma orientação ou um motivo.");
+      return;
     }
+    if (!confirm) {
+      setError(null);
+      setConfirm(true);
+      return;
+    }
+    void perform(review);
   };
-
-  const handleSelectIntake = async (intakeId: string) => {
-    setSelectedIntakeId(intakeId);
-    await loadTimeline(intakeId);
-  };
-
-  return (
-    <ScreenFadeIn>
-      <ScrollView contentContainerStyle={[styles.container, shellStyles.scrollContainer]}>
-      <View style={[styles.card, shellStyles.surface]}>
-        <Text style={styles.label}>Modo</Text>
-        <View style={styles.chipRow}>
-          <ModeChip
-            active={mode === "simple_invite"}
-            label="Convite simples"
-            onPress={() => setMode("simple_invite")}
-          />
-          <ModeChip
-            active={mode === "custom_triage"}
-            label="Triagem personalizada"
-            onPress={() => setMode("custom_triage")}
-          />
-        </View>
-
-        <Text style={styles.label}>Expiracao (horas)</Text>
-        <TextInput
-          keyboardType="number-pad"
-          onChangeText={setExpiresInHours}
-          placeholder="72"
-          placeholderTextColor="#64748B"
-          style={styles.input}
-          value={expiresInHours}
-        />
-
-        <Text style={styles.label}>Mensagem do convite (opcional)</Text>
-        <TextInput
-          onChangeText={setInviteMessage}
-          placeholder="Mensagem inicial para o paciente."
-          placeholderTextColor="#64748B"
-          style={[styles.input, styles.multilineInput]}
-          value={inviteMessage}
-          multiline
-        />
-
-        {mode === "custom_triage" ? (
-          <>
-            <Text style={styles.label}>Perguntas da triagem (uma por linha)</Text>
-            <TextInput
-              onChangeText={setCustomQuestionsRaw}
-              placeholder="Pergunta 1&#10;Pergunta 2"
-              placeholderTextColor="#64748B"
-              style={[styles.input, styles.multilineInput]}
-              value={customQuestionsRaw}
+  if (step)
+    return (
+      <Page step={step + index}>
+        <Flow
+          id="triage"
+          title={guide[step][0]}
+          help={guide[step][1]}
+          step={position + 1}
+          total={path.length}
+          close={reset}
+          busy={busy}
+          error={error}
+          back={position ? () => go(path[position - 1]) : undefined}
+          next={advance}
+          nextLabel={
+            step === "review" ? "Criar link privado" : step === "question" ? "Revisar" : undefined
+          }
+          nextID={step === "review" ? "triage-create" : undefined}
+          dirty={
+            step !== "mode" ||
+            mode !== "simple_invite" ||
+            hours !== "72" ||
+            !!message ||
+            !!questions[0]
+          }
+        >
+          {step === "mode"
+            ? (Object.keys(modes) as IntakeMode[]).map((key) => (
+                <Button
+                  key={key}
+                  selected={mode === key}
+                  label={modes[key]}
+                  onPress={() => setMode(key)}
+                  testID={"triage-" + key}
+                />
+              ))
+            : null}
+          {step === "expiry" ? (
+            <Field
+              label="Validade em horas"
+              keyboardType="number-pad"
+              testID="triage-expiry"
+              maxLength={3}
+              value={hours}
+              onChangeText={setHours}
+            />
+          ) : null}
+          {step === "message" ? (
+            <Field
+              label="Mensagem (opcional)"
+              maxLength={500}
+              testID="triage-message"
+              value={message}
+              multiline
+              onChangeText={setMessage}
+            />
+          ) : null}
+          {step === "question" ? (
+            <>
+              <Field
+                label={"Pergunta " + (index + 1)}
+                value={questions[index]}
+                testID="triage-question"
+                maxLength={180}
+                onChangeText={(value) =>
+                  setQuestions((items) => items.map((item, i) => (i === index ? value : item)))
+                }
+                multiline
+              />
+              {questions.length > 1 ? (
+                <Button
+                  label="Remover esta pergunta"
+                  onPress={() => {
+                    setQuestions(questions.filter((_, i) => i !== index));
+                    setIndex(0);
+                    go("review");
+                  }}
+                />
+              ) : null}
+            </>
+          ) : null}
+          {step === "review" ? (
+            <>
+              <Summary label="Convite" value={modes[mode]} edit={() => go("mode")} />
+              <Summary
+                label="Validade"
+                value={Number(hours) === 1 ? "1 hora" : hours + " horas"}
+                edit={() => go("expiry")}
+              />
+              <Summary
+                label="Mensagem"
+                value={message.trim() || "Sem mensagem"}
+                edit={() => go("message")}
+              />
+              {mode === "custom_triage" ? (
+                <>
+                  {questions.map((question, i) => (
+                    <Summary
+                      key={i}
+                      label={"Pergunta " + (i + 1)}
+                      value={question}
+                      edit={() => edit(i)}
+                    />
+                  ))}
+                  {questions.length < 12 ? (
+                    <Button
+                      label="Adicionar pergunta"
+                      onPress={() => {
+                        setQuestions([...questions, ""]);
+                        edit(questions.length);
+                      }}
+                      testID="triage-more"
+                      disabled={busy}
+                    />
+                  ) : null}
+                </>
+              ) : null}
+            </>
+          ) : null}
+        </Flow>
+      </Page>
+    );
+  if (detail && decision)
+    return (
+      <Page step={String(confirm)}>
+        <Flow
+          id="triage-review"
+          title={
+            confirm
+              ? "Confira a decisão"
+              : decision === "request_complement"
+                ? "O que precisa ser completado?"
+                : decision === "reject"
+                  ? "Qual é o motivo da recusa?"
+                  : "Quer registrar uma observação?"
+          }
+          help={
+            decision === "approve"
+              ? "A aprovação cria o cadastro do paciente no consultório."
+              : decision === "request_complement"
+                ? "A pessoa verá sua orientação ao reabrir a triagem."
+                : "A recusa encerra a triagem. Registre o motivo."
+          }
+          step={confirm ? 2 : 1}
+          total={2}
+          close={() => startReview(null)}
+          dirty={!!note}
+          busy={busy}
+          error={error}
+          back={confirm ? () => setConfirm(false) : undefined}
+          next={choose}
+          nextLabel={confirm ? decisions[decision] : "Revisar"}
+        >
+          <Text style={ui.heading}>{detail.patientFullName}</Text>
+          {confirm ? (
+            <>
+              <Summary label="Decisão" value={decisions[decision]} />
+              <Summary label="Registro" value={note.trim() || "Sem observação"} />
+            </>
+          ) : (
+            <Field
+              label={
+                decision === "request_complement"
+                  ? "Mensagem para o paciente"
+                  : decision === "reject"
+                    ? "Motivo"
+                    : "Observação (opcional)"
+              }
+              value={note}
+              testID="triage-note"
+              maxLength={500}
+              onChangeText={setNote}
               multiline
             />
-          </>
-        ) : null}
-
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
-        {info ? <Text style={styles.infoText}>{info}</Text> : null}
-
-        <Pressable
-          accessibilityRole="button"
-          disabled={creating}
-          onPress={handleCreateInvite}
-          style={[styles.primaryButton, creating ? styles.disabledButton : null]}
-        >
-          <Text style={styles.primaryButtonText}>
-            {creating ? "Gerando..." : "Gerar link/token seguro"}
-          </Text>
-        </Pressable>
-
-        {createdInvite ? (
-          <View style={styles.generatedBox}>
-            <Text style={styles.generatedTitle}>Convite gerado</Text>
-            <Text style={styles.generatedText}>Intake: {createdInvite.intakeId}</Text>
-            <Text style={styles.generatedText}>Token: {createdInvite.inviteToken}</Text>
-            <Text style={styles.generatedText}>Link: {createdInvite.inviteLink}</Text>
-            <Text style={styles.generatedText}>
-              Expira em: {new Date(createdInvite.inviteExpiresAt).toLocaleString("pt-BR")}
-            </Text>
-          </View>
-        ) : null}
-
-        <View style={styles.queueHeader}>
-          <Text style={styles.sectionTitle}>Fila de Triagens Recebidas</Text>
-          <Pressable accessibilityRole="button" onPress={() => void loadQueue()}>
-            <Text style={styles.refreshLink}>Atualizar</Text>
-          </Pressable>
+          )}
+        </Flow>
+      </Page>
+    );
+  return (
+    <Page step={detail?.intakeId ?? "list"}>
+      <Message error={error} info={info} />
+      {detail ? (
+        <View style={ui.card}>
+          <Button
+            label="Voltar à lista"
+            onPress={() => {
+              ++request.current;
+              setDetail(null);
+              setError(null);
+            }}
+          />
+          <Section
+            title={detail.patientFullName || "Aguardando resposta"}
+            help="Leia as respostas antes de registrar sua decisão."
+          />
+          <Text style={ui.meta}>{statuses[detail.status]}</Text>
+          {detail.customQuestions.map((question) => (
+            <Summary
+              key={question.questionId}
+              label={question.prompt}
+              value={detail.triageAnswers?.[question.questionId] || "Sem resposta"}
+            />
+          ))}
+          <Summary label="Revisão" value={detail.reviewNote} />
+          <Summary label="Complemento solicitado" value={detail.complementRequestNote} />
+          {detail.status === "submitted" || detail.status === "complement_requested" ? (
+            <>
+              <Button
+                primary
+                label="Aprovar"
+                testID="triage-approve"
+                onPress={() => startReview("approve")}
+              />
+              {detail.status === "submitted" ? (
+                <Button
+                  label="Pedir complemento"
+                  testID="triage-complement"
+                  onPress={() => startReview("request_complement")}
+                />
+              ) : null}
+              <Button
+                label="Recusar"
+                testID="triage-reject"
+                onPress={() => startReview("reject")}
+              />
+            </>
+          ) : null}
+          <Text style={ui.heading}>Histórico</Text>
+          {events.length ? (
+            events.map((event) => (
+              <Text key={event.id} style={ui.meta}>
+                {eventLabels[event.eventType] ?? "Atualização"} ·{" "}
+                {new Date(event.createdAt).toLocaleString("pt-BR")}
+              </Text>
+            ))
+          ) : (
+            <Text style={ui.meta}>Nenhum evento.</Text>
+          )}
         </View>
-
-        <Text style={styles.label}>Nota da revisao (opcional)</Text>
-        <TextInput
-          onChangeText={setReviewNote}
-          placeholder="Usada em aprovar/rejeitar/complementar."
-          placeholderTextColor="#64748B"
-          style={[styles.input, styles.multilineInput]}
-          value={reviewNote}
-          multiline
-        />
-
-        {queueLoading ? (
-          <View style={styles.loadingRow}>
-            <ActivityIndicator size="small" color="#0F766E" />
-            <Text style={styles.loadingText}>Carregando fila...</Text>
-          </View>
-        ) : queue.length === 0 ? (
-          <Text style={styles.emptyText}>Nenhuma triagem recebida ate o momento.</Text>
-        ) : (
-          queue.map((item) => {
-            const actionable =
-              item.status === "submitted" || item.status === "complement_requested";
-            const loadingAction = actionLoadingIntakeId === item.intakeId;
-            return (
-              <Pressable
-                accessibilityRole="button"
-                key={item.intakeId}
-                onPress={() => void handleSelectIntake(item.intakeId)}
-                style={[
-                  styles.queueItem,
-                  selectedIntakeId === item.intakeId ? styles.queueItemSelected : null,
-                ]}
-              >
-                <Text style={styles.queueTitle}>
-                  {item.patientFullName ?? "Paciente aguardando submissao"}
+      ) : (
+        <>
+          {created ? (
+            <View style={ui.card}>
+              <Section
+                title="Convite pronto"
+                help="O link dá acesso à triagem. Só o compartilhe com a pessoa certa."
+              />
+              <Text style={ui.meta}>
+                Válido até {new Date(created.inviteExpiresAt).toLocaleString("pt-BR")}
+              </Text>
+              <PrivateLink label="link privado" link={created.inviteLink} />
+              <Button label="Concluir" onPress={() => setCreated(null)} />
+            </View>
+          ) : (
+            <Button
+              label="Novo convite"
+              testID="triage-new"
+              primary
+              disabled={busy}
+              onPress={() => {
+                ++request.current;
+                go("mode");
+              }}
+            />
+          )}
+          <View style={ui.card}>
+            <Section
+              title="Fila de triagens"
+              help="Abra uma triagem para revisar as respostas ou pedir um complemento."
+            />
+            <Button
+              label="Atualizar"
+              disabled={loading}
+              onPress={() => {
+                setError(null);
+                void loadQueue();
+              }}
+            />
+            {loading ? <Text style={ui.meta}>Carregando…</Text> : null}
+            {!loading && !queue.length ? (
+              <Text style={ui.meta}>Nenhuma triagem recebida.</Text>
+            ) : null}
+            {queue.map((item) => (
+              <View key={item.intakeId} style={ui.line}>
+                <Text style={ui.heading}>{item.patientFullName ?? "Aguardando resposta"}</Text>
+                <Text style={ui.meta}>
+                  {modes[item.mode]} · {statuses[item.status]}
                 </Text>
-                <Text style={styles.queueMeta}>
-                  {item.mode} | status: {item.status}
-                </Text>
-                <Text style={styles.queueMeta}>Intake: {item.intakeId}</Text>
-                {item.complementRequestNote ? (
-                  <Text style={styles.queueMeta}>
-                    Complemento solicitado: {item.complementRequestNote}
-                  </Text>
-                ) : null}
-
-                {actionable ? (
-                  <View style={styles.actionsRow}>
-                    <InlineActionButton
-                      disabled={loadingAction}
-                      label="Aprovar"
-                      onPress={() => void handleReview(item.intakeId, "approve")}
-                      variant="approve"
-                    />
-                    <InlineActionButton
-                      disabled={loadingAction}
-                      label="Complemento"
-                      onPress={() => void handleReview(item.intakeId, "request_complement")}
-                      variant="complement"
-                    />
-                    <InlineActionButton
-                      disabled={loadingAction}
-                      label="Rejeitar"
-                      onPress={() => void handleReview(item.intakeId, "reject")}
-                      variant="reject"
-                    />
-                  </View>
-                ) : null}
-              </Pressable>
-            );
-          })
-        )}
-
-        {selectedIntake ? (
-          <View style={styles.timelineBox}>
-            <Text style={styles.sectionTitle}>Timeline do Intake Selecionado</Text>
-            <Text style={styles.queueMeta}>Intake: {selectedIntake.intakeId}</Text>
-            {timelineEvents.length === 0 ? (
-              <Text style={styles.emptyText}>Sem eventos para este intake.</Text>
-            ) : (
-              timelineEvents.map((event) => (
-                <View key={event.id} style={styles.timelineItem}>
-                  <Text style={styles.timelineType}>{event.eventType}</Text>
-                  <Text style={styles.timelineMeta}>
-                    ator: {event.actorType} |{" "}
-                    {new Date(event.createdAt).toLocaleString("pt-BR")}
-                  </Text>
-                </View>
-              ))
-            )}
+                <Button
+                  label="Abrir triagem"
+                  testID={"triage-open-" + item.intakeId}
+                  onPress={() => void open(item.intakeId)}
+                />
+              </View>
+            ))}
           </View>
-        ) : null}
-      </View>
-      </ScrollView>
-    </ScreenFadeIn>
+        </>
+      )}
+    </Page>
   );
 }
-
-function ModeChip({
-  active,
-  label,
-  onPress,
-}: {
-  active: boolean;
-  label: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={[styles.modeChip, active ? styles.modeChipActive : null]}
-    >
-      <Text style={[styles.modeChipText, active ? styles.modeChipTextActive : null]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-function InlineActionButton({
-  label,
-  disabled,
-  variant,
-  onPress,
-}: {
-  label: string;
-  disabled: boolean;
-  variant: "approve" | "complement" | "reject";
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      disabled={disabled}
-      onPress={onPress}
-      style={[
-        styles.inlineActionButton,
-        variant === "approve"
-          ? styles.approveButton
-          : variant === "complement"
-            ? styles.complementButton
-            : styles.rejectButton,
-        disabled ? styles.disabledButton : null,
-      ]}
-    >
-      <Text style={styles.inlineActionButtonText}>{label}</Text>
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 20,
-    backgroundColor: "#F2F8FA",
-  },
-  card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 18,
-    gap: 10,
-    shadowColor: "#000000",
-    shadowOpacity: 0.08,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 10,
-    elevation: 2,
-  },
-  label: {
-    color: "#1E293B",
-    fontWeight: "600",
-    fontSize: 13,
-    marginTop: 4,
-  },
-  input: {
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#CBD5E1",
-    backgroundColor: "#F8FAFC",
-    color: "#0F172A",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  multilineInput: {
-    minHeight: 72,
-    textAlignVertical: "top",
-  },
-  chipRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  modeChip: {
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "#94A3B8",
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  modeChipActive: {
-    backgroundColor: "#0F766E",
-    borderColor: "#0F766E",
-  },
-  modeChipText: {
-    color: "#334155",
-    fontWeight: "600",
-    fontSize: 13,
-  },
-  modeChipTextActive: {
-    color: "#FFFFFF",
-  },
-  primaryButton: {
-    borderRadius: 10,
-    backgroundColor: "#0F766E",
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  primaryButtonText: {
-    color: "#FFFFFF",
-    fontWeight: "700",
-    fontSize: 14,
-  },
-  disabledButton: {
-    opacity: 0.55,
-  },
-  generatedBox: {
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#86EFAC",
-    backgroundColor: "#F0FDF4",
-    padding: 10,
-    gap: 3,
-  },
-  generatedTitle: {
-    color: "#166534",
-    fontWeight: "700",
-  },
-  generatedText: {
-    color: "#14532D",
-    fontSize: 12,
-  },
-  queueHeader: {
-    marginTop: 4,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  sectionTitle: {
-    color: "#0F172A",
-    fontWeight: "800",
-    fontSize: 16,
-  },
-  refreshLink: {
-    color: "#0F766E",
-    fontWeight: "700",
-    textDecorationLine: "underline",
-  },
-  loadingRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  loadingText: {
-    color: "#334155",
-  },
-  emptyText: {
-    color: "#475569",
-    fontSize: 13,
-  },
-  queueItem: {
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#D1D5DB",
-    backgroundColor: "#F8FAFC",
-    padding: 10,
-    gap: 4,
-  },
-  queueItemSelected: {
-    borderColor: "#0EA5E9",
-    backgroundColor: "#EFF6FF",
-  },
-  queueTitle: {
-    color: "#0F172A",
-    fontWeight: "700",
-    fontSize: 14,
-  },
-  queueMeta: {
-    color: "#334155",
-    fontSize: 12,
-  },
-  actionsRow: {
-    marginTop: 4,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  inlineActionButton: {
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    alignItems: "center",
-  },
-  inlineActionButtonText: {
-    color: "#FFFFFF",
-    fontWeight: "700",
-    fontSize: 12,
-  },
-  approveButton: {
-    backgroundColor: "#15803D",
-  },
-  complementButton: {
-    backgroundColor: "#B45309",
-  },
-  rejectButton: {
-    backgroundColor: "#B91C1C",
-  },
-  timelineBox: {
-    marginTop: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#BFDBFE",
-    backgroundColor: "#EFF6FF",
-    padding: 10,
-    gap: 6,
-  },
-  timelineItem: {
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#BFDBFE",
-    backgroundColor: "#FFFFFF",
-    padding: 8,
-    gap: 2,
-  },
-  timelineType: {
-    color: "#1E3A8A",
-    fontWeight: "700",
-    fontSize: 12,
-  },
-  timelineMeta: {
-    color: "#1E40AF",
-    fontSize: 12,
-  },
-  errorText: {
-    color: "#B91C1C",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  infoText: {
-    color: "#0F766E",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-});

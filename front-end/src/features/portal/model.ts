@@ -18,7 +18,13 @@ export interface Home {
   notice_hours: number;
   sessions: Visit[];
   slots: Slot[];
-  notifications: { id: string; title: string; opened_at: string | null }[];
+  notifications: {
+    id: string;
+    title: string;
+    opened_at: string | null;
+    entity_type?: "session" | "activity" | "form" | null;
+    entity_id?: string | null;
+  }[];
   pending_materials?: { activities: number; forms: number };
   push_enabled: boolean;
 }

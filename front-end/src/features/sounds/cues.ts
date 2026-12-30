@@ -1,11 +1,11 @@
 // Start and duration in the local PCM file. Each cue ends in a silent gap.
-const ranges = { hello: [0, 0.7], step: [1, 0.26], saved: [2, 0.72] } as const;
+const ranges = { owl: [0.05, 1.12], hello: [0, 0.7], step: [1, 0.26], saved: [2, 0.72] } as const;
 type Cue = keyof typeof ranges;
 const initial = { enabled: false, level: 55, unavailable: false };
 let state = initial;
 const listeners = new Set<() => void>();
 let engine: AudioContext | undefined;
-let recording: Promise<AudioBuffer> | undefined;
+let recordings: Partial<Record<"cori" | "owl", Promise<AudioBuffer>>> = {};
 let playing: AudioBufferSourceNode | undefined;
 let gain: GainNode | undefined;
 let sequence = 0;
@@ -40,7 +40,7 @@ export function resetSound() {
   if (engine && engine.state !== "closed") void engine.close().catch(() => {});
   engine = undefined;
   gain = undefined;
-  recording = undefined;
+  recordings = {};
   if (state !== initial) update(initial);
 }
 
@@ -79,16 +79,20 @@ export async function cue(name: Cue, preview = false) {
     const ctx = engine;
     if (ctx.state !== "running") await ctx.resume();
     if (sequence !== ticket) return;
-    recording ??= fetch("/sounds/cori.wav", { credentials: "omit", redirect: "error" })
+    const asset = name === "owl" ? "owl" : "cori";
+    recordings[asset] ??= fetch("/sounds/" + asset + ".wav", {
+      credentials: "omit",
+      redirect: "error",
+    })
       .then(async (response) => {
         if (!response.ok) throw new Error();
         return ctx.decodeAudioData(await response.arrayBuffer());
       })
       .catch((error: unknown) => {
-        if (engine === ctx) recording = undefined;
+        if (engine === ctx) delete recordings[asset];
         throw error;
       });
-    const buffer = await recording;
+    const buffer = await recordings[asset];
     if (sequence !== ticket || document.hidden || !gain || ctx.state !== "running") return;
     const node = ctx.createBufferSource();
     node.buffer = buffer;
