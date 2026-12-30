@@ -6,6 +6,7 @@ from app.models.base import Base
 from app.models.clinical_form import ClinicalForm
 from app.models.dashboard_card_preference import DashboardCardPreference
 from app.models.form_template import FormTemplate
+from app.models.journal import JournalEntry
 from app.models.notification_delivery import NotificationDelivery
 from app.models.notification_rule import NotificationRule
 from app.models.patient import Patient
@@ -28,6 +29,7 @@ __all__ = [
     "ClinicalForm",
     "DashboardCardPreference",
     "FormTemplate",
+    "JournalEntry",
     "NotificationDelivery",
     "NotificationRule",
     "Patient",

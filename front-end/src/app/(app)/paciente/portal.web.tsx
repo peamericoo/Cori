@@ -13,6 +13,7 @@ import {
   useResource,
   useToken,
 } from "../../../features/office/ui.web";
+import { Journal } from "../../../features/journal/Journal.web";
 import { Account } from "../../../features/portal/Account.web";
 import { Agenda, Schedule, zoneLabel, type Intent } from "../../../features/portal/Agenda.web";
 import { Materials, type Drafts, type MaterialLink } from "../../../features/portal/Materials.web";
@@ -44,6 +45,11 @@ function Portal({ owner }: { owner: string }) {
     useCallback(() => request<Home>(token, "/v1/patient/home"), [token]),
   );
   const [online, connect] = useState(navigator.onLine);
+  const [journal, setJournal] = useState<{ mood?: number }>();
+  const closeJournal = useCallback(() => {
+    setJournal(undefined);
+    focusPage();
+  }, []);
   const [tab, select] = useState(inbox ? 3 : 0);
   const [success, tell] = useState("");
   const [revisionNotice, showRevisionNotice] = useState(false);
@@ -225,6 +231,8 @@ function Portal({ owner }: { owner: string }) {
       setOpening("");
     }
   }
+  if (journal)
+    return <Journal token={token} owner={owner} initialMood={journal.mood} leave={closeJournal} />;
   const notices = [...(data?.notifications ?? [])].sort(
     (a, b) => Number(!!a.opened_at) - Number(!!b.opened_at),
   );
@@ -330,6 +338,10 @@ function Portal({ owner }: { owner: string }) {
                 <div key={tab} className="pt-page">
                   {tab === 0 ? (
                     <Agenda
+                      journal={(mood) => {
+                        guide.pause();
+                        setJournal({ mood });
+                      }}
                       materials={() => choose(2)}
                       data={data}
                       ask={ask}

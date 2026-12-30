@@ -20,6 +20,21 @@ class TenantContextMiddleware(BaseHTTPMiddleware):
                 content={"detail": "Período de teste encerrado."},
                 headers={"Cache-Control": "private, no-store"},
             )
+        if request.url.path.startswith("/v1/patient/journal") and request.method == "PUT":
+            # Reject unbounded or oversized payloads before JSON decoding.
+            size = request.headers.get("content-length", "")
+            if (
+                not size.isascii()
+                or not size.isdecimal()
+                or len(size) > 7
+                or int(size) > 2_797_000
+                or "transfer-encoding" in request.headers
+            ):
+                return JSONResponse(
+                    status_code=413,
+                    content={"detail": "Confira o tamanho do registro."},
+                    headers={"Cache-Control": "private, no-store"},
+                )
         request.state.tenant_id = None
 
         auth_header = request.headers.get("Authorization")

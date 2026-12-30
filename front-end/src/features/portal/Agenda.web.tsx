@@ -1,3 +1,4 @@
+import { DiaryCard } from "../journal/Mood.web";
 import { Landscape } from "../office/Landscape.web";
 import { Month } from "./Month.web";
 import { useMemo, useState, type ReactNode } from "react";
@@ -50,9 +51,15 @@ export function Agenda({
   ask,
   change,
   materials,
+  journal,
   focus,
   back,
-}: Props & { materials: () => void; focus?: string; back: () => void }) {
+}: Props & {
+  journal: (mood?: number) => void;
+  materials: () => void;
+  focus?: string;
+  back: () => void;
+}) {
   const counts = data.pending_materials;
   const pending =
     counts &&
@@ -179,6 +186,7 @@ export function Agenda({
           <p>Agenda livre</p>
         </div>
       )}
+      <DiaryCard show={journal} />
       {pending && (
         <button className="pt-between" onClick={materials}>
           <span className="pt-tile">

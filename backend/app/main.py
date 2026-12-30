@@ -13,6 +13,7 @@ from app.api.routes_auth import router as auth_router
 from app.api.routes_form_templates import router as form_templates_router
 from app.api.routes_forms import router as forms_router
 from app.api.routes_health import router as health_router
+from app.api.routes_journal import router as journal_router
 from app.api.routes_materials import router as materials_router
 from app.api.routes_notifications import router as notifications_router
 from app.api.routes_panel import router as panel_router
@@ -49,7 +50,9 @@ def create_app() -> FastAPI:
         )
 
     @app.exception_handler(RequestValidationError)
-    async def invalid(_: Request, exc: RequestValidationError) -> JSONResponse:
+    async def invalid(request: Request, exc: RequestValidationError) -> JSONResponse:
+        if request.url.path.startswith("/v1/patient/journal"):
+            return JSONResponse(status_code=422, content={"detail": "Registro inválido."})
         # Pydantic may include the entire input (including passwords) and exception context.
         return JSONResponse(
             status_code=422,
@@ -65,6 +68,7 @@ def create_app() -> FastAPI:
     app.include_router(activity_templates_router)
     app.include_router(auth_router)
     app.include_router(portal_router)
+    app.include_router(journal_router)
     app.include_router(push_router)
     app.include_router(materials_router)
     app.include_router(admin_router)

@@ -14,7 +14,12 @@ export const destinations: [string, IconName][] = [
 ];
 const steps: [number, string, string, number][] = [
   [0, "Oi, eu sou a Cori.", "Vou mostrar como usar o app. Pode me chamar a qualquer hora.", 0],
-  [0, "Sua próxima consulta", "Confirme a presença ou escolha Reagendar para mudar o horário.", 2],
+  [
+    0,
+    "Sua próxima consulta",
+    "Confirme ou reagende aqui. Para registrar seu humor, toque em uma das corujinhas.",
+    2,
+  ],
   [1, "Horários livres", "Escolha o dia e depois a hora. Confira antes de reservar.", 3],
   [2, "Materiais", "Abra uma atividade ou salve respostas para continuar depois.", 1],
   [3, "Avisos", "Toque em um aviso para abrir a pendência.", 7],
