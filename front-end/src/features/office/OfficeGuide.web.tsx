@@ -43,11 +43,6 @@ const tour = [
     2,
   ],
   [
-    "formularios",
-    "Monte suas perguntas. Revise o formulário antes de enviar e volte aqui para ver as respostas.",
-    3,
-  ],
-  [
     "triagens",
     "Crie uma triagem para o primeiro contato. Quando alguém responder, volte aqui para revisar.",
     1,

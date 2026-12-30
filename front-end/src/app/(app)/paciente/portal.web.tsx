@@ -16,7 +16,7 @@ import {
 import { Journal } from "../../../features/journal/Journal.web";
 import { Account } from "../../../features/portal/Account.web";
 import { Agenda, Schedule, zoneLabel, type Intent } from "../../../features/portal/Agenda.web";
-import { Materials, type Drafts, type MaterialLink } from "../../../features/portal/Materials.web";
+import { Materials, type MaterialLink } from "../../../features/portal/Materials.web";
 import { destinations, useGuide } from "../../../features/portal/Guide.web";
 import { request } from "../../../features/portal/api";
 import type { Home, Visit } from "../../../features/portal/model";
@@ -58,7 +58,6 @@ function Portal({ owner }: { owner: string }) {
   const [busy, setBusy] = useState(false);
   const [problem, warn] = useState("");
   const [target, setTarget] = useState<Target>();
-  const [drafts, setDrafts] = useState<Drafts>({});
   const [opening, setOpening] = useState("");
   const [noticeProblem, report] = useState("");
   const sending = useRef(false);
@@ -192,7 +191,7 @@ function Portal({ owner }: { owner: string }) {
   // snapshot and defer navigation while the user is reviewing or sending an action.
   useEffect(() => {
     if (!data || pushTarget === null || pending || busy || openingNotice.current) return;
-    const match = data.notifications.find((n) => n.id === pushTarget);
+    const match = data.notifications.find((n) => n.entity_type !== "form" && n.id === pushTarget);
     if (!match && pushTarget !== "inbox" && !checkedSnapshot.current && !error) {
       checkedSnapshot.current = data;
       retry();
@@ -221,8 +220,7 @@ function Portal({ owner }: { owner: string }) {
       const kind = item.entity_type;
       const id = item.entity_id;
       if (kind === "session" && id) choose(0, undefined, { kind, id });
-      else if ((kind === "form" || kind === "activity") && id)
-        choose(2, undefined, { kind, id, fromNotice: true });
+      else if (kind === "activity" && id) choose(2, undefined, { kind, id, fromNotice: true });
       else tell("Aviso lido. Não há uma pendência para abrir.");
     } catch (e) {
       report(feedback(e, token));
@@ -233,9 +231,9 @@ function Portal({ owner }: { owner: string }) {
   }
   if (journal)
     return <Journal token={token} owner={owner} initialMood={journal.mood} leave={closeJournal} />;
-  const notices = [...(data?.notifications ?? [])].sort(
-    (a, b) => Number(!!a.opened_at) - Number(!!b.opened_at),
-  );
+  const notices = (data?.notifications ?? [])
+    .filter((n) => n.entity_type !== "form")
+    .sort((a, b) => Number(!!a.opened_at) - Number(!!b.opened_at));
   const count = notices.filter((n) => !n.opened_at).length;
   const guided = !!data && !pending && guide.active >= 0;
   const title =
@@ -366,8 +364,6 @@ function Portal({ owner }: { owner: string }) {
                       token={token}
                       zone={data.timezone}
                       ask={ask}
-                      drafts={drafts}
-                      setDrafts={setDrafts}
                       target={target?.kind === "session" ? undefined : target}
                       open={(item) => choose(2, undefined, item)}
                       notices={() => choose(3)}

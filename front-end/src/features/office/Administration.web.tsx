@@ -446,6 +446,8 @@ export function Finance() {
       const [items, rules] = await Promise.all([api.finance(), api.availability()]);
       return { items, tz: rules.timezone };
     }, [token]),
+    true,
+    "finance",
   );
   const [selected, select] = useState<Payment | null>(null);
   const [search, setSearch] = useState("");

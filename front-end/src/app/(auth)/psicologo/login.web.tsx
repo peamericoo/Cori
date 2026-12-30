@@ -1,7 +1,6 @@
-import { Welcome, firstVisit } from "../../../features/office/Welcome.web";
 import { StepForm, Info } from "../../../features/office/Flow.web";
 import { Landscape } from "../../../features/office/Landscape.web";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { useAuthStore } from "../../../features/auth/hooks/useAuthStore";
 import { authStore } from "../../../features/auth/store/authStore";
 import { getApiBaseUrl } from "../../../shared/config/env";
@@ -15,10 +14,7 @@ export default function Login() {
   const [activate, setActivate] = useState(false);
   const [updated, setUpdated] = useState(false);
   const [visible, show] = useState(false);
-  const [intro, play] = useState(firstVisit);
-  const close = useCallback(() => play(false), []);
   const [second, next] = useState(false);
-  if (intro) return <Welcome close={close} />;
   return (
     <main className="co co-login">
       <aside className="co-landscape">
@@ -31,7 +27,7 @@ export default function Login() {
           className="co-replay"
           type="button"
           aria-label="Rever abertura"
-          onClick={() => play(true)}
+          onClick={() => window.dispatchEvent(new Event("cori:replay"))}
         >
           <Mark />
         </button>

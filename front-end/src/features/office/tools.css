@@ -141,7 +141,7 @@
     position: relative;
     isolation: isolate;
     flex: none;
-    height: clamp(230px, 36svh, 320px);
+    height: clamp(188px, 31svh, 310px);
     display: flex;
     align-items: flex-end;
     padding: 0 max(24px, calc((100% - 500px) / 2)) 28px;
@@ -156,6 +156,8 @@
     height: 100%;
     max-width: none;
     border-radius: 0;
+    mask-image: none;
+    -webkit-mask-image: none;
     z-index: -1;
     box-shadow: none;
   }
@@ -168,7 +170,8 @@
       #fff0cc6b 4%,
       transparent 35%,
       #081d2333 45%,
-      #082a2ce0 100%
+      #082a2ce0 72%,
+      var(--paper) 90%
     );
   }
   .co-tools-intro h1 {
@@ -177,54 +180,50 @@
     font-size: clamp(29px, 7.8vw, 40px);
     text-shadow: 0 2px 10px #092223a3;
     position: relative;
-    bottom: 20px;
-  }
-  .co-tools-intro .co-photo-actions {
-    bottom: 45px;
-    right: max(15px, calc((100% - 510px) / 2));
+    bottom: 29px;
   }
   #menu.is-open nav {
     position: relative;
     z-index: 1;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: clamp(6px, 1.4svh, 16px) 4px;
-    align-content: space-evenly;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(8px, 1.85svh, 18px) 9px;
+    align-content: center;
     flex: 1 0 auto;
     width: 100%;
-    margin: -27px auto 0;
-    padding: clamp(18px, 3svh, 34px) max(11px, calc((100% - 530px) / 2)) 17px;
-    border-radius: 28px 28px 0 0;
-    background: linear-gradient(168deg, var(--surface), var(--paper) 68%);
-    box-shadow: var(--rim);
+    margin: -2px auto 0;
+    padding: 9px max(13px, calc((100% - 530px) / 2)) 14px;
+    background: transparent;
+    border-radius: 0;
   }
   .co-office #menu.is-open nav :is(a, button.co-menu-guide) {
     display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 6px;
-    padding: 3px 0;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 9px;
+    padding: 8px;
     margin: 0;
-    text-align: center;
+    text-align: left;
     border-radius: 20px;
-    min-height: 84px;
+    min-height: 56px;
     font-size: clamp(12px, 3.25vw, 14px);
     letter-spacing: -0.025em;
     line-height: 1.25;
     font-weight: 600;
     overflow-wrap: anywhere;
     color: var(--ink);
-    background: none;
-    border: none;
-    box-shadow: none;
+    background: var(--glass);
+    border: 1px solid color-mix(in srgb, var(--stroke) 64%, transparent);
+    box-shadow: var(--rim);
   }
   .co-office #menu.is-open nav :is(a, button.co-menu-guide):hover {
     background: var(--mint);
   }
   #menu.is-open nav .co-tile {
-    width: 52px;
-    height: 52px;
-    border-radius: 19px;
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border-radius: 13px;
     align-items: center;
     justify-content: center;
     background: linear-gradient(
@@ -281,9 +280,6 @@
   #menu.is-open .co-tools-intro {
     padding-left: 13px;
   }
-  .co-tools-intro .co-photo-actions {
-    right: 9px;
-  }
   .co-office:has(.co-guide-call) .co-tabs {
     padding-right: 49px;
     grid-template-columns: 44px 1fr 1.2fr 1.24fr 44px;
@@ -301,5 +297,43 @@
   .co-pro-talk,
   .co-pro-talk > div {
     animation: none;
+  }
+}
+
+@media (max-width: 850px) {
+  .co-office #menu.is-open nav button.co-menu-guide {
+    grid-column: 1/-1;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    min-height: 46px;
+    color: var(--green);
+  }
+  .co-menu-guide img {
+    width: 44px;
+    height: 44px;
+  }
+  .co-office #menu.is-open nav a[aria-current] {
+    border-color: var(--green);
+    background: var(--mint);
+  }
+  .co-office #menu.is-open .co-account {
+    padding-top: 7px;
+  }
+}
+@media (max-width: 366px) {
+  .co-office #menu.is-open nav {
+    padding-inline: 8px;
+    gap: 6px;
+  }
+  .co-office #menu.is-open nav a {
+    padding: 6px;
+    gap: 5px;
+  }
+  #menu.is-open nav .co-tile {
+    width: 32px;
+    height: 35px;
   }
 }

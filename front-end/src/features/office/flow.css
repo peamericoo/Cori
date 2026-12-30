@@ -82,9 +82,11 @@ button.co-owl-button {
   border-radius: 99px;
 }
 .co.co-journey {
-  inset: 0;
+  inset: var(--pan, 0) 0 auto;
   width: 100%;
-  height: 100%;
+  height: var(--usable, 100dvh);
+  overflow: hidden;
+  grid-template-rows: minmax(0, 1fr);
   display: grid;
   justify-items: center;
   background:
@@ -93,6 +95,7 @@ button.co-owl-button {
   animation: co-rise 0.22s ease-out;
 }
 .co-journey > form {
+  --edge: clamp(18px, 5vw, 32px);
   align-self: stretch;
   display: flex;
   flex-direction: column;
@@ -100,9 +103,8 @@ button.co-owl-button {
   min-height: 0;
   width: min(100%, 560px);
   min-width: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: calc(16px + env(safe-area-inset-top)) clamp(19px, 5vw, 32px) 0;
+  overflow: hidden;
+  padding: calc(10px + env(safe-area-inset-top)) var(--edge) 0;
 }
 .co-journey-top,
 .co-question-title,
@@ -124,7 +126,7 @@ button.co-owl-button {
 .co-progress {
   display: flex;
   gap: 5px;
-  margin-top: 22px;
+  margin-top: 10px;
 }
 .co-progress i {
   flex: 1;
@@ -137,7 +139,13 @@ button.co-owl-button {
   background: var(--green);
 }
 .co-question {
-  padding: clamp(30px, 8vh, 80px) 0 32px;
+  padding: clamp(20px, 3.5svh, 36px) var(--edge) 32px;
+  margin-inline: calc(-1 * var(--edge));
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 14px;
+  -webkit-overflow-scrolling: touch;
   flex: 1;
   min-width: 0;
 }
@@ -175,15 +183,16 @@ button.co-owl-button {
   resize: vertical;
 }
 .co-flow-actions {
-  position: sticky;
-  bottom: 0;
-  flex-wrap: wrap;
+  position: relative;
+  flex-wrap: nowrap;
+  z-index: 1;
   justify-content: flex-end;
   gap: 10px;
-  margin: 0 -6px;
-  padding: 16px 6px max(20px, env(safe-area-inset-bottom));
-  background: linear-gradient(transparent, var(--paper) 16px);
-  border-radius: 24px 24px 0 0;
+  margin: 0 calc(-1 * var(--edge));
+  padding: 12px var(--edge) max(16px, env(safe-area-inset-bottom));
+  border-top: 1px solid color-mix(in srgb, var(--stroke) 65%, transparent);
+  background: color-mix(in srgb, var(--surface) 73%, transparent);
+  backdrop-filter: blur(20px);
 }
 .co-flow-actions button {
   min-height: 52px;
@@ -191,6 +200,9 @@ button.co-owl-button {
 }
 .co-flow-actions button.co-primary {
   flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
   font-size: 16px;
   padding: 11px 12px;
 }
@@ -253,5 +265,94 @@ button.co-owl-button {
     animation: none !important;
     transition: none !important;
     transform: none !important;
+  }
+}
+
+.co-journey :is(.co-flow-actions, .co-progress, .co-journey-top) {
+  flex: none;
+}
+.co-journey .co-flow-actions button.co-primary {
+  color: var(--surface);
+  background: var(--green);
+  border: 0;
+  box-shadow:
+    var(--rim),
+    0 4px 12px #08273717;
+}
+.co-journey .co-flow-actions button.co-primary:disabled {
+  opacity: 0.83;
+}
+.co-journey .co-flow-actions .co-back {
+  padding-inline: 12px;
+}
+.co-journey.co-short > form {
+  padding-top: 3px;
+  margin-block: 0;
+}
+.co-journey.co-short .co-panorama {
+  display: none;
+}
+.co-journey.co-short .co-question {
+  padding-block: 15px;
+}
+.co-journey.co-short .co-question-title {
+  margin-bottom: 14px;
+}
+.co-journey.co-short .co-question-title h1 {
+  font-size: 24px;
+}
+.co-journey.co-short .co-flow-actions {
+  padding-block: 7px;
+}
+.co-journey.co-short .co-flow-actions button {
+  min-height: 44px;
+}
+.co-journey.co-short .co-progress {
+  margin-top: 3px;
+}
+@media (max-width: 370px) {
+  .co-journey .co-flow-actions {
+    gap: 6px;
+  }
+  .co-journey .co-flow-actions button.co-primary {
+    font-size: 15px;
+    padding-inline: 8px;
+  }
+  .co-journey .co-flow-actions button.co-back {
+    min-width: 44px;
+    padding-inline: 8px;
+  }
+  .co-journey .co-flow-actions .co-back > span:not(.co-icon) {
+    display: none;
+  }
+  .co-journey .co-flow-actions button.co-primary .co-icon {
+    display: none;
+  }
+}
+.co dialog[open] {
+  border: 1px solid color-mix(in srgb, var(--surface) 60%, transparent);
+  background: linear-gradient(
+    146deg,
+    var(--surface),
+    color-mix(in srgb, var(--paper) 83%, transparent)
+  );
+  color: var(--ink);
+  backdrop-filter: blur(26px) saturate(1.2);
+  -webkit-backdrop-filter: blur(26px) saturate(1.2);
+  box-shadow:
+    0 14px 62px #08273222,
+    var(--rim);
+  border-radius: 28px;
+  overflow-x: hidden;
+  animation: co-rise 0.28s cubic-bezier(0.18, 0.7, 0.25, 1);
+}
+.co dialog[open]::backdrop {
+  background: #102b3444;
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+@media (max-width: 600px) {
+  .co dialog[open] {
+    margin: auto auto max(10px, env(safe-area-inset-bottom));
   }
 }

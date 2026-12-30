@@ -1,3 +1,4 @@
+import "./calendar.css";
 import { Landscape } from "../office/Landscape.web";
 import {
   useCallback,
@@ -11,17 +12,23 @@ import { useFocusEffect } from "expo-router";
 import { takeOfficeTarget } from "../../shared/officeTarget";
 import { authStore } from "../auth/store/authStore";
 import { createSessionsApiClient } from "../sessions/api/sessionsApiClient";
-import type {
-  SessionAgendaItem,
-  AgendaView,
-  SessionAction,
-  SessionLocationMode,
-} from "../sessions/api/types";
+import type { SessionAgendaItem, SessionAction, SessionLocationMode } from "../sessions/api/types";
 import type { PatientListItem } from "../patients/api/types";
 import { createPatientsApiClient } from "../patients/api/patientsApiClient";
 import { useAuthStore } from "../auth/hooks/useAuthStore";
 import { officeApi } from "./admin";
-import { dateLabel, localTime, monthCells, move, toInstant } from "./dates";
+import {
+  dateLabel,
+  localTime,
+  monthCells,
+  move,
+  toInstant,
+  weekCells,
+  yearMonths,
+  calendarMemory,
+  agendaPeriod,
+  type CalendarView,
+} from "./dates";
 import { Icon, Go, useResource, useSubmit, useToken, Failure } from "./ui.web";
 
 import { Review, StepForm } from "./Flow.web";
@@ -48,7 +55,14 @@ const actions = {
 const days = ["S", "T", "Q", "Q", "S", "S", "D"];
 const active = (s: SessionAgendaItem) =>
   ["confirmed", "scheduled", "rescheduled"].includes(s.status);
-const viewLabels = { day: "Dia", week: "Semana", month: "Mês" };
+const viewLabels = { day: "Dia", week: "Semana", month: "Mês", year: "Ano" };
+type Snapshot = {
+  policy?: { timezone: string; slot_minutes: number };
+  calendar?: { period: string; rows: SessionAgendaItem[] };
+  overview?: { period: string; rows: SessionAgendaItem[] };
+  selection?: { day: string; view: CalendarView; timezone: string };
+};
+const getSnapshot = calendarMemory(authStore, (): Snapshot => ({}));
 
 function PatientPicker({ contacts }: { contacts: PatientListItem[] }) {
   const [query, setQuery] = useState("");
@@ -441,10 +455,8 @@ function CalendarGrid({
   const marked = new Set(
     sessions.filter(active).map((item) => localTime(item.scheduledStartAt, tz).slice(0, 10)),
   );
-  const cells =
-    compact === "week"
-      ? days.map((_, index) => move(day, index - ((new Date(day).getUTCDay() + 6) % 7)))
-      : monthCells(day);
+  const today = localTime(new Date(), tz).slice(0, 10);
+  const cells = compact === "week" ? weekCells(day) : monthCells(day);
   return (
     <section className={compact ? "co-inline-calendar" : "co-month"}>
       {!compact && (
@@ -487,6 +499,7 @@ function CalendarGrid({
               dateLabel(key, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) +
               (marked.has(key) ? ", com consulta" : "")
             }
+            aria-current={key === today ? "date" : undefined}
             aria-pressed={key === day}
             onClick={() => select(key)}
           >
@@ -498,21 +511,105 @@ function CalendarGrid({
   );
 }
 
-export function Calendar({ overview = false }: { overview?: boolean }) {
-  const token = useToken();
-  const office = useResource(useCallback(() => officeApi(token).availability(), [token]));
-  if (office.error) return <Failure message={office.error} again={office.retry} />;
-  if (!office.data) return <p role="status">Abrindo agenda…</p>;
+function Year({
+  day,
+  today,
+  select,
+}: {
+  day: string;
+  today: string;
+  select: (date: string) => void;
+}) {
   return (
-    <Agenda tz={office.data.timezone} overview={overview} duration={office.data.slot_minutes} />
+    <div className="cal-year" role="group" aria-label="Meses do ano">
+      {yearMonths(day).map((month) => {
+        const prefix = month.slice(0, 7);
+        const title = dateLabel(month, { month: "long" });
+        return (
+          <button
+            key={month}
+            aria-label={"Abrir " + dateLabel(month, { month: "long", year: "numeric" })}
+            aria-current={day.startsWith(prefix) ? "true" : undefined}
+            onClick={() =>
+              select(move(day, Number(month.slice(5, 7)) - Number(day.slice(5, 7)), "month"))
+            }
+          >
+            <strong>{title}</strong>
+            <span aria-hidden="true" className="cal-mini">
+              {days.map((name, index) => (
+                <span key={index} className="cal-weekday">
+                  {name}
+                </span>
+              ))}
+              {monthCells(month).map((key) => (
+                <span
+                  key={key}
+                  className={key === today && key.startsWith(prefix) ? "cal-today" : ""}
+                >
+                  {key.startsWith(prefix) ? Number(key.slice(-2)) : null}
+                </span>
+              ))}
+            </span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
-function Agenda({ overview, tz, duration }: { overview: boolean; tz: string; duration: number }) {
+
+export function Calendar({ overview = false }: { overview?: boolean }) {
+  useAuthStore((s) => s.profile);
+  const { generation, data } = getSnapshot();
+  return <CalendarPage key={generation} snapshot={data} overview={overview} />;
+}
+
+function CalendarPage({ snapshot, overview }: { snapshot: Snapshot; overview: boolean }) {
+  const token = useToken();
+  const office = useResource(useCallback(() => officeApi(token).availability(), [token]));
+  useEffect(() => {
+    if (office.data)
+      snapshot.policy = { timezone: office.data.timezone, slot_minutes: office.data.slot_minutes };
+  }, [office.data, snapshot]);
+  const policy = office.data ?? snapshot.policy;
+  if (!policy)
+    return office.error ? (
+      <Failure message={office.error} again={office.retry} />
+    ) : (
+      <p role="status">Abrindo agenda…</p>
+    );
+  return (
+    <>
+      {office.error && <Failure message={office.error} again={office.retry} />}
+      <Agenda
+        snapshot={snapshot}
+        tz={policy.timezone}
+        overview={overview}
+        duration={policy.slot_minutes}
+      />
+    </>
+  );
+}
+function Agenda({
+  overview,
+  tz,
+  duration,
+  snapshot,
+}: {
+  overview: boolean;
+  tz: string;
+  duration: number;
+  snapshot: Snapshot;
+}) {
   const token = useToken();
   const name = useAuthStore((s) => s.profile?.fullName);
   const [today, setToday] = useState(() => localTime(new Date(), tz).slice(0, 10));
-  const [day, setDay] = useState(today);
-  const [view, setView] = useState<AgendaView>("day");
+  const previous =
+    !overview && snapshot.selection?.timezone === tz ? snapshot.selection : undefined;
+  const [day, setDay] = useState(previous?.day ?? today);
+  const [view, setView] = useState<CalendarView>(previous?.view ?? "day");
+  useEffect(() => {
+    if (!overview) snapshot.selection = { day, view, timezone: tz };
+  }, [day, view, tz, snapshot, overview]);
   const [edit, setEdit] = useState<SessionAgendaItem | "new" | null>(null);
   const [saved, setSaved] = useState(false);
   const owner = useAuthStore((s) => s.profile?.userId);
@@ -567,34 +664,52 @@ function Agenda({ overview, tz, duration }: { overview: boolean; tz: string; dur
     const timer = setInterval(update, 60000);
     return () => clearInterval(timer);
   }, [tz]);
+  const range = agendaPeriod(day, view);
+  const referenceDate = range?.referenceDate;
+  const rangeView = range?.view;
+  const period = [tz, rangeView, referenceDate].join("|");
   const load = useCallback(async () => {
-    const rows = await sessions.listAgenda(token, {
-      view: overview ? "month" : view,
-      referenceDate: day,
-      timezone: tz,
-    });
-    return { rows, view, day };
-  }, [token, overview, view, day, tz]);
+    const rows = rangeView
+      ? await sessions.listAgenda(token, {
+          view: rangeView,
+          referenceDate,
+          timezone: tz,
+        })
+      : [];
+    return { rows, period };
+  }, [token, period, rangeView, referenceDate, tz]);
   const { data, error, retry } = useResource(load);
-  const ready = data && data.day === day && data.view === view;
-  const all = ready ? data.rows : [];
+  const slot = overview ? "overview" : "calendar";
+  useEffect(() => {
+    if (data?.period === period && rangeView) snapshot[slot] = data;
+  }, [data, slot, snapshot, period, rangeView]);
+  const matching = [data, snapshot[slot], snapshot[overview ? "calendar" : "overview"]].find(
+    (entry) => entry?.period === period,
+  );
+  const ready = Boolean(matching);
+  const all = matching?.rows ?? [];
   const dayOf = (s: SessionAgendaItem) => localTime(s.scheduledStartAt, tz).slice(0, 10);
-  const entries = all.filter((s) => !overview || dayOf(s) === day);
+  const week = new Set(weekCells(day));
+  const entries = all.filter(
+    (s) => view === "month" || (view === "week" ? week.has(dayOf(s)) : dayOf(s) === day),
+  );
   const filtered = entries.filter(
     (s) =>
       s.patientName.toLocaleLowerCase("pt-BR").includes(search.trim().toLocaleLowerCase("pt-BR")) &&
       (!status || s.status === status),
   );
   const selected =
-    overview || view === "day"
-      ? dateLabel(day)
-      : view === "month"
-        ? dateLabel(day, { month: "long", year: "numeric" })
-        : "Semana de " +
-          dateLabel(move(day, -((new Date(day).getUTCDay() + 6) % 7)), {
-            day: "numeric",
-            month: "long",
-          });
+    view === "year"
+      ? day.slice(0, 4)
+      : overview || view === "day"
+        ? dateLabel(day)
+        : view === "month"
+          ? dateLabel(day, { month: "long", year: "numeric" })
+          : "Semana de " +
+            dateLabel(move(day, -((new Date(day).getUTCDay() + 6) % 7)), {
+              day: "numeric",
+              month: "long",
+            });
   const upcoming = all.find((s) => active(s) && Date.parse(s.scheduledStartAt) >= Date.now());
   const navigate = (date: string) => {
     setDay(date);
@@ -660,7 +775,7 @@ function Agenda({ overview, tz, duration }: { overview: boolean; tz: string; dur
         </p>
       )}
       {error && <Failure message={error} again={retry} />}
-      {!ready && !error && <p role="status">Carregando horários…</p>}
+
       {overview && ready && (
         <div className="co-metrics">
           <div>
@@ -694,66 +809,76 @@ function Agenda({ overview, tz, duration }: { overview: boolean; tz: string; dur
             <Icon name="albums-outline" />
             Atividades
           </Go>
-          <Go path="/psicologo/formularios">
-            <Icon name="reader-outline" />
-            Formulários
-          </Go>
         </div>
       )}
       <div className={overview ? "co-split" : ""}>
         <div className="co-sheet">
-          <header>
-            <div>
-              <strong className="co-appointments-date">
-                {day === today && view === "day"
-                  ? overview
-                    ? "Agenda de hoje"
-                    : "Hoje"
-                  : selected}
-              </strong>
+          {!overview && (
+            <div className="cal-switch" role="group" aria-label="Período">
+              {(Object.keys(viewLabels) as CalendarView[]).map((v) => (
+                <button key={v} onClick={() => setView(v)} aria-pressed={view === v}>
+                  {viewLabels[v]}
+                </button>
+              ))}
             </div>
-            <div className="co-actions">
-              <button
-                className="co-quiet"
-                aria-label="Anterior"
-                onClick={() => navigate(move(day, -1, view))}
-              >
-                <Icon name="chevron-back" />
-              </button>
-              <button className="co-to-today" onClick={() => navigate(today)} aria-label="Hoje">
-                <Icon name="today-outline" size={18} />
-              </button>
-              <button
-                className="co-quiet"
-                aria-label="Próximo"
-                onClick={() => navigate(move(day, 1, view))}
-              >
-                <Icon name="chevron-forward" />
-              </button>
-            </div>
-          </header>
+          )}
+          <div className="cal-nav">
+            <button
+              className="co-quiet"
+              aria-label="Anterior"
+              onClick={() => navigate(move(day, -1, view))}
+            >
+              <Icon name="chevron-back" />
+            </button>
+            <strong aria-live="polite">
+              {overview && day === today ? "Agenda de hoje" : selected}
+            </strong>
+            <button
+              className="co-quiet"
+              aria-label="Próximo"
+              onClick={() => navigate(move(day, 1, view))}
+            >
+              <Icon name="chevron-forward" />
+            </button>
+          </div>
           {overview && (
             <div className="co-week">
               <CalendarGrid compact="week" day={day} select={navigate} sessions={all} tz={tz} />
             </div>
           )}
-          {!overview && (
+          {(!overview || day !== today) && (
+            <div className="cal-jump">
+              <button onClick={() => navigate(today)} aria-label="Hoje">
+                <Icon name="today-outline" size={18} /> Hoje
+              </button>
+              {!overview && (
+                <label className="cal-date">
+                  <span aria-hidden="true">{day.split("-").reverse().join("/")}</span>
+                  <Icon name="calendar-outline" size={17} />
+                  <input
+                    type="date"
+                    aria-label="Data"
+                    value={day}
+                    onChange={(e) => {
+                      if (e.target.value) navigate(e.target.value);
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+          )}
+          {!overview && view === "year" && (
+            <Year
+              day={day}
+              today={today}
+              select={(date) => {
+                navigate(date);
+                setView("month");
+              }}
+            />
+          )}
+          {!overview && view !== "year" && (
             <>
-              <div className="co-actions">
-                {(Object.keys(viewLabels) as AgendaView[]).map((v) => (
-                  <button key={v} onClick={() => setView(v)} aria-pressed={view === v}>
-                    {viewLabels[v]}
-                  </button>
-                ))}
-                <input
-                  type="date"
-                  aria-label="Data"
-                  value={day}
-                  onChange={(e) => {
-                    if (e.target.value) navigate(e.target.value);
-                  }}
-                />
-              </div>
               {view !== "day" && (
                 <CalendarGrid
                   compact={view}
@@ -789,7 +914,7 @@ function Agenda({ overview, tz, duration }: { overview: boolean; tz: string; dur
               </div>
             </>
           )}
-          {ready && !filtered.length && (
+          {view !== "year" && ready && !filtered.length && (
             <div className="co-empty">
               <Icon name="calendar-clear-outline" size={32} />
               <div role="status">
@@ -798,6 +923,7 @@ function Agenda({ overview, tz, duration }: { overview: boolean; tz: string; dur
               {entries.length > 0 && <p>Revise os filtros.</p>}
             </div>
           )}
+          {view !== "year" && !ready && !error && <p role="status">Carregando horários…</p>}
           {filtered.map((s, index) => {
             const start = localTime(s.scheduledStartAt, tz),
               end = localTime(s.scheduledEndAt, tz);
@@ -841,7 +967,7 @@ function Agenda({ overview, tz, duration }: { overview: boolean; tz: string; dur
               </Go>
             ) : (
               <Go path="/psicologo/agenda?modo=original">
-                Calendário com atividades e formulários
+                Agenda com atividades
                 <Icon name="arrow-forward" />
               </Go>
             )}

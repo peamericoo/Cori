@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { StyleSheet } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NotificationHandoff } from "../../../features/notifications/hooks/NotificationHandoff";
@@ -78,6 +78,7 @@ export default function PatientTabsLayout() {
         <Tabs.Screen
           name="formularios"
           options={{
+            ...(Platform.OS==="web" ? {href:null}:{}),
             title: "Formularios",
             headerTitle: "Formularios",
             tabBarLabel: ({ focused }) => <BottomTabLabel focused={focused} label="Forms" />,

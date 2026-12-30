@@ -76,10 +76,16 @@ const server = createServer((req, res) => {
     return res.end();
   }
   const immutable = path.startsWith("/_expo/static/") && file !== files.get("/index.html");
+  const artwork =
+    /^\/(greece\/[a-z0-9]+\.webp|guide\/cori[0-9]+\.png|icons\/cori-[0-9]+\.png)$/.test(path);
   res.writeHead(200, {
     "Content-Type": types[extname(file)],
     "Content-Length": statSync(file).size,
-    "Cache-Control": immutable ? "public, max-age=31536000, immutable" : "no-store",
+    "Cache-Control": immutable
+      ? "public, max-age=31536000, immutable"
+      : artwork
+        ? "public, max-age=86400, stale-while-revalidate=604800"
+        : "no-store",
   });
   if (req.method === "HEAD") return res.end();
   createReadStream(file)

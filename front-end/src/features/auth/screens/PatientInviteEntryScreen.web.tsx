@@ -1,10 +1,11 @@
 import { useLocalSearchParams, usePathname, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLinkCode } from "../../../shared/useLinkCode";
 import { createTriageApiClient } from "../../triage/api/triageApiClient";
 import type { IntakePublicView } from "../../triage/api/types";
 import { StepForm, Review } from "../../office/Flow.web";
 import { Failure } from "../../office/ui.web";
+import "./publicIntake.css";
 
 const api = createTriageApiClient();
 const statuses = {
@@ -27,6 +28,7 @@ function Invitation({ source }: { source?: string }) {
   const [error, report] = useState("");
   const [code, setCode] = useState(source);
   const [busy, setBusy] = useState(!!source);
+  const submitting = useRef(false);
   useEffect(() => {
     if (!code) return;
     let ignore = false;
@@ -64,7 +66,7 @@ function Invitation({ source }: { source?: string }) {
             title: "Qual é o código do convite?",
             help: "Use o código enviado pelo consultório. Ele fica apenas nesta tela e não deve ser compartilhado.",
             body: (
-              <label>
+              <label className="crinvite">
                 Código do convite
                 <input
                   required
@@ -128,9 +130,16 @@ function Invitation({ source }: { source?: string }) {
               <span role="status" className="co-sr">
                 Convite carregado com sucesso.
               </span>
-              <strong>{view.practiceName}</strong>
-              {view.inviteMessage && <p>{view.inviteMessage}</p>}
-              {view.complementRequestNote && <p>{view.complementRequestNote}</p>}
+              <div className="crinvite">
+                <strong>{view.practiceName || "Convite para triagem"}</strong>
+                {view.inviteMessage && <p>{view.inviteMessage}</p>}
+                {view.complementRequestNote && (
+                  <div className="crinvite-request">
+                    <strong>Pedido de complemento</strong>
+                    <p>{view.complementRequestNote}</p>
+                  </div>
+                )}
+              </div>
               <label>
                 Nome completo
                 <input name="name" autoComplete="name" required minLength={3} maxLength={180} />
@@ -163,6 +172,10 @@ function Invitation({ source }: { source?: string }) {
         ...questions.map(({ questionId, prompt, required }) => ({
           title: prompt,
           help: "Responda com suas palavras. Compartilhe só o que quiser contar ao consultório.",
+          validate: (form: HTMLFormElement) =>
+            required && !value(new FormData(form), "answer." + questionId)
+              ? "Escreva uma resposta para continuar."
+              : undefined,
           body: (
             <label>
               {required ? "Sua resposta" : "Resposta opcional"}
@@ -202,6 +215,8 @@ function Invitation({ source }: { source?: string }) {
                 ...questions.map(
                   (q) => [q.prompt, value(data, "answer." + q.questionId)] as [string, string],
                 ),
+                ["Termos de atendimento", data.has("terms") ? "Aceitos" : "Pendentes"],
+                ["Política de privacidade", data.has("privacy") ? "Aceita" : "Pendente"],
               ]}
             />
           ),
@@ -210,7 +225,8 @@ function Invitation({ source }: { source?: string }) {
       submitLabel="Enviar triagem"
       onSubmit={async (e) => {
         const data = new FormData(e.currentTarget);
-        if (!data.has("terms") || !data.has("privacy")) return;
+        if (submitting.current || !data.has("terms") || !data.has("privacy")) return;
+        submitting.current = true;
         setBusy(true);
         report("");
         try {
@@ -232,6 +248,7 @@ function Invitation({ source }: { source?: string }) {
         } catch {
           report("Não consegui enviar a triagem. Verifique os dados e a conexão.");
         } finally {
+          submitting.current = false;
           setBusy(false);
         }
       }}

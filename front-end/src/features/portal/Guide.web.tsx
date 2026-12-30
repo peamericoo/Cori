@@ -21,7 +21,7 @@ const steps: [number, string, string, number][] = [
     2,
   ],
   [1, "Horários livres", "Escolha o dia e depois a hora. Confira antes de reservar.", 3],
-  [2, "Materiais", "Abra uma atividade ou salve respostas para continuar depois.", 1],
+  [2, "Materiais", "Abra uma atividade para começar, pausar ou concluir no seu tempo.", 1],
   [3, "Avisos", "Toque em um aviso para abrir a pendência.", 7],
   [4, "Sua conta", "Ajuste os avisos, o som e as cores. Para me chamar, toque na coruja.", 8],
 ];

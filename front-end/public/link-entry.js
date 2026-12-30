@@ -33,7 +33,7 @@
   const path = url.pathname.replace(/\/$/, "");
   if (values.length !== 1 || !values[0] || values[0].length > 1024) return;
   if (
-    !/^\/paciente\/(convite|inbox|preferencias-notificacao|sessoes|atividades|formularios)$/.test(
+    !/^\/paciente\/(convite|inbox|preferencias-notificacao|sessoes|atividades)$/.test(
       path,
     )
   )

@@ -1,11 +1,16 @@
-.co.co-welcome {
-  position: absolute;
+dialog.co.co-welcome[open] {
+  position: fixed;
+  padding: 0;
+  border: none;
+  margin: 0;
+  max-width: none;
+  max-height: none;
   inset: 0;
   display: grid;
   place-items: center;
   background:
     linear-gradient(180deg, #ffedcd 1%, #ffe5c167 54%, #162f22a8),
-    url(/greece/1.webp) center/cover;
+    url(/greece/milos.webp) center/cover;
   overflow: hidden;
   animation: co-farewell 0.3s ease 2.45s forwards;
 }
@@ -17,7 +22,7 @@
   border-radius: 50%;
   background: radial-gradient(circle, #fff4dfe3, transparent 69%);
 }
-.co-sunrise .co-mark {
+.co .co-sunrise .co-mark {
   font-size: clamp(44px, 8svh, 76px);
   color: #123f39;
   --owl-face: #fff0d5;
@@ -140,5 +145,36 @@
 @media (prefers-reduced-motion: reduce) {
   .co-login .co-landscape {
     transition: none;
+  }
+}
+
+dialog.co-welcome::backdrop {
+  background: transparent;
+}
+.co.co-welcome > button {
+  outline: none;
+  color: var(--ink);
+  background: var(--surface);
+}
+.co.co-welcome > button:focus-visible {
+  outline: 2px solid var(--green);
+}
+
+html:has(.co-welcome[open]) .co-login {
+  visibility: hidden;
+}
+@media (max-width: 850px) {
+  .co-login .co-landscape .co-greece {
+    mask-image: linear-gradient(#000 76%, transparent 100%);
+    -webkit-mask-image: linear-gradient(#000 76%, transparent 100%);
+  }
+  .co.co-login .co-landscape {
+    background: var(--surface);
+  }
+  .co.co-login > section {
+    background: linear-gradient(transparent, var(--surface) 11%, var(--paper));
+  }
+  .co.co-login {
+    background: var(--surface);
   }
 }

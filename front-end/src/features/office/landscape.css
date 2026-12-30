@@ -4,7 +4,8 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: linear-gradient(140deg, #fff0cc, #bde4e4);
+  background: linear-gradient(160deg, #ffeddb, #9cd9df);
+  pointer-events: none;
 }
 .co-depth {
   display: block;
@@ -12,7 +13,6 @@
   inset: -22px -11px;
   transform: translate3d(var(--dx, 0), var(--dy, 0), 0);
   transition: transform 0.36s ease-out;
-  pointer-events: none;
 }
 .co-depth img {
   position: absolute;
@@ -23,119 +23,149 @@
   object-fit: cover;
 }
 .co-depth .co-dissolve {
-  animation: co-dissolve 1.1s ease-in-out forwards;
+  animation: co-dissolve 0.9s ease-in-out forwards;
 }
 @keyframes co-dissolve {
   to {
     opacity: 0;
   }
 }
-.co-photo-actions {
-  position: absolute;
-  inset: auto 10px 10px auto;
-  display: flex;
-  border-radius: 25px;
-  overflow: hidden;
-  box-shadow: 0 3px 16px #1c261c23;
-  background: #fff9e8da;
-  backdrop-filter: blur(12px);
-}
-.co .co-photo-actions button,
-.co-photo-actions button {
-  box-sizing: border-box;
-  display: grid;
-  place-items: center;
-  border: none;
-  border-radius: 24px;
-  background: none;
-  color: #153e38;
-  cursor: pointer;
-  padding: 0;
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
-}
-.co .co-photo-actions button:is(:hover, [aria-pressed="true"]) {
-  background: #1b443f;
-  color: #fff;
-}
-.co-photo-actions button:focus-visible {
-  outline-offset: -4px;
-}
-.co-sensor-error {
-  position: absolute;
-  bottom: 58px;
-  right: 12px;
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 13px;
-  padding: 6px 10px;
-  border-radius: 12px;
-}
 .co-landscape > .co-greece:before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: linear-gradient(#fff1d3de 5%, #fff8de66 40%, transparent 65%);
-  pointer-events: none;
-}
-.co-landscape > .co-greece .co-photo-actions {
-  bottom: 41px;
+  background: linear-gradient(180deg, #fff1d3cd, #fff1d379 21%, transparent 49%);
 }
 .co-login .co-landscape .co-mark {
-  text-shadow: 0 1px 12px #fff5d5;
+  color: #123f39;
+  text-shadow: 0 1px 14px #fff5d5;
 }
 .co-greece.co-panorama {
   position: relative;
   flex: none;
-  margin-top: 15px;
-  height: clamp(95px, 17svh, 176px);
-  border-radius: 23px;
-  box-shadow: var(--shade);
+  height: clamp(100px, 18svh, 186px);
+  mask-image: linear-gradient(transparent, #000 22%, #000 61%, transparent);
+  -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 61%, transparent);
 }
-.co-journey .co-question {
-  padding-top: 25px;
+.co-journey .co-greece.co-panorama {
+  margin: -6px calc(-1 * var(--edge)) 0;
+  height: clamp(96px, 21svh, 205px);
 }
-.co-journey .co-progress {
-  margin-top: 16px;
+.jr-content > .co-greece.co-panorama {
+  margin-inline: calc(-1 * clamp(16px, 5vw, 28px));
 }
-dialog > .co-panorama {
-  margin: 0 0 15px;
-  height: 120px;
+.co dialog > .co-panorama {
+  margin: -24px -24px 4px;
+  height: 126px;
+  mask-image: linear-gradient(#000 44%, transparent);
+  -webkit-mask-image: linear-gradient(#000 44%, transparent);
 }
 .co dialog h1 {
   font-size: 25px;
 }
-.co-home > header .co-greece,
-.pt-scene > .co-greece {
-  inset: 0 0 0 auto;
-  width: 52%;
-  background: none;
+.co .pt-scene > .co-greece {
   z-index: -1;
+  width: 100%;
+  background: none;
+  mask-image: linear-gradient(90deg, transparent 12%, #0005 49%, #000 84%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 12%, #0005 49%, #000 84%);
 }
-.co-home > header .co-depth,
-.pt-scene > .co-greece .co-depth {
-  mask-image: linear-gradient(90deg, transparent 4%, #000 64%);
+.co .pt-scene > .co-greece:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(95deg, var(--brand) 0%, transparent 84%);
 }
-.co-home > header .co-photo-actions,
-.pt-scene > .co-greece .co-photo-actions {
-  right: 6px;
-  bottom: 7px;
+.co.pt .pt-scene time,
+.co.pt .pt-scene p {
+  text-shadow: 0 2px 6px #051b2588;
 }
-@media (max-width: 540px) {
-  .co-home > header .co-greece,
-  .pt-scene > .co-greece {
-    width: 48%;
+.co.co-office .co-home > header {
+  min-height: 212px;
+  border-radius: 0;
+  overflow: visible;
+  box-shadow: none;
+  background: transparent;
+  justify-content: center;
+  align-items: start;
+  padding-inline: 0;
+  gap: 20px;
+}
+.co-office .co-home > header .co-greece {
+  z-index: -1;
+  inset: -12px 0 -14px;
+  mask-image: linear-gradient(transparent, #000 12%, #000 65%, transparent);
+  -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 65%, transparent);
+}
+.co-home > header .co-depth {
+  mask-image: linear-gradient(95deg, transparent 4%, #0003 36%, #000 79%);
+  -webkit-mask-image: linear-gradient(95deg, transparent 4%, #0003 36%, #000 79%);
+}
+.co-office .co-home > header .co-greece {
+  background: none;
+}
+.co-office .co-home > header .co-depth img {
+  object-position: center 54%;
+}
+.co.co-office .co-home > header div {
+  max-width: 72%;
+  text-shadow:
+    0 0 9px var(--paper),
+    0 1px 4px var(--paper);
+}
+.co.co-office .co-home > header h1 {
+  font-size: clamp(31px, 8.4vw, 43px);
+}
+.co.co-office .co-home > header p {
+  color: var(--ink);
+  font-weight: 500;
+}
+.co.co-office .co-home > header .co-primary {
+  min-height: 48px;
+  box-shadow:
+    0 4px 18px #0f272420,
+    var(--rim);
+}
+.co.co-office .co-home .co-metrics {
+  margin-top: 7px;
+}
+@media (max-width: 850px) {
+  .co.co-office .co-home > header {
+    min-height: clamp(168px, 23svh, 220px);
+    padding: 16px 6px;
+  }
+  .co-office #office:has(.co-home) {
+    padding: 0 0 calc(24px + env(safe-area-inset-bottom));
+  }
+  .co-office #office > .co-home {
+    padding-inline: 16px;
+  }
+  .co-office #office > .co-home > header {
+    margin-inline: -16px;
+    padding-inline: 22px;
+  }
+  .co-office .co-home > header .co-greece {
+    inset: 0 0 -8px;
+  }
+  .co.co-office .co-home .co-care a {
+    flex-direction: row;
+    gap: 10px;
+    border: 1px solid color-mix(in srgb, var(--stroke) 56%, transparent);
+  }
+}
+@media (max-width: 370px) {
+  .co-office #office > .co-home {
+    padding-inline: 10px;
+  }
+  .co-office #office > .co-home > header {
+    margin-inline: -10px;
+    padding-inline: 16px;
   }
 }
 @media (max-height: 560px) {
-  .co-greece.co-panorama {
-    height: 70px;
-    margin-top: 8px;
-  }
-  .co-journey .co-question {
-    padding-top: 17px;
+  .co-journey .co-greece.co-panorama {
+    height: 54px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

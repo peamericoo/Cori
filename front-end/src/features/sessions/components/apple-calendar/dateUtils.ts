@@ -3,7 +3,7 @@ import type { MonthMatrixCell } from "./types";
 const MONTH_NAMES_PT = [
   "Janeiro",
   "Fevereiro",
-  "Marco",
+  "Março",
   "Abril",
   "Maio",
   "Junho",

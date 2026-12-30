@@ -175,10 +175,24 @@ export function useToken() {
   return useAuthStore((s) => s.tokens?.accessToken ?? "");
 }
 
+// Only complete, unfiltered lists are eligible. No credentials or patient records go to disk.
+type ResourceName = "directory" | "finance" | "activities" | "triage" | "materials";
+const snapshots = new Map<ResourceName, { at: number; data: unknown }>();
+let session = authStore.getState().tokens;
+authStore.subscribe(() => {
+  const next = authStore.getState().tokens;
+  if (session !== next) snapshots.clear();
+  session = next;
+});
+
 // Events invalidate a snapshot. The authenticated API is always authoritative.
 // Ignore responses to superseded requests, even after reconnect or logout.
-export function useResource<T>(load: () => Promise<T>, live = true) {
-  const [data, setData] = useState<T>();
+export function useResource<T>(load: () => Promise<T>, live = true, name?: ResourceName) {
+  const [data, setData] = useState<T | undefined>(() => {
+    const snapshot = name && snapshots.get(name);
+    if (snapshot && session && Date.now() - snapshot.at < 60000) return snapshot.data as T;
+    return undefined;
+  });
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const retry = useCallback(() => setRevision((n) => n + 1), []);
@@ -191,16 +205,23 @@ export function useResource<T>(load: () => Promise<T>, live = true) {
     setError("");
     load().then(
       (result) => {
-        if (!obsolete) setData(result);
+        if (obsolete || token !== authStore.getState().tokens?.accessToken) return;
+        if (name && token) snapshots.set(name, { at: Date.now(), data: result });
+        setData(result);
       },
       (failure) => {
-        if (!obsolete) setError(feedback(failure, token));
+        if (obsolete) return;
+        if (name) {
+          snapshots.delete(name);
+          setData(undefined);
+        }
+        setError(feedback(failure, token));
       },
     );
     return () => {
       obsolete = true;
     };
-  }, [load, revision, liveEvent, connection, availabilityRevision]);
+  }, [load, revision, liveEvent, connection, availabilityRevision, name]);
   useEffect(() => {
     if (!live) return;
     const refresh = () => {

@@ -6,6 +6,7 @@ import {
   Animated,
   Easing,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -51,7 +52,8 @@ interface UnifiedErrors {
 }
 
 const SESSION_STEPS: SessionStep[] = ["patient", "datetime", "confirm"];
-const UNIFIED_STEPS: UnifiedStep[] = ["kind", "patient", "send", "due", "note", "confirm"];
+const web = Platform?.OS === "web";
+const UNIFIED_STEPS: UnifiedStep[] = [...(web ? [] : ["kind" as const]), "patient", "send", "due", "note", "confirm"];
 
 function isDateKeyValid(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -813,7 +815,8 @@ export function AgendaAssignSheet({
       return;
     }
     if (unifiedStep === "patient") {
-      setUnifiedStep("kind");
+      if (web) setFlow("root");
+      else setUnifiedStep("kind");
       return;
     }
     if (unifiedStep === "send") {
@@ -1147,7 +1150,7 @@ export function AgendaAssignSheet({
                     accessibilityRole="button"
                     onPress={() => {
                       setFlow("unified");
-                      setUnifiedStep("kind");
+                      setUnifiedStep(web ? "patient" : "kind");
                       setUnifiedResult({ status: "idle", title: "", message: null });
                       resetErrorsForFlow();
                     }}
@@ -1157,9 +1160,9 @@ export function AgendaAssignSheet({
                       <Ionicons name="layers-outline" size={18} color="#7C3AED" />
                     </View>
                     <View style={styles.flowCardBody}>
-                      <Text style={styles.flowCardTitle}>Atribuicao unificada</Text>
+                      <Text style={styles.flowCardTitle}>{web ? "Atribuir atividade" : "Atribuição unificada"}</Text>
                       <Text style={styles.flowCardText}>
-                        Atividade, formulario ou os dois, com navegacao guiada no mesmo modal.
+                        {web ? "Escolha o paciente e uma atividade." : "Atividade, formulário ou os dois."}
                       </Text>
                     </View>
                   </Pressable>

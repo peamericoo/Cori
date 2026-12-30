@@ -15,7 +15,6 @@ const routes: [string, string, IconName][] = [
   ["sessao?aba=horarios", "Disponibilidade", "time-outline"],
   ["timeline", "Notificações", "notifications-outline"],
   ["atividades", "Atividades", "albums-outline"],
-  ["formularios", "Formulários", "reader-outline"],
   ["triagens", "Triagens", "file-tray-outline"],
   ["configuracoes", "Consultório", "settings-outline"],
   ["sessao?aba=acessos", "Acessos", "shield-checkmark-outline"],
@@ -56,8 +55,8 @@ export default function Workspace() {
     return () => window.removeEventListener("cori:pending", check);
   }, [role, profile?.onboardingCompleted, section, router]);
   const modern =
-    ["sessao", "agenda", "pacientes", "onboarding", "configuracoes"].some((key) =>
-      path.endsWith("/" + key),
+    ["sessao", "agenda", "pacientes", "onboarding", "configuracoes", "atividades", "triagens"].some(
+      (key) => path.endsWith("/" + key),
     ) && modo !== "original";
   useEffect(() => {
     setOpen(false);
@@ -67,10 +66,10 @@ export default function Workspace() {
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
       main?.animate(
         [
-          { opacity: 0.55, transform: "translateY(5px)" },
+          { opacity: 0.88, transform: "translateY(5px)" },
           { opacity: 1, transform: "none" },
         ],
-        { duration: 190, easing: "ease-out" },
+        { duration: 160, easing: "ease-out" },
       );
   }, [section, modo]);
   useEffect(() => {
@@ -140,7 +139,7 @@ export default function Workspace() {
         {open && (
           <div className="co-tools-intro">
             <h1>Ferramentas</h1>
-            <Landscape compact tilt />
+            <Landscape compact priority />
           </div>
         )}
         <nav aria-label="Principal">

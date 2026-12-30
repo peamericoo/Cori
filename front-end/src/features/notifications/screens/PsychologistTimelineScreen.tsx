@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import { rememberOfficeTarget } from "../../../shared/officeTarget";
 import {
   Button,
@@ -95,7 +95,9 @@ const privacy: Record<string, string> = {
   correction: "Solicitação de correção de dados",
   deletion: "Solicitação de exclusão de dados",
 };
-const allFilters = Object.keys(filters) as NotificationCategory[];
+const allFilters = Object.keys(filters).filter(
+  (k) => Platform.OS !== "web" || k !== "forms",
+) as NotificationCategory[];
 export function PsychologistTimelineScreen({
   apiClient = notificationsApiClient,
   patientsClient = patientsApiClient,
@@ -142,8 +144,8 @@ export function PsychologistTimelineScreen({
         apiClient.getPatientPreferences(token, selected),
       ]);
       if (request === detailVersion.current) {
-        setHistory(rows);
-        setDeliveries(tracking);
+        setHistory(rows.filter((t) => Platform.OS !== "web" || t.category !== "forms"));
+        setDeliveries(tracking.filter((t) => Platform.OS !== "web" || t.category !== "forms"));
         setPreferences(prefs);
       }
     } catch {
@@ -162,13 +164,15 @@ export function PsychologistTimelineScreen({
       ]);
       if (version !== inboxVersion.current) return;
       setPeople(patients);
-      setNotices(list);
+      setNotices(list.filter((n) => Platform.OS !== "web" || n.entity_type !== "form"));
       const hint = pending.current;
       if (hint && !step) {
         pending.current = null;
         setInbox(true);
         setDocument(null);
-        const target = list.find((item) => item.id === hint);
+        const target = list.find(
+          (item) => item.id === hint && (Platform.OS !== "web" || item.entity_type !== "form"),
+        );
         if (target) {
           if (target.entity_type === "document") setDocument(target);
           else {

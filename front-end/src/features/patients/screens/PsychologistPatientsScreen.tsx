@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { FlashList, type ListRenderItem } from "@shopify/flash-list";
 import { Ionicons } from "@expo/vector-icons";
@@ -120,7 +121,7 @@ interface PsychologistPatientsScreenProps {
 const TIMELINE_CATEGORY_FILTERS: TimelineCategoryFilter[] = [
   "sessions",
   "activities",
-  "forms",
+  ...(Platform.OS === "web" ? [] : ["forms" as const]),
   "documents",
   "notifications",
   "app_usage",
@@ -614,7 +615,7 @@ export function PsychologistPatientsScreen({
   const [timelineFilters, setTimelineFilters] = useState<Record<TimelineCategoryFilter, boolean>>({
     sessions: true,
     activities: true,
-    forms: true,
+    forms: Platform.OS !== "web",
     documents: true,
     notifications: true,
     app_usage: true,
@@ -996,7 +997,7 @@ export function PsychologistPatientsScreen({
       const timelineCategories: NotificationCategory[] = [
         "sessions",
         "activities",
-        "forms",
+        ...(Platform.OS === "web" ? [] : ["forms" as const]),
         "documents",
         "notifications",
         "app_usage",
@@ -1079,7 +1080,7 @@ export function PsychologistPatientsScreen({
             controller.signal,
           ),
           runWithTokenRetry((token) => activitiesClient.listActivities(token, { limit: 500 }), controller.signal),
-          runWithTokenRetry((token) => formsClient.listForms(token, { limit: 500 }), controller.signal),
+          Platform.OS === "web" ? Promise.resolve([]) : runWithTokenRetry((token) => formsClient.listForms(token, { limit: 500 }), controller.signal),
           overviewKpisPromise,
         ]);
         assertRequestActive();
@@ -1875,7 +1876,7 @@ export function PsychologistPatientsScreen({
       setTimelineFilters({
         sessions: true,
         activities: true,
-        forms: true,
+        forms: Platform.OS !== "web",
         documents: true,
         notifications: true,
         app_usage: true,
@@ -2234,7 +2235,7 @@ export function PsychologistPatientsScreen({
                   </View>
 
                   <View style={styles.detailSection}>
-                    <Text style={styles.sectionHeading}>Atividades + Formularios</Text>
+                    <Text style={styles.sectionHeading}>{Platform.OS === "web" ? "Atividades" : "Atividades + Formularios"}</Text>
                     <PatientWorkspaceFeed items={pagedWorkspaceFeedItems} />
 
                     {workspaceFeedItems.length > WORKSPACE_PAGE_SIZE ? (

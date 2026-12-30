@@ -19,7 +19,7 @@ interface PatientWorkspaceFeedProps {
 
 export const PatientWorkspaceFeed = memo(function PatientWorkspaceFeed({ items }: PatientWorkspaceFeedProps) {
   if (items.length === 0) {
-    return <Text style={styles.empty}>Sem atividades ou formulários atribuídos no momento.</Text>;
+    return <Text style={styles.empty}>Nenhuma pendência no momento.</Text>;
   }
 
   return (

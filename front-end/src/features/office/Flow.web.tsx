@@ -185,6 +185,26 @@ export function Review({ rows }: { rows: [string, ReactNode][] }) {
 export function StepForm({ steps, onSubmit, submitLabel, busy, notice, onClose }: Props) {
   const form = useRef<HTMLFormElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const scroll = useRef<HTMLDivElement>(null);
+  // Keep the action row inside the visual viewport when the iOS keyboard pans the page.
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    const layer = form.current?.parentElement;
+    if (!viewport || !layer) return;
+    const measure = () => {
+      if (viewport.scale !== 1) return;
+      layer.style.setProperty("--usable", viewport.height + "px");
+      layer.style.setProperty("--pan", viewport.offsetTop + "px");
+      layer.classList.toggle("co-short", viewport.height < 510);
+    };
+    measure();
+    viewport.addEventListener("resize", measure);
+    viewport.addEventListener("scroll", measure);
+    return () => {
+      viewport.removeEventListener("resize", measure);
+      viewport.removeEventListener("scroll", measure);
+    };
+  }, []);
   const id = useId();
   const [position, setPosition] = useState(0);
   const [values, save] = useState(() => new FormData());
@@ -210,7 +230,7 @@ export function StepForm({ steps, onSubmit, submitLabel, busy, notice, onClose }
   }, []);
   useLayoutEffect(() => {
     heading.current?.focus({ preventScroll: true });
-    form.current?.scrollTo(0, 0);
+    scroll.current?.scrollTo(0, 0);
   }, [current, discard]);
   function leave() {
     if (!busy && onClose) {
@@ -293,7 +313,7 @@ export function StepForm({ steps, onSubmit, submitLabel, busy, notice, onClose }
             <i key={i} data-done={current >= i} />
           ))}
         </div>
-        <div className="co-question">
+        <div className="co-question" ref={scroll}>
           <div className="co-question-title" key={discard ? "discard" : current}>
             <h1 id={id} tabIndex={-1} ref={heading}>
               {discard ? "Descartar as alterações?" : step.title}
@@ -332,9 +352,15 @@ export function StepForm({ steps, onSubmit, submitLabel, busy, notice, onClose }
           ) : (
             <>
               {current > 0 && (
-                <button disabled={busy} type="button" onClick={() => move(current - 1)}>
+                <button
+                  disabled={busy}
+                  className="co-back"
+                  aria-label="Voltar"
+                  type="button"
+                  onClick={() => move(current - 1)}
+                >
                   <Icon name="arrow-back-outline" size={17} />
-                  Voltar
+                  <span>Voltar</span>
                 </button>
               )}
               <button key={current} type="submit" disabled={busy} className="co-primary">

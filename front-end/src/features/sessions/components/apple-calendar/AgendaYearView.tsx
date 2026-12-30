@@ -1,4 +1,4 @@
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
 import { typographyContract } from "../../../../shared/ui/typography";
@@ -21,15 +21,19 @@ function AgendaYearViewComponent({
   eventsByDate,
   onOpenMonth,
 }: AgendaYearViewProps) {
-  const { width: viewportWidth } = useWindowDimensions();
-  const monthCardWidth = viewportWidth <= 360 ? "48.2%" : "32%";
+  const { fontScale } = useWindowDimensions();
+  const [width, setWidth] = useState(0);
+  const minWidth = 225 * Math.max(1, fontScale);
+  const columns = Math.max(1, Math.min(4, Math.floor((width + 12) / (minWidth + 12))));
+  const monthCardWidth =
+    columns === 1 ? "100%" : Math.floor((width - 12 * (columns - 1)) / columns);
   const months = useMemo(
     () => Array.from({ length: 12 }, (_, monthIndex) => new Date(year, monthIndex, 1)),
     [year],
   );
 
   return (
-    <View style={styles.grid}>
+    <View style={styles.grid} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
       {months.map((monthDate) => {
         const monthMatrix = buildMonthMatrix(monthDate);
         const weeks = splitIntoWeeks(monthMatrix);
@@ -41,6 +45,7 @@ function AgendaYearViewComponent({
         return (
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={"Abrir " + monthLabel(monthDate) + " de " + year}
             key={monthDate.toISOString()}
             onPress={() => onOpenMonth(monthDate)}
             style={[styles.monthCard, { width: monthCardWidth }]}
@@ -49,6 +54,13 @@ function AgendaYearViewComponent({
               {monthLabel(monthDate)}
             </Text>
 
+            <View style={styles.weekRow}>
+              {["D", "S", "T", "Q", "Q", "S", "S"].map((label, index) => (
+                <View key={index} style={styles.dayCell}>
+                  <Text style={styles.weekday}>{label}</Text>
+                </View>
+              ))}
+            </View>
             <View style={styles.weeksWrap}>
               {weeks.map((week, weekIndex) => (
                 <View key={`${monthDateKeyPrefix}-week-${weekIndex}`} style={styles.weekRow}>
@@ -69,10 +81,7 @@ function AgendaYearViewComponent({
                           <Text
                             numberOfLines={1}
                             ellipsizeMode="clip"
-                            style={[
-                              styles.dayText,
-                              isToday ? styles.dayTextSelected : null,
-                            ]}
+                            style={[styles.dayText, isToday ? styles.dayTextSelected : null]}
                           >
                             {cell.inCurrentMonth ? cell.day : " "}
                           </Text>
@@ -110,22 +119,30 @@ const styles = StyleSheet.create({
     rowGap: 12,
   },
   monthCard: {
-    gap: 4,
+    gap: 6,
+    padding: 10,
+    borderRadius: 19,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#D3E2DB",
   },
+  weekday: { fontSize: 12, fontWeight: "600", color: "#526863", lineHeight: 20 },
   monthTitle: {
     color: "#101828",
     fontFamily: typographyContract.fontFamily,
     fontWeight: typographyContract.fontWeight,
-    fontSize: 14,
-    lineHeight: 18,
+    fontSize: 17,
+    lineHeight: 23,
   },
   monthTitleActive: {
-    color: "#F04438",
+    color: "#106054",
   },
   weeksWrap: {
+    width: "100%",
     gap: 2,
   },
   weekRow: {
+    width: "100%",
     flexDirection: "row",
   },
   dayCell: {
@@ -139,25 +156,27 @@ const styles = StyleSheet.create({
     minHeight: 3,
   },
   dayPill: {
-    minWidth: 19,
-    minHeight: 16,
+    width: "100%",
+    maxWidth: 34,
+    minHeight: 25,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 8,
-    paddingHorizontal: 2,
+    paddingHorizontal: 0,
   },
   dayPillSelected: {
-    borderWidth: 1,
-    borderColor: "#98A2B3",
+    backgroundColor: "#D8EDE6",
   },
   dayPillToday: {
-    backgroundColor: "#F04438",
+    backgroundColor: "#106054",
   },
   dayText: {
+    width: "100%",
+    fontVariant: ["tabular-nums"],
     fontFamily: typographyContract.fontFamily,
     fontWeight: typographyContract.fontWeight,
-    fontSize: 11,
-    lineHeight: 13,
+    fontSize: 14,
+    lineHeight: 23,
     textAlign: "center",
     includeFontPadding: false,
     color: "#101828",
@@ -174,6 +193,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#7C97BE",
   },
   dotSelected: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#106054",
   },
 });

@@ -60,19 +60,8 @@ export function Agenda({
   focus?: string;
   back: () => void;
 }) {
-  const counts = data.pending_materials;
-  const pending =
-    counts &&
-    [
-      counts.activities
-        ? counts.activities === 1
-          ? "1 atividade"
-          : counts.activities + " atividades"
-        : "",
-      counts.forms ? (counts.forms === 1 ? "1 formulário" : counts.forms + " formulários") : "",
-    ]
-      .filter(Boolean)
-      .join(" e ");
+  const count = data.pending_materials?.activities ?? 0;
+  const pending = count === 0 ? "" : count === 1 ? "1 atividade" : count + " atividades";
   const now = Date.now();
   const { future, history } = partition(data.sessions, now);
   const zone = data.timezone;

@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 
 import { ScreenFadeIn } from "../../../shared/ui/ScreenFadeIn";
 import { shellStyles } from "../../../shared/ui/shellStyles";
@@ -25,6 +25,8 @@ import type {
   ActivityItem,
   ActivityTemplateListItem,
 } from "../../activities/api/types";
+import { authStore } from "../../auth/store/authStore";
+import { calendarMemory } from "../../office/dates";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
 import {
   createFormsApiClient,
@@ -97,6 +99,11 @@ const REALTIME_REFRESH_EVENTS = new Set<string>([
   "session_cancel",
   "session_complete",
   "session_confirmed_by_patient",
+  "session_rescheduled",
+  "session_canceled",
+  "session_confirmed_by_psychologist",
+  "session_completed",
+  "session_no_show",
 ]);
 
 interface AgendaScreenCache {
@@ -114,7 +121,8 @@ interface AgendaScreenCache {
   calendarLoaded: boolean;
 }
 
-let agendaScreenCache: AgendaScreenCache | null = null;
+const readCache = calendarMemory(authStore, () => ({ latest: null as AgendaScreenCache | null }));
+const web = Platform?.OS === "web";
 const AGENDA_REQUEST_ABORTED_ERROR_NAME = "PsychologistAgendaRequestAborted";
 
 interface EventsByDateBuckets {
@@ -339,7 +347,13 @@ function buildEventsByDateBuckets(params: {
   return buckets;
 }
 
-export function PsychologistAgendaScreen({
+export function PsychologistAgendaScreen(props: PsychologistAgendaScreenProps) {
+  useAuthStore((state) => state.profile);
+  const { generation } = readCache();
+  return <AgendaContent key={generation} {...props} />;
+}
+
+function AgendaContent({
   apiClient = sessionsApiClient,
   activitiesClient = activitiesApiClient,
   activityTemplatesClient = activityTemplatesApiClient,
@@ -347,6 +361,8 @@ export function PsychologistAgendaScreen({
   formTemplatesClient = formTemplatesApiClient,
   patientsClient = patientsApiClient,
 }: PsychologistAgendaScreenProps) {
+  const { data: cache } = readCache();
+  const agendaScreenCache = cache.latest;
   const navigation = useNavigation();
   const router = useRouter();
   const accessToken = useAuthStore((state) => state.tokens?.accessToken ?? null);
@@ -548,7 +564,7 @@ export function PsychologistAgendaScreen({
           sortOrder: "asc",
         }),
         activitiesClient.listActivities(accessToken, { limit: 260 }),
-        formsClient.listForms(accessToken, { limit: 260 }),
+        web ? Promise.resolve([]) : formsClient.listForms(accessToken, { limit: 260 }),
       ]);
 
       if (requestId !== contextLoadRequestIdRef.current || !isMountedRef.current) {
@@ -590,7 +606,7 @@ export function PsychologistAgendaScreen({
     try {
       const [activityTemplateResult, formTemplateResult] = await Promise.allSettled([
         activityTemplatesClient.listTemplates(accessToken, { limit: 200 }),
-        formTemplatesClient.listTemplates(accessToken, { limit: 200 }),
+        web ? Promise.resolve([]) : formTemplatesClient.listTemplates(accessToken, { limit: 200 }),
       ]);
 
       if (requestId !== templatesLoadRequestIdRef.current || !isMountedRef.current) {
@@ -705,16 +721,16 @@ export function PsychologistAgendaScreen({
     lastHandledRealtimeNotificationIdRef.current = latestNotification.id;
     void Promise.all([
       loadContextData(),
-      refreshMonthSessions(monthScopeFromDateKey(selectedDateKey)),
+      loadVisibleSessions(),
     ]).catch((requestError) => {
       setErrorMessage(
         resolveAsyncErrorMessage(requestError, "Falha ao sincronizar atualizacao em tempo real da agenda."),
       );
     });
-  }, [latestNotification, loadContextData, refreshMonthSessions, selectedDateKey]);
+  }, [latestNotification, loadContextData, loadVisibleSessions]);
 
   useEffect(() => {
-    agendaScreenCache = {
+    cache.latest = {
       patients,
       activities,
       forms,
@@ -729,6 +745,7 @@ export function PsychologistAgendaScreen({
       calendarLoaded,
     };
   }, [
+    cache,
     activities,
     activityTemplates,
     calendarLoaded,
@@ -896,7 +913,7 @@ export function PsychologistAgendaScreen({
     if (!contextLoadedRef.current) {
       void loadContextData();
     }
-    if (activityTemplates.length === 0 || formTemplates.length === 0) {
+    if (activityTemplates.length === 0 || (!web && formTemplates.length === 0)) {
       void loadAssignTemplates();
     }
   }, [activityTemplates.length, formTemplates.length, loadAssignTemplates, loadContextData]);
@@ -1253,6 +1270,7 @@ export function PsychologistAgendaScreen({
           router.push(psychologistRoutes.activities);
         }}
         onOpenFormTemplates={() => {
+          if (web) return;
           setCreateSheetVisible(false);
           router.push(psychologistRoutes.forms);
         }}
