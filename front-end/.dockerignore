@@ -1,0 +1,10 @@
+*
+!src/
+!src/**
+!public/
+!public/**
+!package*.json
+!tsconfig.json
+!app.json
+!babel.config.js
+!server.mjs

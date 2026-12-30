@@ -1,0 +1,296 @@
+.pt {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  background: var(--paper);
+  height: 100%;
+}
+.pt > header,
+.pt-content,
+.pt > nav {
+  width: min(100%, 680px);
+  margin: auto;
+}
+.pt > header,
+.pt-content {
+  padding: 0 clamp(16px, 5vw, 32px);
+}
+.pt > header {
+  padding-block: 10px;
+}
+.pt > main {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 12px;
+}
+.pt > main:focus {
+  outline: none;
+}
+.pt-content {
+  padding-bottom: 36px;
+}
+.pt-row,
+.pt-time,
+.pt-actions,
+.pt-note,
+.pt-visit {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.pt-row,
+.pt-note {
+  justify-content: space-between;
+}
+.pt-row h1 {
+  flex: 1;
+  font-size: clamp(26px, 7vw, 38px);
+}
+.pt .pt-zone {
+  font-size: 13px;
+  margin: 0 0 20px;
+  line-height: 1.5;
+}
+.pt-indicator {
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.pt-indicator:before,
+.pt-dot {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+.pt-indicator.connected:before {
+  background: var(--green);
+}
+.pt > nav {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--stroke);
+  background: var(--surface);
+  border-radius: 18px 18px 0 0;
+}
+.pt > nav button {
+  position: relative;
+  flex-direction: column;
+  border: 0;
+  gap: 4px;
+  font-size: clamp(11px, 3vw, 13px);
+  padding: 8px 0;
+  color: var(--muted);
+}
+.pt > nav [aria-current] {
+  color: var(--green);
+  background: var(--mint);
+}
+.pt > nav .pt-spot {
+  box-shadow: inset 0 0 0 2px var(--green);
+}
+.pt-dot {
+  background: var(--red);
+  position: absolute;
+  left: calc(50% + 9px);
+  top: 6px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.pt-page,
+.pt-stack,
+.pt-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.pt-page,
+.pt-stack {
+  margin-top: 14px;
+}
+.pt-page,
+.pt .co-success,
+.pt details[open] > div,
+.pt details[open] > form {
+  animation: arrive 0.22s ease-out;
+}
+.pt-stack h2:first-letter {
+  text-transform: uppercase;
+}
+.pt-tag {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  border-radius: 24px;
+  padding: 4px 9px;
+  font-size: 12px;
+  color: var(--green);
+  background: var(--mint);
+}
+.pt-time {
+  gap: 7px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.pt-actions {
+  margin-top: 8px;
+}
+.pt-actions button {
+  min-height: 46px;
+  flex: auto;
+}
+.pt-actions .co-primary {
+  flex-basis: 100%;
+}
+.pt-history span:last-child {
+  margin-left: auto;
+}
+.pt-history {
+  width: 100%;
+}
+.pt-visit {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--stroke);
+}
+.pt .pt-danger {
+  color: var(--red);
+  background: var(--rose);
+  border-color: var(--red);
+}
+.pt-days {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 5px 4px 10px;
+  scroll-snap-type: x proximity;
+}
+.pt-days button {
+  flex: none;
+  scroll-snap-align: center;
+  flex-direction: column;
+  gap: 2px;
+  padding-inline: 16px;
+  text-transform: capitalize;
+  font-weight: 500;
+}
+.pt-days strong {
+  font: 24px var(--serif);
+}
+.pt .pt-days button[aria-pressed="true"] {
+  background: var(--green);
+  color: var(--surface);
+}
+.pt-times {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(74px, 1fr));
+}
+.pt-times button {
+  min-height: 48px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.pt-note {
+  padding: 15px 0;
+  gap: 12px;
+  border-bottom: 1px solid var(--stroke);
+}
+.pt-note span:nth-child(2),
+.pt-note p {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.pt-note img {
+  width: 72px;
+}
+.pt-empty {
+  text-align: center;
+  padding: 24px 8px;
+}
+.pt-empty img {
+  width: 100px;
+}
+.pt-empty p {
+  margin: 12px 0;
+}
+.pt .co-success img {
+  width: 42px;
+}
+.pt summary {
+  min-height: 48px;
+  cursor: pointer;
+  color: var(--green);
+  font-weight: 600;
+  padding: 12px 0;
+}
+.pt details,
+.pt .cori-push {
+  border-block-start: 1px solid var(--stroke);
+  padding-top: 10px;
+}
+.pt fieldset {
+  min-width: 0;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+}
+.pt dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+@media (max-width: 359px) {
+  .pt .co-mark {
+    font-size: 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pt * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+.pt-calendar strong {
+  font-size: 15px;
+}
+.pt-month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  margin: 10px 0 16px;
+  gap: 3px;
+}
+.pt-month > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.pt .pt-month button {
+  border: 0;
+  padding: 5px 0;
+  position: relative;
+  min-height: 44px;
+}
+.pt-month button.has-visit:after {
+  position: absolute;
+  content: "";
+  bottom: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pt .pt-month button[aria-pressed="true"] {
+  background: var(--green);
+  color: var(--surface);
+}
+.pt .pt-month [aria-current="date"] {
+  box-shadow: inset 0 0 0 2px var(--green);
+}

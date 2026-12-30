@@ -1,0 +1,51 @@
+.co .co-sound {
+  display: grid;
+  gap: 10px;
+  padding-block: 16px;
+  border-block: 1px solid var(--stroke);
+  margin-block: 12px;
+}
+.co .co-sound h2,
+.co .co-sound p {
+  margin: 0;
+}
+.co .co-sound > div {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.co .co-sound > div button {
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+.co .co-sound label {
+  flex-direction: row;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 500;
+}
+.co .co-sound label span {
+  min-width: 4ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.co .co-sound input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  accent-color: var(--green);
+  cursor: pointer;
+  height: 44px;
+}
+.co .co-sound-mini button {
+  background: transparent;
+  padding: 5px 10px;
+  min-height: 44px;
+  font-size: 13px;
+  border: 0;
+  gap: 6px;
+}
+.co .co-sound-mini {
+  margin-block: -6px;
+}
