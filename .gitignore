@@ -1,0 +1,33 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+backend/.venv/
+
+# Node / Expo
+node_modules/
+front-end/node_modules/
+front-end/.expo/
+front-end/dist/
+front-end/.npm/
+
+# Env
+.env
+backend/.env
+front-end/.env
+
+# Docker
+*.pid
+
+# IDE
+.vscode/
+.idea/
+/rust/agenda/target/
+/front-end/e2e-artifacts/

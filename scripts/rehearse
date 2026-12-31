@@ -1,0 +1,256 @@
+#!/usr/bin/env bash
+# This script is called only by scripts/isolated, never point it at a shared database.
+set -euo pipefail
+[[ "${CORI_DISPOSABLE_DB:-}" = 1 && "$DATABASE_URL" == *@127.0.0.1:*/cori ]]
+pg="$1"
+port=$(docker port "$pg" 5432/tcp)
+[[ "$port" == 127.0.0.1:* && "$DATABASE_URL" == *@"$port"/cori ]]
+sql() { docker exec -i "$pg" psql -X -v ON_ERROR_STOP=1 -qAt -U cori -d "$1"; }
+migrate() { alembic -c backend/alembic.ini "$@"; }
+migrate upgrade 20260318_0010
+sql cori <<'SQL'
+INSERT INTO tenants(id,name) VALUES (gen_random_uuid(),'Exemplo A'),(gen_random_uuid(),'Exemplo B');
+INSERT INTO users(id,tenant_id,email,full_name,password_hash,is_active)
+ SELECT gen_random_uuid(),id,concat(id,'@example.test'),'Teste','!',false FROM tenants;
+INSERT INTO psychologists(id,tenant_id,user_id,display_name)
+ SELECT gen_random_uuid(),tenant_id,id,'Profissional de teste' FROM users;
+INSERT INTO patients(id,tenant_id,full_name)
+ SELECT gen_random_uuid(),id,'Pessoa de teste' FROM tenants;
+INSERT INTO sessions(id,tenant_id,patient_id,psychologist_id,scheduled_start_at,scheduled_end_at,status,
+                     confirmation_token_hash,confirmation_token_expires_at)
+ SELECT gen_random_uuid(),p.tenant_id,p.id,d.id,
+   timestamptz '2024-02-29 23:30:00-03' + i*interval '1 hour',
+   timestamptz '2024-03-01 00:30:00-03' + i*interval '1 hour',
+   (ARRAY['scheduled','canceled','completed','confirmed','rescheduled'])[i+1],gen_random_uuid()::text,now()
+ FROM patients p JOIN psychologists d USING(tenant_id) CROSS JOIN generate_series(0,4) i;
+INSERT INTO timeline_events(id,tenant_id,patient_id,session_id,actor_type,event_type,payload)
+ SELECT gen_random_uuid(),tenant_id,patient_id,id,'system','session_created','{}' FROM sessions;
+INSERT INTO activity_templates(id,tenant_id,psychologist_id,title,activity_type)
+ SELECT gen_random_uuid(),tenant_id,id,'Pausa','simple_task' FROM psychologists;
+INSERT INTO activities(id,tenant_id,patient_id,psychologist_id,source_template_id,activity_type,
+                       title,due_at,patient_access_token_hash,patient_access_token_expires_at)
+ SELECT gen_random_uuid(),p.tenant_id,p.id,t.psychologist_id,t.id,t.activity_type,t.title,
+        now(),concat('disabled-',p.id),now()
+ FROM patients p JOIN activity_templates t USING(tenant_id);
+INSERT INTO form_templates(id,tenant_id,psychologist_id,title,builder_schema)
+ SELECT gen_random_uuid(),tenant_id,id,'Rotina',
+   '{"sections":[{"section_id":"s1","title":"Dia","description":null,"questions":[
+     {"question_id":"q1","label":"Ritmo","field_type":"scale","scale_min":1,"scale_max":5,
+      "required":true,"options":null,"help_text":null}]}]}'::jsonb
+ FROM psychologists;
+INSERT INTO clinical_forms(id,tenant_id,patient_id,psychologist_id,source_template_id,title,
+                           status,assigned_at,partial_saved_at,builder_schema,response_data,
+                           patient_access_token_hash,patient_access_token_expires_at)
+ SELECT gen_random_uuid(),p.tenant_id,p.id,t.psychologist_id,t.id,t.title,
+        'partial_saved',now(),now(),t.builder_schema,'{"q1":4}',concat('disabled-',p.id),now()
+ FROM patients p JOIN form_templates t USING(tenant_id);
+SQL
+
+# Compute deterministic per-table checksums on small synthetic datasets only.
+# Compare inside this process, never print records or their fingerprints to CI.
+checksums() {
+  sql "$1" <<'SQL'
+SET TIME ZONE 'UTC';
+SET row_security = off;
+SELECT format(
+  'SELECT %L, count(*), encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(r) ORDER BY id)::text, ''[]''), ''UTF8'')), ''hex'')
+   FROM public.%I r', tablename, tablename)
+ FROM pg_tables WHERE schemaname='public' AND tablename <> 'alembic_version'
+ ORDER BY tablename
+\gexec
+SQL
+}
+
+snapshot() {
+  sql "$1" <<'SQL'
+SELECT s.id,s.patient_id,s.psychologist_id,s.tenant_id,s.status,s.scheduled_start_at,s.scheduled_end_at,t.id
+ FROM sessions s JOIN timeline_events t ON t.session_id=s.id AND t.tenant_id=s.tenant_id
+ JOIN patients p ON s.patient_id=p.id AND p.tenant_id=s.tenant_id
+ JOIN psychologists d ON s.psychologist_id=d.id AND d.tenant_id=s.tenant_id ORDER BY s.id;
+SQL
+}
+compare() {
+  [[ "$(snapshot "$1")" == "$original" ]]
+  [[ "$(sql "$1" <<<"SELECT count(*) FROM sessions")" == 10 ]]
+  [[ "$(sql "$1" <<<"SELECT count(*) FROM timeline_events")" == 10 ]]
+  [[ "$(sql "$1" <<<"SELECT count(*) FROM patients")" == 2 ]]
+  [[ "$(sql "$1" <<<"SELECT count(*) FROM users")" == 2 ]]
+  [[ "$(sql "$1" <<'SQL'
+SELECT count(*) FROM patients p
+ JOIN activities a ON (a.tenant_id,a.patient_id)=(p.tenant_id,p.id)
+ JOIN activity_templates atp ON (atp.id,atp.tenant_id)=(a.source_template_id,p.tenant_id)
+ JOIN clinical_forms f ON (f.tenant_id,f.patient_id)=(p.tenant_id,p.id)
+ JOIN form_templates ftp ON (ftp.id,ftp.tenant_id)=(f.source_template_id,p.tenant_id)
+ WHERE f.response_data='{"q1":4}'::jsonb AND f.builder_schema=ftp.builder_schema
+   AND f.status='partial_saved' AND a.title=atp.title;
+SQL
+)" == 2 ]]
+  [[ "$(sql "$1" <<'SQL'
+SELECT id AS tid FROM tenants ORDER BY name LIMIT 1 \gset
+BEGIN;
+SET LOCAL ROLE cori_app;
+SET LOCAL app.current_tenant_id = :'tid';
+SELECT count(*) FROM sessions;
+ROLLBACK;
+SQL
+)" == 5 ]]
+  echo "$2 | sessions=10 history=10 patients=2 users=2 tenant_visible=5 | activities=2 partial_forms=2 | identifiers, links, UTC and status identical"
+}
+original=$(snapshot cori)
+[[ "$(wc -l <<<"$original")" == 10 ]]
+compare cori legacy-0010
+legacy_rows=$(checksums cori)
+[[ "$(wc -l <<<"$legacy_rows")" == 19 ]]
+if [[ -x rust/agenda/target/release/cori-agenda ]]; then
+  sql cori < rust/agenda/preflight.sql | rust/agenda/target/release/cori-agenda
+elif [[ "${CORI_REQUIRE_PREFLIGHT:-}" == 1 ]]; then
+  echo "Execute scripts/rust-check" >&2; exit 1
+fi
+docker exec "$pg" pg_dump -U cori -Fc -d cori -f /var/lib/postgresql/legacy.dump
+migrate upgrade 20260318_0015
+compare cori upgraded
+migrate downgrade 20260318_0010
+compare cori rollback-0010
+[[ "$(checksums cori)" == "$legacy_rows" ]]
+migrate upgrade 20260318_0015
+compare cori reapplied
+docker exec "$pg" createdb -U cori recovered
+docker exec "$pg" pg_restore -U cori --exit-on-error --single-transaction -d recovered /var/lib/postgresql/legacy.dump
+compare recovered restored
+[[ "$(sql recovered <<<"SELECT version_num FROM alembic_version")" == 20260318_0010 ]]
+[[ "$(checksums recovered)" == "$legacy_rows" ]]
+echo 'legacy backup | 19 table counts and contents verified'
+
+# Prove a current-schema backup can preserve records that block downgrade.
+# Fixtures are inactive or expired. No usable login, key or subscription is generated.
+sql cori <<'SQL'
+BEGIN;
+INSERT INTO users(id,tenant_id,patient_id,email,full_name,password_hash,is_active)
+ SELECT gen_random_uuid(),tenant_id,id,concat(id,'@example.invalid'),'Perfil inativo','!',false
+ FROM patients;
+INSERT INTO journal_entries(id,tenant_id,owner_id,patient_id,entry_id,revision,envelope)
+ SELECT gen_random_uuid(),tenant_id,id,patient_id,gen_random_uuid(),1,decode(repeat('ab',60),'hex')
+ FROM users WHERE patient_id IS NOT NULL;
+INSERT INTO auth_refresh_tokens(id,tenant_id,user_id,expires_at,web_push_subscription)
+ SELECT gen_random_uuid(),tenant_id,id,'2024-02-29 00:00:00Z',
+        jsonb_build_object('endpoint',concat('https://example.invalid/',id),'keys','{}'::jsonb)
+ FROM users WHERE patient_id IS NOT NULL;
+UPDATE psychologists SET availability='{"enabled":false,"timezone":"America/Sao_Paulo"}';
+UPDATE sessions SET paid=true,amount_cents=18000 WHERE status='completed';
+UPDATE sessions SET status='no_show',amount_cents=0 WHERE status='scheduled';
+INSERT INTO assignment_idempotency_keys(id,tenant_id,created_by_user_id,operation,idempotency_key,
+                                        request_fingerprint,resource_type,resource_id)
+ SELECT gen_random_uuid(),tenant_id,created_by_user_id,'series:test','synthetic','test','session',id
+ FROM sessions WHERE paid;
+INSERT INTO notification_deliveries(id,tenant_id,patient_id,event_type,category,title,body,status,
+                                    queued_at,channel_push,realtime_pending,push_attempted_at,push_result)
+ SELECT gen_random_uuid(),tenant_id,id,'session_created','sessions','Teste','Local','delivered',
+        now(),false,true,now(),'simulated'
+ FROM patients;
+COMMIT;
+SQL
+head_rows=$(checksums cori)
+[[ "$(wc -l <<<"$head_rows")" == 20 && "$head_rows" != "$legacy_rows" ]]
+docker exec "$pg" pg_dump -U cori -Fc -d cori -f /var/lib/postgresql/current.dump
+docker exec "$pg" createdb -U cori recovered_current
+docker exec "$pg" pg_restore -U cori --exit-on-error --single-transaction \
+  -d recovered_current /var/lib/postgresql/current.dump
+[[ "$(sql recovered_current <<<"SELECT version_num FROM alembic_version")" == 20260318_0015 ]]
+[[ "$(checksums recovered_current)" == "$head_rows" ]]
+[[ "$(sql recovered_current <<'SQL'
+SELECT count(*) FROM users u
+ JOIN patients p ON (p.tenant_id,p.id)=(u.tenant_id,u.patient_id)
+ JOIN auth_refresh_tokens t ON (t.tenant_id,t.user_id)=(u.tenant_id,u.id)
+ JOIN sessions s ON (s.tenant_id,s.patient_id)=(p.tenant_id,p.id)
+ JOIN assignment_idempotency_keys k ON (k.tenant_id,k.resource_id)=(s.tenant_id,s.id)
+ JOIN notification_deliveries d ON (d.tenant_id,d.patient_id)=(p.tenant_id,p.id)
+ WHERE NOT u.is_active AND t.expires_at < now() AND t.web_push_subscription IS NOT NULL
+   AND s.paid AND s.amount_cents=18000 AND k.resource_type='session'
+   AND d.realtime_pending AND d.push_result='simulated';
+SQL
+)" == 2 ]]
+[[ "$(sql recovered_current <<'SQL'
+SELECT id AS tid FROM tenants ORDER BY name DESC LIMIT 1 \gset
+BEGIN;
+SET LOCAL ROLE cori_app;
+SET LOCAL app.current_tenant_id = :'tid';
+SELECT (SELECT count(*) FROM sessions WHERE status='no_show'),
+       (SELECT count(*) FROM sessions WHERE paid),
+       (SELECT count(*) FROM users WHERE patient_id IS NOT NULL),
+       (SELECT count(*) FROM notification_deliveries WHERE realtime_pending),
+       (SELECT count(*) FROM auth_refresh_tokens WHERE web_push_subscription IS NOT NULL),
+       (SELECT count(*) FROM clinical_forms WHERE status='partial_saved');
+ROLLBACK;
+SQL
+)" == '1|1|1|1|1|1' ]]
+echo 'current backup | 0015 | 20 table counts and contents verified | patient accounts=2 payments=2 absences=2 queued realtime=2 expired browser sessions=2 | tenant isolation verified'
+# A populated database requires a verified backup and an explicit operator decision.
+# Exercise the refusal before simulating the cutover on this disposable database.
+sql cori <<'SQL'
+INSERT INTO notification_rules(id,tenant_id,patient_id,event_category)
+ SELECT gen_random_uuid(),tenant_id,id,'activities' FROM patients;
+INSERT INTO notification_deliveries(id,tenant_id,patient_id,event_type,category,title,body,status,
+                                    queued_at,channel_push,realtime_pending)
+ SELECT gen_random_uuid(),tenant_id,id,'activity_assigned','activities','Teste','Local','delivered',
+        now(),false,true FROM patients;
+INSERT INTO timeline_events(id,tenant_id,patient_id,activity_id,actor_type,event_type,payload)
+ SELECT gen_random_uuid(),tenant_id,patient_id,id,'system','assigned','{}' FROM activities;
+INSERT INTO assignment_idempotency_keys(id,tenant_id,operation,idempotency_key,request_fingerprint,resource_type,resource_id)
+ SELECT gen_random_uuid(), tenant_id, 'test', 'key', 'test', 'activity', id FROM activities;
+INSERT INTO assignment_idempotency_keys(id,tenant_id,operation,idempotency_key,request_fingerprint,resource_type,resource_id)
+ SELECT gen_random_uuid(), tenant_id, 'test', 'form-key', 'test', 'form', id FROM clinical_forms;
+SQL
+sql cori <<'SQL'
+UPDATE sessions SET confirmed_by='patient', confirmed_at=scheduled_start_at-interval '1 hour'
+ WHERE status='confirmed';
+SQL
+before_cutover=$(checksums cori)
+if migrate upgrade head >/dev/null 2>&1; then echo 'Missing backup guard' >&2; exit 1; fi
+[[ "$(checksums cori)" == "$before_cutover" ]]
+docker exec "$pg" pg_dump -U cori -Fc -d cori -f /var/lib/postgresql/retirement.dump
+docker exec "$pg" createdb -U cori recovered_cutover
+docker exec "$pg" pg_restore -U cori --exit-on-error --single-transaction \
+  -d recovered_cutover /var/lib/postgresql/retirement.dump
+[[ "$(checksums recovered_cutover)" == "$before_cutover" ]]
+migrate -x retire_assignments=backup-approved upgrade head
+[[ "$(sql cori <<'SQL'
+SELECT to_regclass('activities') IS NULL, to_regclass('activity_templates') IS NULL,
+       NOT EXISTS(SELECT FROM information_schema.columns WHERE table_name='timeline_events'
+                  AND column_name='activity_id'),
+       (SELECT count(*) FROM notification_rules),
+       (SELECT count(*) FROM assignment_idempotency_keys WHERE resource_type='form'),
+       (SELECT count(*) FROM notification_deliveries WHERE realtime_pending),
+       (SELECT count(*) FROM timeline_events WHERE event_type='assigned'),
+       (SELECT count(*) FROM sessions WHERE paid AND amount_cents=18000),
+       (SELECT count(*) FROM clinical_forms WHERE response_data='{"q1":4}'::jsonb);
+SQL
+)" == 't|t|t|0|2|2|2|2|2' ]]
+final_rows=$(checksums cori)
+[[ "$(wc -l <<<"$final_rows")" == 18 ]]
+if migrate downgrade 20260318_0015 >/dev/null 2>&1; then echo 'Unsafe downgrade' >&2; exit 1; fi
+[[ "$(checksums cori)" == "$final_rows" ]]
+echo 'retirement | 20 tables backed up and restored before cutover | 18 remain | forms, audit, payments and other deliveries preserved'
+[[ "$(sql cori <<<"SELECT count(*) FROM sessions WHERE patient_response='confirmed' AND patient_responded_at=confirmed_at")" == 2 ]]
+sql cori <<'SQL'
+UPDATE sessions SET absence_justified_at=now(),absence_justification='Exemplo fictício'
+ WHERE status='no_show';
+SQL
+with_replies=$(checksums cori)
+if migrate downgrade 20260318_0016 >/dev/null 2>&1; then echo 'Private replies lost' >&2; exit 1; fi
+[[ "$(checksums cori)" == "$with_replies" ]]
+docker exec "$pg" pg_dump -U cori -Fc -d cori -f /var/lib/postgresql/head.dump
+docker exec "$pg" createdb -U cori recovered_head
+docker exec "$pg" pg_restore -U cori --exit-on-error --single-transaction \
+  -d recovered_head /var/lib/postgresql/head.dump
+[[ "$(checksums recovered_head)" == "$with_replies" ]]
+[[ "$(sql recovered_head <<'SQL'
+SELECT id AS tid FROM tenants ORDER BY name DESC LIMIT 1 \gset
+BEGIN;
+SET LOCAL ROLE cori_app;
+SET LOCAL app.current_tenant_id = :'tid';
+SELECT count(*) FROM sessions WHERE absence_justification IS NOT NULL;
+ROLLBACK;
+SQL
+)" == 1 ]]
+echo 'session replies | confirmations retained | private replies preserved through backup and isolated by tenant'
+echo 'APROVADO'

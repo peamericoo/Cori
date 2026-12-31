@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Own two isolated APIs and disposable services. Do not accept external connection settings.
+set -euo pipefail
+set +x
+if [[ $# -gt 1 || ! ${1:-cross} =~ ^(cross|legacy|failure|reconnect|restart)$ ]]; then
+  printf 'Uso: scripts/cross-instance [cross|legacy|failure|reconnect|restart]\n' >&2
+  exit 2
+fi
+cd "$(dirname "$0")/.."
+export PATH="$PWD/backend/.venv/bin:$PATH" PYTHONPATH="$PWD/backend"
+[[ -x backend/.venv/bin/python && -S /var/run/docker.sock ]]
+export DOCKER_HOST=unix:///var/run/docker.sock
+unset DOCKER_CONTEXT DOCKER_TLS_VERIFY
+export APP_ENV=test CORI_SYNTHETIC_TEST=1 CORI_DISPOSABLE_DB=1 CORI_WEB_PUSH_ENABLED=0
+export CORI_PUSH_MODE=disabled NOTIFICATION_DELIVERY_MODE=inline
+unset CORI_PUSH_APPROVED_ID CORI_WEB_PUSH_APPROVED_ID CORI_WEB_PUSH_APPROVED_ACCOUNT
+unset CORI_WEB_PUSH_REMINDER_SCOPE CORI_WEB_PUSH_REMINDER_MODE
+unset PGHOST PGHOSTADDR PGSERVICE PGPORT PGOPTIONS
+pg=""
+rd=""
+dispose() {
+  if [[ -n "$rd" ]]; then docker stop --time 1 "$rd" >/dev/null || true; fi
+  if [[ -n "$pg" ]]; then docker stop --time 1 "$pg" >/dev/null || true; fi
+}
+trap dispose EXIT
+CORI_PROBE_RUN=$(python -c 'from uuid import uuid4;print(uuid4().hex)')
+db_password=$(python -c 'import secrets;print(secrets.token_urlsafe(32))')
+JWT_SECRET_KEY=$(python -c 'import secrets;print(secrets.token_urlsafe(36))')
+CORI_SEED_PASSWORD=$(python -c 'import secrets;print(secrets.token_urlsafe(20))')
+export CORI_PROBE_RUN JWT_SECRET_KEY CORI_SEED_PASSWORD
+pg=$(docker run --pull=never --label "cori.probe=$CORI_PROBE_RUN" -d --rm \
+  --env-file <(printf 'POSTGRES_USER=cori\nPOSTGRES_DB=cori\nPOSTGRES_PASSWORD=%s\n' "$db_password") \
+  -p 127.0.0.1::5432 postgres:17.6)
+rd=$(docker run --pull=never --label "cori.probe=$CORI_PROBE_RUN" -d --rm \
+  -p 127.0.0.1::6379 redis:7-alpine)
+export CORI_PROBE_PG="$pg" CORI_PROBE_REDIS="$rd"
+for i in {1..60}; do
+  if docker exec "$pg" pg_isready -h 127.0.0.1 -U cori -d cori >/dev/null \
+    && docker exec "$rd" redis-cli ping | grep -q PONG; then break; fi
+  if [[ $i == 60 ]]; then exit 1; fi
+  sleep 1
+done
+p=$(docker port "$pg" 5432/tcp | cut -d: -f2)
+r=$(docker port "$rd" 6379/tcp | cut -d: -f2)
+[[ "$p" =~ ^[0-9]+$ && "$r" =~ ^[0-9]+$ ]]
+export DATABASE_URL="postgresql+psycopg://cori:$db_password@127.0.0.1:$p/cori"
+export REDIS_URL="redis://127.0.0.1:$r/0"
+python backend/scripts/synthetic_only.py check
+if ! alembic -c backend/alembic.ini upgrade head >/dev/null 2>&1 \
+  || ! python backend/seed_dev_data.py >/dev/null 2>&1; then
+  printf 'Falha na migração ou preparação de dados sintéticos.\n' >&2
+  exit 1
+fi
+python backend/scripts/synthetic_only.py "${1:-cross}"

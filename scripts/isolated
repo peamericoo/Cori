@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Start only disposable, loopback-bound services. Never reuse DATABASE_URL from the caller.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+browser_python=$(command -v python3)
+web=""
+api=""
+pg=""
+rd=""
+dispose() {
+  if [[ -n "$web" ]]; then kill "$web" 2>/dev/null || true; fi
+  if [[ -n "$api" ]]; then kill "$api" 2>/dev/null || true; fi
+  if [[ -n "$api" ]]; then wait "$api" 2>/dev/null || true; fi
+  if [[ -n "$rd" ]]; then docker stop --time 1 "$rd" >/dev/null; fi
+  if [[ -n "$pg" ]]; then docker stop --time 1 "$pg" >/dev/null; fi
+}
+trap dispose EXIT
+pg=$(docker run -d --rm --env-file <(grep -E '^POSTGRES_(USER|PASSWORD|DB)=' .env.example) -p 127.0.0.1::5432 postgres:17.6)
+rd=$(docker run -d --rm -p 127.0.0.1::6379 redis:7-alpine)
+for i in {1..60}; do
+  if docker exec "$pg" pg_isready -h 127.0.0.1 -U cori -d cori >/dev/null && docker exec "$rd" redis-cli ping | grep -q PONG; then break; fi
+  sleep 1
+done
+p=$(docker port "$pg" 5432/tcp | cut -d: -f2)
+r=$(docker port "$rd" 6379/tcp | cut -d: -f2)
+[[ "$p" =~ ^[0-9]+$ && "$r" =~ ^[0-9]+$ ]]
+DATABASE_URL=$(sed -n "s|^DATABASE_URL=\(.*@\)localhost:5432/|\1127.0.0.1:$p/|p" backend/.env.example)
+[[ "$DATABASE_URL" == *@127.0.0.1:"$p"/cori ]]
+export DATABASE_URL REDIS_URL="redis://127.0.0.1:$r/0" APP_ENV=test CORI_DISPOSABLE_DB=1
+export JWT_SECRET_KEY="$(python3 -c "import secrets; print(secrets.token_urlsafe(36))")"
+export CORI_WEB_PUSH_ENABLED=0
+export PATH="$PWD/backend/.venv/bin:$PATH"
+if [[ ${1:-} == pwa || ${1:-} == demo ]]; then
+    export CORI_SEED_PASSWORD="$(python -c "import secrets;print(secrets.token_urlsafe(20))")"
+fi
+case "${1:-test}" in
+  test) if [[ $# -gt 0 ]]; then shift; fi; pytest backend/tests --tb=short -ra "$@" ;;
+  pwa)
+    export EXPO_OFFLINE=1 EXPO_PUBLIC_API_URL=http://127.0.0.1:8100 EXPO_PUBLIC_WS_URL=ws://127.0.0.1:8100/ws
+    export WEB_ORIGINS='["http://127.0.0.1:8090"]'
+    export CORI_SYNTHETIC_TEST=1
+    export CHROMIUM="${CHROMIUM:-$(command -v chromium)}"
+    output="${CORI_WEB_EVIDENCE:-$PWD/front-end/e2e-artifacts}"
+    python -c 'import socket; [socket.create_server(("127.0.0.1",port)).close() for port in (8090,8100)]'
+    "$browser_python" -c "import playwright.sync_api"
+    if [[ "${2:-}" != patient ]]; then npm --prefix front-end run build; fi
+    alembic -c backend/alembic.ini upgrade head
+    python backend/seed_dev_data.py
+    uvicorn app.main:app --app-dir backend --port 8100 --no-access-log --log-level warning & api=$!
+    HOST=127.0.0.1 PORT=8090 node front-end/server.mjs & web=$!
+    for i in {1..40}; do
+        kill -0 "$api" "$web"
+        if curl -sf http://127.0.0.1:8100/health >/dev/null && curl -sf http://127.0.0.1:8090/manifest.webmanifest >/dev/null; then break; fi
+        sleep 1
+    done
+    kill -0 "$api" "$web"
+    if [[ "${2:-}" == matrix || -z "${2:-}" ]]; then
+        CORI_WEB_EVIDENCE="$output/matrix" "$browser_python" -u front-end/e2e/matrix.py
+        if [[ "${2:-}" == matrix ]]; then exit 0; fi
+    fi
+    if [[ "${2:-}" == journal || -z "${2:-}" ]]; then
+        CORI_WEB_EVIDENCE="$output/journal" "$browser_python" -u front-end/e2e/journal.py
+        if [[ "${2:-}" == journal ]]; then exit 0; fi
+    fi
+    if [[ "${2:-}" != patient && "${2:-}" != paired ]]; then
+        CORI_WEB_EVIDENCE="$output/entrance" "$browser_python" front-end/e2e/entrance.py
+        CORI_WEB_EVIDENCE="$output/office" "$browser_python" front-end/e2e/office.py
+        CORI_WEB_EVIDENCE="$output/pwa" "$browser_python" front-end/e2e/pwa.py
+        CORI_WEB_EVIDENCE="$output/mobile_refresh" "$browser_python" -u front-end/e2e/mobile_refresh.py
+        "$browser_python" front-end/e2e/legacy_codes.py
+        "$browser_python" front-end/e2e/intake.py
+    fi
+    if [[ "${2:-}" != paired ]]; then
+        CORI_WEB_EVIDENCE="$output/patient" "$browser_python" -u front-end/e2e/patient.py
+    fi
+    if [[ "${2:-}" != patient ]]; then
+        CORI_WEB_EVIDENCE="$output/paired" "$browser_python" -u front-end/e2e/paired.py
+    fi ;;
+  migration) bash scripts/rehearse "$pg" ;;
+  demo) alembic -c backend/alembic.ini upgrade head
+        python backend/seed_dev_data.py
+        python backend/seed_dev_data.py
+        docker exec "$pg" psql -U cori -d cori -Atc "SELECT status,count(*) FROM sessions GROUP BY status ORDER BY status" ;;
+  *) echo 'Use test, migration, demo ou pwa' >&2; exit 2 ;;
+esac
