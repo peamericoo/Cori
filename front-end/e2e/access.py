@@ -139,12 +139,32 @@ def run(browser, patient):
         capture("opcoes")
         tap("Voltar")
         login()
+        # Capture the computed loading state before the first paint. The common
+        # paragraph animation must not override the short wait for initial data.
+        p.evaluate("""()=>{
+          window.waitStates=[];
+          const observed=new WeakSet();
+          window.waitObserver=new MutationObserver(()=>{
+            for (const el of document.querySelectorAll('.co-wait-status')) {
+              if (observed.has(el)) continue;
+              observed.add(el);
+              const style=getComputedStyle(el);
+              window.waitStates.push([style.visibility,style.animationName]);
+            }
+          });
+          window.waitObserver.observe(document.body,{childList:true,subtree:true})
+        }""")
         stop = recording(p, "entrada-" + name, channel)
         p.wait_for_timeout(300)
         tap("Usar chave de acesso" if patient else "Entrar automaticamente")
         home()
         p.wait_for_timeout(790)
         stop()
+        states = p.evaluate(
+            "()=>{window.waitObserver.disconnect();return window.waitStates}"
+        )
+        assert all(state == ["hidden", "co-wait-status"] for state in states), states
+        print(name, "initial placeholders deferred", len(states))
         motion = p.evaluate("window.entries")
         assert any(i == "cori-arrival" for i, _, _ in motion), motion
         assert len({d for i, d, b in motion if b and i == "cori-enter"}) >= 2, motion

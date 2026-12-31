@@ -28,7 +28,7 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .co-wait-status,
+  .co .co-wait-status,
   .co-home:has(.co-wait-status) :is(.co-aside, .co-full-calendar),
   .co-metrics[aria-busy="true"] .mi-caption {
     animation: co-wait-status 1ms step-end 300ms backwards;
