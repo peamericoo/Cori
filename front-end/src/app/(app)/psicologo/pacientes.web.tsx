@@ -181,7 +181,7 @@ function Contact({ id, close, done }: { id: string; close: () => void; done: () 
           },
         },
       ]}
-      onSubmit={(e) => {
+      onSubmit={(e, dismiss) => {
         e.preventDefault();
         const values = new FormData(e.currentTarget);
         const text = (name: string) => values.get(name)?.toString().trim() || undefined;
@@ -200,7 +200,7 @@ function Contact({ id, close, done }: { id: string; close: () => void; done: () 
         void run(async () => {
           if (data) await api.update(token, id, payload);
           else await api.create(token, payload);
-          done();
+          dismiss(done);
         });
       }}
     />
@@ -274,11 +274,11 @@ function Archive({
           help: "Feche esta tela para manter o cadastro ativo.",
         },
       ]}
-      onSubmit={(e) => {
+      onSubmit={(e, dismiss) => {
         e.preventDefault();
         void run(async () => {
           await api.archive(token, person.id);
-          done();
+          dismiss(done);
         });
       }}
     />

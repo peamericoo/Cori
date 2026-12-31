@@ -44,7 +44,6 @@
 .co-entry-links {
   display: grid;
   gap: 0;
-  animation: co-enter 0.22s ease-out;
 }
 .co .co-entry-links > :is(button:not(.co-quiet), a, .co-entry-guide) {
   display: flex;
@@ -102,8 +101,9 @@
   .co.co-login .co-landscape:not(:has(+ .is-activation)):not(:has(+ section .co-error)) {
     height: clamp(176px, calc(100svh - 288px - env(safe-area-inset-bottom)), 65svh);
   }
-  .co.co-login .co-landscape:has(+ section .co-entry[data-options="true"]) {
-    max-height: clamp(144px, calc(100svh - 420px - env(safe-area-inset-bottom)), 55svh);
+  .co.co-login
+    .co-landscape:has(+ section .co-entry[data-options="true"]):not(:has(+ section .co-error)) {
+    height: clamp(144px, calc(100svh - 420px - env(safe-area-inset-bottom)), 55svh);
   }
   .co.co-login:has(.co-entry) > section {
     align-items: center;

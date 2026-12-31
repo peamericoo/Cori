@@ -9,7 +9,10 @@ BASE = "http://127.0.0.1:8090"
 API = "http://127.0.0.1:8100"
 OUT = Path(environ.get("CORI_WEB_EVIDENCE", "e2e-artifacts/matrix"))
 SIZES = [
+    (320, 568),
     (360, 800),
+    (375, 667),
+    (393, 852),
     (390, 844),
     (430, 932),
     (768, 1024),
@@ -294,7 +297,7 @@ def landscapes(page, role):
     print(role, len(targets), "blended landscapes checked at 320 and 390")
 
 
-def sign_in(browser, role, address):
+def sign_in(browser, role, address, standalone=False):
     context = browser.new_context(
         viewport={"width": 390, "height": 844},
         locale="pt-BR",
@@ -305,6 +308,17 @@ def sign_in(browser, role, address):
         service_workers="block",
     )
     page = context.new_page()
+    if standalone:
+        # Simulate the navigator flag and OS insets separately. This is Chromium.
+        page.add_init_script(
+            "Object.defineProperty(navigator,'standalone',{value:true})"
+        )
+        context.new_cdp_session(page).send(
+            "Emulation.setSafeAreaInsetsOverride",
+            {
+                "insets": {"top": 47, "bottom": 34},
+            },
+        )
     page.set_default_timeout(8500)
     page.route(
         "**/*",
@@ -337,6 +351,34 @@ def sign_in(browser, role, address):
         '.co-metrics[aria-busy="false"]' if role == "profissional" else ".pt-hero"
     ).wait_for()
     return page, errors
+
+
+def safe_area(browser, role, address):
+    page, errors = sign_in(browser, role, address, standalone=True)
+    try:
+        for mode in ("light", "dark"):
+            page.evaluate(
+                """mode=>{
+              localStorage.setItem('cori-theme',mode)
+              window.dispatchEvent(new StorageEvent('storage',{key:'cori-theme'}))
+            }""",
+                mode,
+            )
+            capture(page, f"{role}-insets-{mode}")
+            result = page.evaluate("""()=>{
+              const root=document.documentElement;
+              const targets=[...document.querySelectorAll('.co-tabs > button,.co-tabs > a')].filter(e=>e.offsetWidth)
+              return [root.dataset.iosStandalone, root.dataset.theme,
+                document.querySelector('.co-app-bar .co-mark').getBoundingClientRect().top,
+                innerHeight-Math.max(...targets.map(e=>e.getBoundingClientRect().bottom)),
+                targets.length]
+            }""")
+            print(role, "standalone flag and insets simulated", result)
+            assert result[:2] == ["true", mode] and result[2] >= 47
+            assert result[3] >= 34 and result[4] >= 5
+            assert not errors, errors
+    finally:
+        page.context.close()
 
 
 def run():
@@ -377,6 +419,7 @@ def run():
                 directory(page)
             assert not errors, errors
             context.close()
+            safe_area(browser, role, address)
         browser.close()
 
 

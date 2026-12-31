@@ -337,10 +337,6 @@
   white-space: pre-wrap;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .jr-body,
-  .jr-invite {
-    animation: arrive 0.24s ease-out;
-  }
   .jr-faces button:active .jr-face {
     transform: scale(0.93);
   }
@@ -348,7 +344,7 @@
     animation: jr-float 4s ease-in-out infinite;
   }
   .jr-dictation span {
-    animation: arrive 0.26s ease-out;
+    animation: arrive var(--co-micro) var(--co-ease);
   }
   @keyframes jr-float {
     50% {

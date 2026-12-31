@@ -3,7 +3,7 @@ import { Landscape } from "../../../features/office/Landscape.web";
 import { useState, useRef } from "react";
 import { supportsPasskeys } from "../../../features/auth/api/passkeys";
 import { readDevicePreference } from "../../../features/auth/storage/devicePreference";
-import { useAccessExit } from "../../../features/office/Cascade.web";
+import { useAccessExit, useCascade } from "../../../features/office/Cascade.web";
 import "./entry.css";
 import { useAuthStore } from "../../../features/auth/hooks/useAuthStore";
 import { authStore } from "../../../features/auth/store/authStore";
@@ -37,6 +37,7 @@ export default function Login() {
   const [updated, setUpdated] = useState(false);
   const [visible, show] = useState(false);
   const [second, next] = useState(false);
+  useCascade(".co-entry", [options, second, keyFirst, activate].join("/"));
   return (
     <main className="co co-login">
       <aside className="co-landscape">

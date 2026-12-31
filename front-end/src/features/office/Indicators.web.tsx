@@ -1,3 +1,4 @@
+import { durationMs } from "./MotionTiming.web";
 import { useEffect, useRef, useState } from "react";
 import { segments, type Segment, type appointmentsByStatus } from "./appointments";
 import { ChangingValue } from "./ChangingValue.web";
@@ -29,7 +30,6 @@ export function Indicators({
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const [indices, rotate] = useState([0, 0, 0]);
-  const [leaving, fade] = useState(-1);
   const queue = segments.map((name, i) => (groups[name].length > 1 ? i : "")).join("");
   const cursor = useRef(0);
 
@@ -38,12 +38,15 @@ export function Indicators({
     if (!queue || !root || paused || privateNames || loading) return;
     const media = matchMedia("(prefers-reduced-motion: reduce)");
     let timer: number | undefined;
+    let current: Animation | undefined;
     let visible = true;
     let hover = false;
     const delay = queue.length > 1 ? 3400 : 5700;
     function stop() {
       clearTimeout(timer);
-      fade(-1);
+      if (current) current.onfinish = null;
+      current?.cancel();
+      current = undefined;
     }
     function resume() {
       stop();
@@ -51,14 +54,31 @@ export function Indicators({
         return;
       timer = window.setTimeout(() => {
         const i = Number(queue[cursor.current % queue.length]);
-        fade(i);
-        timer = window.setTimeout(() => {
+        const caption = root?.querySelectorAll<HTMLElement>(".mi-caption")[i];
+        const next = () => {
+          // Leave the old caption at zero until React replaces its keyed node.
+          current = undefined;
           cursor.current++;
           rotate((current) =>
             current.map((position, index) => (index === i ? position + 1 : position)),
           );
           resume();
-        }, 160);
+        };
+        if (!caption?.animate) return next();
+        const style = getComputedStyle(caption);
+        current = caption.animate(
+          [
+            { opacity: 1, translate: "0 0" },
+            { opacity: 0, translate: "0 -3px" },
+          ],
+          {
+            id: "cori-caption",
+            duration: durationMs(style.getPropertyValue("--co-micro")),
+            easing: style.getPropertyValue("--co-ease").trim() || "ease-out",
+            fill: "forwards",
+          },
+        );
+        current.onfinish = next;
       }, delay);
     }
     const enter = () => {
@@ -126,7 +146,12 @@ export function Indicators({
             <strong>
               <ChangingValue value={loading ? "–" : String(rows.length)} />
             </strong>
-            <span aria-hidden="true" className="mi-caption" data-out={i === leaving}>
+            <span
+              aria-hidden="true"
+              className="mi-caption"
+              data-rotated={indices[i] > 0}
+              key={indices[i]}
+            >
               {row ? (
                 <>
                   <span className="mi-full">{fullName}</span>

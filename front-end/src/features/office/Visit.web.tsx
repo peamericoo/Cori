@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { createSessionsApiClient } from "../sessions/api/sessionsApiClient";
 import type { SessionAction, SessionActionPayload, SessionAgendaItem } from "../sessions/api/types";
 import { active, captions, sessionActions } from "./appointments";
 import { localTime, toInstant } from "./dates";
-import { Presence } from "./Motion.web";
+import { Presence, usePresented } from "./Motion.web";
 import { modalities, when, zoneName } from "./OfficeFields.web";
 import { Timeline } from "./Timeline.web";
 import { Failure, Icon, useResource, useToken } from "./ui.web";
@@ -19,7 +19,7 @@ const labels = {
 
 function PatientMessage({ item }: { item: SessionAgendaItem }) {
   const token = useToken();
-  const { data, error, retry } = useResource(
+  const result = useResource(
     useCallback(async () => {
       const current = await sessions.getSession(token, item.id);
       return {
@@ -29,6 +29,7 @@ function PatientMessage({ item }: { item: SessionAgendaItem }) {
     }, [token, item.id]),
     false,
   );
+  const { data, error, retry } = usePresented(result);
   if (error) return <Failure message={error} again={retry} />;
   if (!data) return <p role="status">Buscando observações…</p>;
   return (
@@ -156,7 +157,11 @@ function Update({
       ) : (
         <p>Este registro encerra a consulta.</p>
       )}
-      {issue && <Failure message={issue} />}
+      <Presence mode="expand" show={!!issue}>
+        <div role="alert" className="co-error">
+          {issue}
+        </div>
+      </Presence>
       <div className="vs-commands co-action-group">
         <button type="button" disabled={busy} onClick={back}>
           Voltar
@@ -200,12 +205,28 @@ export function Visit({
     editing && (editing.revision !== item.updatedAt || !actions.includes(editing.action));
   const start = localTime(item.scheduledStartAt, tz);
   const end = localTime(item.scheduledEndAt, tz);
+  const openedBy = useRef<string | null>(null);
   const change = (next: Panel) => {
+    if (next) openedBy.current = typeof next === "string" ? next : next.action;
+    if (body.current && (next === "patient" || next === "session")) {
+      // A short loading label must not collapse the sheet while the request runs.
+      body.current.style.setProperty(
+        "--vs-slot",
+        body.current.getBoundingClientRect().height + "px",
+      );
+    }
     clear();
     setPanel(next);
   };
-  useEffect(() => {
-    if (panel) body.current?.focus({ preventScroll: true });
+  useLayoutEffect(() => {
+    if (panel) {
+      body.current?.focus({ preventScroll: true });
+    } else if (openedBy.current) {
+      const trigger = body.current?.querySelector<HTMLElement>(
+        `[data-action="${openedBy.current}"]`,
+      );
+      (trigger ?? body.current)?.focus({ preventScroll: true });
+    }
   }, [panel]);
 
   return (
@@ -226,8 +247,8 @@ export function Visit({
       {!history && (item.hasPatientObservation || item.absenceJustifiedAt) && (
         <PatientMessage key={item.updatedAt} item={item} />
       )}
-      <div ref={body} tabIndex={-1}>
-        <Presence show={!panel} mode="expand">
+      <div ref={body} className="vs-switch" tabIndex={-1}>
+        <Presence show={!panel} mode="swap" initial={false}>
           {!panel && (
             <div>
               {!!actions.length && (
@@ -237,6 +258,7 @@ export function Visit({
                     return (
                       <button
                         key={action}
+                        data-action={action}
                         className={
                           action === "confirm"
                             ? "co-confirm"
@@ -262,11 +284,11 @@ export function Visit({
                 </div>
               )}
               <div className="vs-history">
-                <button disabled={busy} onClick={() => change("session")}>
+                <button data-action="session" disabled={busy} onClick={() => change("session")}>
                   <Icon name="time-outline" /> Histórico da consulta{" "}
                   <Icon name="chevron-forward-outline" size={16} />
                 </button>
-                <button disabled={busy} onClick={() => change("patient")}>
+                <button data-action="patient" disabled={busy} onClick={() => change("patient")}>
                   <Icon name="person-outline" /> Histórico do paciente{" "}
                   <Icon name="chevron-forward-outline" size={16} />
                 </button>
@@ -274,7 +296,7 @@ export function Visit({
             </div>
           )}
         </Presence>
-        <Presence show={!!editing} mode="expand">
+        <Presence show={!!editing} mode="swap" initial={false}>
           {editing && (
             <div>
               {stale && !busy ? (
@@ -284,6 +306,7 @@ export function Visit({
                 </div>
               ) : (
                 <Update
+                  key={editing.action}
                   action={editing.action}
                   duration={duration}
                   busy={busy}
@@ -296,7 +319,7 @@ export function Visit({
             </div>
           )}
         </Presence>
-        <Presence show={history} mode="expand">
+        <Presence show={history} mode="swap" initial={false}>
           {history && (
             <div className="vs-timeline">
               <button
@@ -310,6 +333,7 @@ export function Visit({
                 </span>
               </button>
               <Timeline
+                key={panel === "patient" ? "patient" : "session"}
                 scope={panel === "patient" ? { patientId: item.patientId } : { sessionId: item.id }}
                 tz={tz}
               />

@@ -21,7 +21,7 @@ export function Patterns() {
             data-pattern={id}
             onClick={() => choose(id)}
           >
-            {pattern === id && <Icon name="checkmark-circle" size={18} />}
+            <Icon name="checkmark-circle" size={18} />
           </button>
         ))}
       </div>

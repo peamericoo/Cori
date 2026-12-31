@@ -9,7 +9,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { Presence, transitionContent } from "./Motion.web";
+import { MotionLayout, Presence } from "./Motion.web";
 import { Icon, Mark } from "./ui.web";
 import { owlCall } from "../sounds/owl";
 import { readSound, switchSound, subscribeSound } from "../sounds/cues";
@@ -124,7 +124,9 @@ export function Info({ label, children }: { label: string; children: ReactNode }
               >
                 <img alt="" src={"/guide/cori" + [0, 2, 1, 6][index % 4] + ".png"} />
                 <div aria-live="polite" aria-atomic="true" className="co-says">
-                  <span key={index}>{lines[index]}</span>
+                  <MotionLayout>
+                    <span key={index}>{lines[index]}</span>
+                  </MotionLayout>
                 </div>
                 <div className="co-help-actions">
                   <OwlVoice />
@@ -168,7 +170,7 @@ type Step = {
 };
 type Props = {
   steps: Step[];
-  onSubmit: (e: FormEvent<HTMLFormElement>) => void;
+  onSubmit: (e: FormEvent<HTMLFormElement>, dismiss: (done: () => void) => void) => void;
   submitLabel: string;
   busy?: boolean;
   notice?: ReactNode;
@@ -212,10 +214,17 @@ export function StepForm({ steps, onSubmit, submitLabel, busy, notice, onClose }
   }, []);
   const id = useId();
   const [position, setPosition] = useState(0);
+  const [backwards, reverse] = useState<boolean>();
   const [values, save] = useState(() => new FormData());
   const [issue, warn] = useState("");
   const [discard, ask] = useState(false);
   const [leaving, leaveForm] = useState(false);
+  const afterSave = useRef<(() => void) | undefined>(undefined);
+  // The request completes normally. Only defer the owner's visual teardown.
+  function dismiss(done: () => void) {
+    afterSave.current = done;
+    leaveForm(true);
+  }
   const edited = useRef(false);
   const current = Math.min(position, steps.length - 1);
   const final = current === steps.length - 1;
@@ -238,20 +247,24 @@ export function StepForm({ steps, onSubmit, submitLabel, busy, notice, onClose }
     heading.current?.focus({ preventScroll: true });
     scroll.current?.scrollTo(0, 0);
   }, [current, discard]);
+  function reviewDiscard(discarding: boolean) {
+    reverse(!discarding);
+    ask(discarding);
+  }
   function leave() {
     if (!busy && onClose) {
-      if (edited.current) transitionContent(() => ask(true), scroll.current);
+      if (edited.current) reviewDiscard(true);
       else leaveForm(true);
     }
   }
   function move(to: number) {
     if (!form.current || busy) return;
     warn("");
-    const values = new FormData(form.current);
-    transitionContent(() => {
-      save(values);
-      setPosition(to);
-    }, scroll.current);
+    // Keep controls mounted for FormData and native validity. Never capture a
+    // view-transition bitmap of a form, especially during access recovery.
+    save(new FormData(form.current));
+    reverse(to < current);
+    setPosition(to);
   }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -273,17 +286,17 @@ export function StepForm({ steps, onSubmit, submitLabel, busy, notice, onClose }
       return;
     }
     warn("");
-    onSubmit(e);
+    onSubmit(e, dismiss);
   }
   if (!step) return null;
   return createPortal(
-    <Presence show={!leaving} mode="panel" onExit={onClose}>
+    <Presence show={!leaving} mode="panel" onExit={() => (afterSave.current ?? onClose)?.()}>
       <div
         className="co co-journey"
         onKeyDown={(e) => {
           if (e.key === "Escape" && !busy) {
             e.preventDefault();
-            if (discard) transitionContent(() => ask(false), scroll.current);
+            if (discard) reviewDiscard(false);
             else leave();
           }
         }}
@@ -322,7 +335,7 @@ export function StepForm({ steps, onSubmit, submitLabel, busy, notice, onClose }
               <i key={i} data-done={current >= i} />
             ))}
           </div>
-          <div className="co-question" ref={scroll}>
+          <div className="co-question" ref={scroll} data-backwards={backwards}>
             <div className="co-question-title co-vista">
               <Landscape compact />
               <h1 key={discard ? "discard" : current} id={id} tabIndex={-1} ref={heading}>
@@ -352,11 +365,7 @@ export function StepForm({ steps, onSubmit, submitLabel, busy, notice, onClose }
             )}
             {discard ? (
               <>
-                <button
-                  className="co-primary"
-                  type="button"
-                  onClick={() => transitionContent(() => ask(false), scroll.current)}
-                >
+                <button className="co-primary" type="button" onClick={() => reviewDiscard(false)}>
                   Continuar edição
                 </button>
                 <button type="button" className="danger" onClick={() => leaveForm(true)}>
@@ -366,18 +375,20 @@ export function StepForm({ steps, onSubmit, submitLabel, busy, notice, onClose }
               </>
             ) : (
               <>
-                {current > 0 && (
-                  <button
-                    disabled={busy}
-                    className="co-back"
-                    aria-label="Voltar"
-                    type="button"
-                    onClick={() => move(current - 1)}
-                  >
-                    <Icon name="arrow-back-outline" size={17} />
-                    <span>Voltar</span>
-                  </button>
-                )}
+                <div className="co-back-slot" inert={current === 0}>
+                  <div>
+                    <button
+                      disabled={busy || current === 0}
+                      className="co-back"
+                      aria-label="Voltar"
+                      type="button"
+                      onClick={() => move(current - 1)}
+                    >
+                      <Icon name="arrow-back-outline" size={17} />
+                      <span>Voltar</span>
+                    </button>
+                  </div>
+                </div>
                 <button
                   key={current}
                   type="submit"

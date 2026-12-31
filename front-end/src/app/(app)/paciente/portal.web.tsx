@@ -1,9 +1,14 @@
 import { useCascade } from "../../../features/office/Cascade.web";
 import { ActionDock } from "../../../features/office/ActionDock.web";
 import { Landscape } from "../../../features/office/Landscape.web";
-import { transitionContent } from "../../../features/office/Motion.web";
+import {
+  transitionContent,
+  cancelNavigation,
+  Presence,
+  MotionLayout,
+} from "../../../features/office/Motion.web";
 import { cue } from "../../../features/sounds/cues";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAuthStore } from "../../../features/auth/hooks/useAuthStore";
 import { authStore } from "../../../features/auth/store/authStore";
 import { AppBar, BottomBar, type Tab } from "../../../features/office/Navigation.web";
@@ -88,8 +93,10 @@ function Portal({ owner }: { owner: string }) {
       guide.pause();
       navigate(n, item);
     };
-    if (n === tab && !target && !item) change();
-    else transitionContent(change, body.current);
+    if (n === tab && !target && !item) {
+      cancelNavigation();
+      change();
+    } else transitionContent(change, body.current);
   }
   useEffect(() => {
     const update = () => connect(navigator.onLine);
@@ -135,6 +142,7 @@ function Portal({ owner }: { owner: string }) {
       top: body.current?.scrollTop ?? 0,
       element: document.activeElement as HTMLElement | null,
     };
+    cancelNavigation();
     guide.pause();
     showRevisionNotice(false);
     warn("");
@@ -144,14 +152,18 @@ function Portal({ owner }: { owner: string }) {
     confirm(action);
     focusPage();
   }
+  const returning = useRef(false);
+  useLayoutEffect(() => {
+    if (!returning.current || pending) return;
+    returning.current = false;
+    body.current?.scrollTo(0, savedFocus.current?.top ?? 0);
+    savedFocus.current?.element?.focus({ preventScroll: true });
+  }, [pending]);
   function returnToEdit() {
     if (sending.current) return;
     writeNote("");
     confirm(undefined);
-    requestAnimationFrame(() => {
-      body.current?.scrollTo(0, savedFocus.current?.top ?? 0);
-      savedFocus.current?.element?.focus({ preventScroll: true });
-    });
+    returning.current = true;
   }
   async function execute() {
     if (!pending || changed || sending.current || !navigator.onLine) return;
@@ -254,7 +266,7 @@ function Portal({ owner }: { owner: string }) {
       setOpening("");
     }
   }
-  useCascade(".pt > main", [!!data, tab, target?.id, !!pending, review, !!journal].join("/"));
+  useCascade(".pt > main", [!!data, tab, target?.id, !!pending, !!journal].join("/"));
   if (journal)
     return <Journal token={token} owner={owner} initialMood={journal.mood} leave={closeJournal} />;
   const notices = (data?.notifications ?? [])
@@ -324,33 +336,36 @@ function Portal({ owner }: { owner: string }) {
                 ) : (
                   pending.detail
                 )}
-                {pending.message &&
-                  (writing ? (
-                    <div className="pt-message">
-                      <label htmlFor="visit-note">{pending.message.label}</label>
-                      <textarea
-                        id="visit-note"
-                        maxLength={1000}
-                        rows={4}
-                        value={note}
-                        onChange={(e) => {
-                          writeNote(e.target.value);
-                          warn("");
-                        }}
-                        required={pending.message.required}
-                        aria-describedby="pt-shared-with"
-                        autoComplete="off"
-                      />
-                      <small id="pt-shared-with">
-                        Visível para sua psicóloga · {note.length}/1000
-                      </small>
-                    </div>
-                  ) : (
-                    <div className="pt-review">
-                      <strong>Mensagem para a psicóloga</strong>
-                      <p>{note.trim()}</p>
-                    </div>
-                  ))}
+                {pending.message && (
+                  <MotionLayout>
+                    {writing ? (
+                      <div className="pt-message">
+                        <label htmlFor="visit-note">{pending.message.label}</label>
+                        <textarea
+                          id="visit-note"
+                          maxLength={1000}
+                          rows={4}
+                          value={note}
+                          onChange={(e) => {
+                            writeNote(e.target.value);
+                            warn("");
+                          }}
+                          required={pending.message.required}
+                          aria-describedby="pt-shared-with"
+                          autoComplete="off"
+                        />
+                        <small id="pt-shared-with">
+                          Visível para sua psicóloga · {note.length}/1000
+                        </small>
+                      </div>
+                    ) : (
+                      <div className="pt-review">
+                        <strong>Mensagem para a psicóloga</strong>
+                        <p>{note.trim()}</p>
+                      </div>
+                    )}
+                  </MotionLayout>
+                )}
                 {problem && <Failure message={problem} />}
                 <button
                   className={pending.danger ? "pt-danger" : "co-primary"}
@@ -481,7 +496,9 @@ function Portal({ owner }: { owner: string }) {
         </main>
       </ActionDock.Provider>
       <div ref={setDock} className="co-action-dock" hidden={!!pending || guided} />
-      {!pending && data && guide.panel}
+      <Presence mode="expand" show={!!data && !pending && !!guide.panel}>
+        <MotionLayout>{guide.panel}</MotionLayout>
+      </Presence>
       {!pending && (
         <BottomBar
           label="Área do paciente"

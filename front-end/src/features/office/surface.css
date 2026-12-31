@@ -530,13 +530,33 @@ html::after {
   border-radius: 50%;
   background: currentColor;
 }
-.pt-calendar[open] .pt-week {
-  display: none;
+.pt-week-track {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-inline: -6px;
+  transition:
+    grid-template-rows var(--co-expand) var(--co-ease),
+    opacity var(--co-micro);
+}
+.pt-week-track .pt-week {
+  min-height: 0;
+  margin: 0;
+  overflow: clip;
+}
+.pt-calendar[open] .pt-week-track {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.co.pt details {
+  transition: padding-bottom var(--co-expand) var(--co-ease);
+}
+.pt-calendar .pt-week-heading .co-icon {
+  transition: transform var(--co-select) var(--co-ease);
 }
 .pt-calendar[open] .pt-week-heading .co-icon {
   transform: rotate(180deg);
 }
-.co.pt.with-guide {
+.co.pt:has(> [data-presence] .pt-guide) {
   grid-template-rows: auto minmax(0, 1fr) auto auto;
 }
 .co.pt.with-guide > nav {
@@ -552,7 +572,6 @@ html::after {
   box-shadow:
     var(--rim),
     0 -8px 24px #211d3110;
-  animation: rise 0.26s ease-out;
 }
 .pt-dialogue {
   display: grid;
@@ -576,8 +595,8 @@ html::after {
 .pt-character svg {
   color: #c8772f;
 }
-.pt-guide .pt-character img {
-  animation: rise 0.28s ease-out;
+.pt-guide .pt-speech p {
+  animation: co-enter var(--co-micro) var(--co-ease);
 }
 .pt-speech {
   align-self: end;
@@ -671,7 +690,7 @@ html::after {
   }
 }
 @media (max-height: 490px) {
-  .co.pt.with-guide {
+  .co.pt:has(> [data-presence] .pt-guide) {
     overflow-y: auto;
     grid-template-rows: auto minmax(140px, 1fr) auto auto;
   }
@@ -685,4 +704,8 @@ html::after {
   .pt-commands {
     margin-top: 0;
   }
+}
+
+.pt-check .co-fit :is(.pt-message, .pt-review) {
+  animation: arrive var(--co-expand) var(--co-ease);
 }

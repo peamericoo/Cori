@@ -65,9 +65,8 @@
     transform var(--co-micro) var(--co-ease);
   min-height: 22px;
 }
-.mi-caption[data-out="true"] {
-  opacity: 0;
-  transform: translateY(-3px);
+.mi-caption[data-rotated="true"] {
+  animation: arrive var(--co-micro) var(--co-ease);
 }
 .mi-caption span {
   white-space: nowrap;

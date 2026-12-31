@@ -22,7 +22,25 @@ function row(id: string, status: SessionAgendaItem["status"]): SessionAgendaItem
 
 it("staggered indicators pause on hover, focus, background, reduced motion and privacy", async () => {
   jest.useFakeTimers({ doNotFake: ["queueMicrotask", "nextTick"] });
-  const host = Object.assign(new EventTarget(), { matches: () => false });
+  const cancelled = jest.fn();
+  const caption = {
+    animate: jest.fn((_: unknown, options: KeyframeAnimationOptions) => {
+      const animation = {
+        onfinish: null as (() => void) | null,
+        cancel: () => {
+          clearTimeout(timeout);
+          cancelled();
+        },
+      };
+      const timeout = setTimeout(() => animation.onfinish?.(), Number(options.duration));
+      return animation;
+    }),
+  };
+  const host = Object.assign(new EventTarget(), {
+    matches: () => false,
+    querySelectorAll: (selector: string) =>
+      selector === ".mi-caption" ? [caption, caption, caption] : [],
+  });
   const page = Object.assign(new EventTarget(), { hidden: false });
   const media = Object.assign(new EventTarget(), { matches: false });
   const disconnect = jest.fn();
@@ -59,6 +77,9 @@ it("staggered indicators pause on hover, focus, background, reduced motion and p
     });
   Object.assign(globalThis, {
     document: page,
+    getComputedStyle: () => ({
+      getPropertyValue: (key: string) => (key === "--co-micro" ? "150ms" : ""),
+    }),
     window: globalThis,
     matchMedia: () => media,
     IntersectionObserver: class {
@@ -73,7 +94,10 @@ it("staggered indicators pause on hover, focus, background, reduced motion and p
     expect(names()).toEqual(["A", "C", "A"]);
     await advance(3800);
     expect(names()).toEqual(["B", "C", "A"]);
+    await advance(3200);
+    expect(caption.animate).toHaveBeenCalledTimes(2);
     await emit(host, "pointerenter");
+    expect(cancelled).toHaveBeenCalledTimes(1);
     await advance(15000);
     expect(names()).toEqual(["B", "C", "A"]);
     await emit(host, "pointerleave");
@@ -103,7 +127,13 @@ it("staggered indicators pause on hover, focus, background, reduced motion and p
     expect(disconnect).toHaveBeenCalled();
   } finally {
     await act(async () => tree?.unmount());
-    for (const name of ["document", "window", "matchMedia", "IntersectionObserver"])
+    for (const name of [
+      "document",
+      "window",
+      "matchMedia",
+      "IntersectionObserver",
+      "getComputedStyle",
+    ])
       Reflect.deleteProperty(globalThis, name);
     jest.useRealTimers();
   }

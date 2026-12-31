@@ -3,7 +3,7 @@ import { createPatientsApiClient } from "../patients/api/patientsApiClient";
 import { createSessionsApiClient } from "../sessions/api/sessionsApiClient";
 import { dateLabel } from "./dates";
 import { historyEntry, type HistoryEntry } from "./history";
-import { Presence } from "./Motion.web";
+import { Presence, usePresented } from "./Motion.web";
 import { Icon, Failure, useResource, useToken } from "./ui.web";
 import "./timeline.css";
 
@@ -62,7 +62,7 @@ export function Timeline({
   const id = patient ? scope.patientId : scope.sessionId;
   const token = useToken();
   const [more, reveal] = useState(false);
-  const { data, error, retry } = useResource(
+  const result = useResource(
     useCallback(async () => {
       const rows = patient
         ? await patients.listTimelineEvents(token, id, pageSize + 1, offset)
@@ -76,8 +76,14 @@ export function Timeline({
     offset === 0,
   );
 
+  const { data, error, retry } = usePresented(result);
   if (error) return <Failure message={error} again={retry} />;
-  if (!data) return <p role="status">Buscando histórico…</p>;
+  if (!data)
+    return (
+      <p className="ht-loading" role="status">
+        Buscando histórico…
+      </p>
+    );
   const { events, next } = data;
   if (!events.length && !next)
     return (

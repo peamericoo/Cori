@@ -132,7 +132,7 @@ export function useGuide(owner: string, navigate: (tab: number) => void, automat
           <div className="pt-speech" aria-live="polite" aria-atomic="true">
             {index === 0 && tip === undefined && <strong>{title}</strong>}
             {index === 1 && tip === undefined && <strong>{title}</strong>}
-            <p>{text}</p>
+            <p key={index}>{text}</p>
           </div>
           {tip === undefined && (
             <div

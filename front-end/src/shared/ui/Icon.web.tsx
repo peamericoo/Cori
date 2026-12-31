@@ -1,3 +1,4 @@
+import { durationMs } from "./MotionTiming.web";
 import { memo, useImperativeHandle, useLayoutEffect, useMemo, useRef } from "react";
 import { iconParts, type IconHandle, type IconProps, type Motion } from "./animateIcons";
 
@@ -67,14 +68,17 @@ export const Icon = memo(function Icon({
       stopAnimation();
       preference = media;
       preference.addEventListener?.("change", stopAnimation);
-      const length = (active ? 300 : 205) * duration;
+      const style = typeof getComputedStyle === "function" ? getComputedStyle(svg) : undefined;
+      const timing = style?.getPropertyValue(active ? "--co-icon-active" : "--co-icon");
+      const length = (timing ? durationMs(timing) : active ? 300 : 205) * duration;
+      const easing = style?.getPropertyValue("--co-ease").trim() || "ease-out";
       let delay = 0;
       parts.forEach(([, motion], index) => {
         if (!motion) return;
         const play = svg.children[index].animate(variants[motion], {
           duration: length - delay,
           delay,
-          easing: "cubic-bezier(.24,.68,.35,1)",
+          easing,
         });
         playing.add(play);
         play.onfinish = play.oncancel = () => {

@@ -1,3 +1,5 @@
+import { Disclosure } from "../office/Disclosure.web";
+import { useResults } from "../office/Cascade.web";
 import { useState } from "react";
 import { dateLabel, move } from "../office/dates";
 import { Icon } from "../office/ui.web";
@@ -7,6 +9,7 @@ export function Month({ visits, zone }: { visits: Visit[]; zone: string }) {
   const today = clinicDate(new Date(), zone);
   const [day, setDay] = useState(today);
   const month = monthGrid(day.slice(0, 7), 0);
+  useResults(".pt-calendar[open]", month.key);
   const byDay = new Map<string, Visit[]>();
   for (const item of visits) {
     const key = clinicDate(item.scheduled_start_at, zone);
@@ -27,21 +30,23 @@ export function Month({ visits, zone }: { visits: Visit[]; zone: string }) {
   );
   const week = Array.from({ length: 7 }, (_, i) => move(monday, i));
   return (
-    <details className="pt-calendar">
+    <Disclosure className="pt-calendar">
       <summary aria-label="Calendário de consultas">
         <span className="pt-week-heading">
           Calendário <Icon name="chevron-down-outline" size={18} />
         </span>
-        <span className="pt-week" aria-hidden="true">
-          {week.map((d) => (
-            <span
-              key={d}
-              className={(d === today ? "today " : "") + (marked.has(d) ? "has-visit" : "")}
-            >
-              <span>{dateLabel(d, { weekday: "short" }).slice(0, 3)}</span>
-              <b>{Number(d.slice(-2))}</b>
-            </span>
-          ))}
+        <span className="pt-week-track" aria-hidden="true">
+          <span className="pt-week">
+            {week.map((d) => (
+              <span
+                key={d}
+                className={(d === today ? "today " : "") + (marked.has(d) ? "has-visit" : "")}
+              >
+                <span>{dateLabel(d, { weekday: "short" }).slice(0, 3)}</span>
+                <b>{Number(d.slice(-2))}</b>
+              </span>
+            ))}
+          </span>
         </span>
       </summary>
       <div className="pt-row">
@@ -91,6 +96,6 @@ export function Month({ visits, zone }: { visits: Visit[]; zone: string }) {
       <button className="co-quiet" onClick={() => setDay(today)}>
         Hoje
       </button>
-    </details>
+    </Disclosure>
   );
 }

@@ -61,12 +61,6 @@
 .pt-stack {
   margin-top: 14px;
 }
-.pt-page,
-.pt .co-success,
-.pt details[open] > div,
-.pt details[open] > form {
-  animation: arrive 0.22s ease-out;
-}
 .pt-stack h2:first-letter {
   text-transform: uppercase;
 }
@@ -370,9 +364,6 @@
   padding: 4px 16px;
   background: var(--surface);
   gap: 0;
-}
-.pt-timeline {
-  animation: arrive var(--co-expand) var(--co-ease);
 }
 .pt-timeline .pt-visit:last-child {
   border-bottom: none;

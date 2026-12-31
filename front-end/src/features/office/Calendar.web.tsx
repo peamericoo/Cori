@@ -42,7 +42,8 @@ import { Modality, modalities as modes, when, zoneName } from "./OfficeFields.we
 import { Indicators } from "./Indicators.web";
 import { active, captions, applyVisit, appointmentsByStatus, type Segment } from "./appointments";
 import { Visit } from "./Visit.web";
-import { Presence, transitionContent } from "./Motion.web";
+import { Presence, MotionLayout } from "./Motion.web";
+import { useResults } from "./Cascade.web";
 
 const sessions = createSessionsApiClient();
 const patients = createPatientsApiClient();
@@ -256,7 +257,7 @@ function NewVisit({
       notice={notice}
       submitLabel="Agendar"
       onClose={close}
-      onSubmit={(e) => {
+      onSubmit={(e, dismiss) => {
         e.preventDefault();
         const fields = new FormData(e.currentTarget);
         void run(async () => {
@@ -281,7 +282,7 @@ function NewVisit({
               previousSeries.current = { request, key: crypto.randomUUID() };
             await officeApi(token).series(series, previousSeries.current.key);
           }
-          done();
+          dismiss(done);
         });
       }}
     />
@@ -509,7 +510,7 @@ function Agenda({
   }, [saved]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
-  const list = useRef<HTMLDivElement>(null);
+  useResults(".co-planner .co-sheet, .co-home .co-sheet", day + "/" + view);
   const [segment, setSegment] = useState<Segment | null>(null);
   const [privateNames, hide] = useState(snapshot.privateNames ?? false);
   const displayName = (name: string) => (privateNames ? "Paciente" : name);
@@ -592,36 +593,17 @@ function Agenda({
             });
   const upcoming = all.find((s) => active(s) && Date.parse(s.scheduledStartAt) >= Date.now());
   const navigate = (date: string, nextView: CalendarView = view) => {
-    transitionContent(() => {
-      setDay(date);
-      setView(nextView);
-      setSegment(null);
-      setSaved(false);
-    }, list.current);
+    setDay(date);
+    setView(nextView);
+    setSegment(null);
+    setSaved(false);
   };
   const toggleNames = () => {
     snapshot.privateNames = !privateNames;
     hide(!privateNames);
   };
   if (target) return <p role="status">Buscando a consulta…</p>;
-  if (edit === "new")
-    return (
-      <NewVisit
-        day={day}
-        tz={tz}
-        duration={duration}
-        close={() => {
-          setEdit(null);
-          retry();
-        }}
-        done={() => {
-          setEdit(null);
-          setSaved(true);
-          retry();
-        }}
-      />
-    );
-  const current = edit && (all.find((s) => s.id === edit.id) ?? edit);
+  const current = edit && edit !== "new" && (all.find((s) => s.id === edit.id) ?? edit);
   function open(item: SessionAgendaItem) {
     setSaved(false);
     reset();
@@ -733,176 +715,180 @@ function Agenda({
         </div>
       )}
       <div className={overview ? "co-split" : ""}>
-        <div className="co-sheet" ref={list}>
-          {!overview && (
-            <div className="cal-switch" role="group" aria-label="Período">
-              {(Object.keys(viewLabels) as CalendarView[]).map((v) => (
-                <button key={v} onClick={() => navigate(day, v)} aria-pressed={view === v}>
-                  {viewLabels[v]}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="cal-nav">
-            <button
-              className="co-quiet"
-              aria-label="Anterior"
-              onClick={() => navigate(move(day, -1, view))}
-            >
-              <Icon name="chevron-back" />
-            </button>
-            <strong aria-live="polite">
-              {overview && day === today ? "Agenda de hoje" : selected}
-            </strong>
-            <button
-              className="co-quiet"
-              aria-label="Próximo"
-              onClick={() => navigate(move(day, 1, view))}
-            >
-              <Icon name="chevron-forward" />
-            </button>
-          </div>
-          {overview && (
-            <div className="co-week">
-              <CalendarGrid compact="week" day={day} select={navigate} sessions={all} tz={tz} />
-            </div>
-          )}
-          {(!overview || day !== today) && (
-            <div className="cal-jump">
-              <button onClick={() => navigate(today)} aria-label="Hoje">
-                <Icon name="today-outline" size={18} /> Hoje
+        <div className="co-sheet">
+          <MotionLayout>
+            {!overview && (
+              <div className="cal-switch" role="group" aria-label="Período">
+                {(Object.keys(viewLabels) as CalendarView[]).map((v) => (
+                  <button key={v} onClick={() => navigate(day, v)} aria-pressed={view === v}>
+                    {viewLabels[v]}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="cal-nav">
+              <button
+                className="co-quiet"
+                aria-label="Anterior"
+                onClick={() => navigate(move(day, -1, view))}
+              >
+                <Icon name="chevron-back" />
               </button>
-              {!overview && (
-                <label className="cal-date">
-                  <span aria-hidden="true">{day.split("-").reverse().join("/")}</span>
-                  <Icon name="calendar-outline" size={17} />
-                  <input
-                    type="date"
-                    aria-label="Data"
-                    value={day}
-                    onChange={(e) => {
-                      if (e.target.value) navigate(e.target.value);
+              <strong aria-live="polite">
+                {overview && day === today ? "Agenda de hoje" : selected}
+              </strong>
+              <button
+                className="co-quiet"
+                aria-label="Próximo"
+                onClick={() => navigate(move(day, 1, view))}
+              >
+                <Icon name="chevron-forward" />
+              </button>
+            </div>
+            {overview && (
+              <div className="co-week">
+                <CalendarGrid compact="week" day={day} select={navigate} sessions={all} tz={tz} />
+              </div>
+            )}
+            {(!overview || day !== today) && (
+              <div className="cal-jump">
+                <button onClick={() => navigate(today)} aria-label="Hoje">
+                  <Icon name="today-outline" size={18} /> Hoje
+                </button>
+                {!overview && (
+                  <label className="cal-date">
+                    <span aria-hidden="true">{day.split("-").reverse().join("/")}</span>
+                    <Icon name="calendar-outline" size={17} />
+                    <input
+                      type="date"
+                      aria-label="Data"
+                      value={day}
+                      onChange={(e) => {
+                        if (e.target.value) navigate(e.target.value);
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
+            )}
+            {!overview && view === "year" && (
+              <Year
+                day={day}
+                today={today}
+                select={(date) => {
+                  navigate(date, "month");
+                }}
+              />
+            )}
+            {!overview && view !== "year" && (
+              <>
+                {view !== "day" && (
+                  <CalendarGrid
+                    compact={view}
+                    day={day}
+                    tz={tz}
+                    sessions={filtered}
+                    select={(date) => {
+                      navigate(date, "day");
                     }}
                   />
-                </label>
-              )}
-            </div>
-          )}
-          {!overview && view === "year" && (
-            <Year
-              day={day}
-              today={today}
-              select={(date) => {
-                navigate(date, "month");
-              }}
-            />
-          )}
-          {!overview && view !== "year" && (
-            <>
-              {view !== "day" && (
-                <CalendarGrid
-                  compact={view}
-                  day={day}
-                  tz={tz}
-                  sessions={filtered}
-                  select={(date) => {
-                    navigate(date, "day");
-                  }}
-                />
-              )}
-              <div className="co-actions">
-                <input
-                  type="search"
-                  aria-label="Buscar paciente"
-                  placeholder="Buscar paciente"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-                <select
-                  aria-label="Filtrar situação"
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value)}
-                >
-                  <option value="">Todas as situações</option>
-                  {Object.entries(captions).map(([key, text]) => (
-                    <option key={key} value={key}>
-                      {text}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </>
-          )}
-          {segment && (
-            <div className="mi-filter">
-              <span role="status">
-                {segment} · {filtered.length}
-              </span>
-              <button className="co-quiet" onClick={() => setSegment(null)}>
-                Ver todas <Icon name="close-outline" size={16} />
-              </button>
-            </div>
-          )}
-          {view !== "year" && ready && !filtered.length && (
-            <div className="co-empty">
-              <Icon name="calendar-clear-outline" size={32} />
-              <div role="status">
-                {entries.length ? "Nenhuma consulta encontrada" : "Agenda livre"}
-              </div>
-              {entries.length > 0 && <p>Revise os filtros.</p>}
-            </div>
-          )}
-          {view !== "year" && !ready && !error && (
-            <p className="co-wait-status" role="status">
-              Carregando horários…
-            </p>
-          )}
-          {filtered.map((s, index) => {
-            const start = localTime(s.scheduledStartAt, tz),
-              end = localTime(s.scheduledEndAt, tz);
-            return (
-              <div key={s.id}>
-                {view !== "day" && (!index || dayOf(filtered[index - 1]) !== dayOf(s)) && (
-                  <strong className="co-subtitle">{dateLabel(dayOf(s))}</strong>
                 )}
-                <button className="co-event" aria-haspopup="dialog" onClick={() => open(s)}>
-                  <span className="co-time">
-                    {start.slice(11)}
-                    <span>{end.slice(11)}</span>
-                  </span>
-                  <span className="co-name">
-                    {displayName(s.patientName)}
-                    <span>
-                      <Icon
-                        name={s.locationMode === "online" ? "videocam-outline" : "location-outline"}
-                        size={16}
-                      />
-                      {modes[s.locationMode]}
-                      {(s.hasPatientObservation || s.absenceJustifiedAt) && (
-                        <span className="vs-hint">
-                          <Icon name="chatbubble-outline" size={15} />
-                          <span className="co-sr">Mensagem do paciente</span>
-                        </span>
-                      )}
-                    </span>
-                    {s.patientResponse === "declined" && (
-                      <span className="vs-declined">Paciente recusou</span>
-                    )}
-                  </span>
-                  <span className={"co-chip " + s.status}>{captions[s.status]}</span>
-                  <Icon name="chevron-forward" size={17} />
+                <div className="co-actions">
+                  <input
+                    type="search"
+                    aria-label="Buscar paciente"
+                    placeholder="Buscar paciente"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                  <select
+                    aria-label="Filtrar situação"
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value)}
+                  >
+                    <option value="">Todas as situações</option>
+                    {Object.entries(captions).map(([key, text]) => (
+                      <option key={key} value={key}>
+                        {text}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            )}
+            {segment && (
+              <div className="mi-filter">
+                <span role="status">
+                  {segment} · {filtered.length}
+                </span>
+                <button className="co-quiet" onClick={() => setSegment(null)}>
+                  Ver todas <Icon name="close-outline" size={16} />
                 </button>
               </div>
-            );
-          })}
-          {overview && (
-            <footer className="co-full-calendar">
-              <Go path="/psicologo/agenda">
-                Ver agenda completa
-                <Icon name="arrow-forward" />
-              </Go>
-            </footer>
-          )}
+            )}
+            {view !== "year" && ready && !filtered.length && (
+              <div className="co-empty">
+                <Icon name="calendar-clear-outline" size={32} />
+                <div role="status">
+                  {entries.length ? "Nenhuma consulta encontrada" : "Agenda livre"}
+                </div>
+                {entries.length > 0 && <p>Revise os filtros.</p>}
+              </div>
+            )}
+            {view !== "year" && !ready && !error && (
+              <p className="co-wait-status" role="status">
+                Carregando horários…
+              </p>
+            )}
+            {filtered.map((s, index) => {
+              const start = localTime(s.scheduledStartAt, tz),
+                end = localTime(s.scheduledEndAt, tz);
+              return (
+                <div key={s.id}>
+                  {view !== "day" && (!index || dayOf(filtered[index - 1]) !== dayOf(s)) && (
+                    <strong className="co-subtitle">{dateLabel(dayOf(s))}</strong>
+                  )}
+                  <button className="co-event" aria-haspopup="dialog" onClick={() => open(s)}>
+                    <span className="co-time">
+                      {start.slice(11)}
+                      <span>{end.slice(11)}</span>
+                    </span>
+                    <span className="co-name">
+                      {displayName(s.patientName)}
+                      <span>
+                        <Icon
+                          name={
+                            s.locationMode === "online" ? "videocam-outline" : "location-outline"
+                          }
+                          size={16}
+                        />
+                        {modes[s.locationMode]}
+                        {(s.hasPatientObservation || s.absenceJustifiedAt) && (
+                          <span className="vs-hint">
+                            <Icon name="chatbubble-outline" size={15} />
+                            <span className="co-sr">Mensagem do paciente</span>
+                          </span>
+                        )}
+                      </span>
+                      {s.patientResponse === "declined" && (
+                        <span className="vs-declined">Paciente recusou</span>
+                      )}
+                    </span>
+                    <span className={"co-chip " + s.status}>{captions[s.status]}</span>
+                    <Icon name="chevron-forward" size={17} />
+                  </button>
+                </div>
+              );
+            })}
+            {overview && (
+              <footer className="co-full-calendar">
+                <Go path="/psicologo/agenda">
+                  Ver agenda completa
+                  <Icon name="arrow-forward" />
+                </Go>
+              </footer>
+            )}
+          </MotionLayout>
         </div>
         {overview && (
           <div className="co-aside">
@@ -924,6 +910,22 @@ function Agenda({
           </div>
         )}
       </div>
+      {edit === "new" && (
+        <NewVisit
+          day={day}
+          tz={tz}
+          duration={duration}
+          close={() => {
+            setEdit(null);
+            retry();
+          }}
+          done={() => {
+            setEdit(null);
+            setSaved(true);
+            retry();
+          }}
+        />
+      )}
       <Presence show={!!current} mode="panel">
         {current && (
           <Dialog title={current.patientName} busy={busy} close={() => setEdit(null)}>

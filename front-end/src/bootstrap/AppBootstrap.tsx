@@ -1,5 +1,5 @@
 import { resetSound } from "../features/sounds/cues";
-import { Lora_400Regular } from "@expo-google-fonts/lora/400Regular";
+import { fontResources } from "./fontResources";
 import { useFonts } from "expo-font";
 import { useEffect } from "react";
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from "react-native";
@@ -18,9 +18,7 @@ interface AppBootstrapProps {
 }
 
 export function AppBootstrap({ children }: AppBootstrapProps) {
-  const [fontsLoaded, fontError] = useFonts({
-    Lora_400Regular,
-  });
+  const [fontsLoaded, fontError] = useFonts(fontResources);
   const hydrated = useAuthStore((state) => state.hydrated);
   const status = useAuthStore((state) => state.status);
   const profile = useAuthStore((state) => state.profile);

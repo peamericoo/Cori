@@ -9,10 +9,11 @@
 }
 .co-depth {
   display: block;
+  isolation: isolate;
   position: absolute;
   inset: -22px -11px;
   transform: translate3d(var(--dx, 0), var(--dy, 0), 0);
-  transition: transform 0.36s ease-out;
+  transition: transform var(--co-nav) var(--co-ease);
 }
 .co-depth img {
   position: absolute;
@@ -21,16 +22,15 @@
   height: 100%;
   max-width: none;
   object-fit: cover;
+  object-position: center;
+  z-index: 0;
 }
-.co-depth .co-dissolve {
-  animation: co-dissolve 0.9s ease-in-out forwards;
+/* The incoming photo fades over a fully opaque previous layer. */
+.co-depth img:first-child {
+  z-index: 1;
 }
-@keyframes co-dissolve {
-  to {
-    opacity: 0;
-  }
-}
-.co-landscape > .co-greece:before {
+.co-arrival > .co-greece::before,
+.co-landscape > .co-greece::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -124,9 +124,6 @@
   .co-depth {
     transform: none;
     transition: none;
-  }
-  .co-dissolve {
-    display: none;
   }
 }
 

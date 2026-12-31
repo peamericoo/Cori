@@ -7,7 +7,17 @@
     <meta name="theme-color" content="#f4f1fa" />
     <meta name="color-scheme" content="light dark" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- Unmodified Lora 400 Regular. Copyright and SIL OFL 1.1 in /licenses/lora.txt. -->
+    <link rel="preload" as="font" href="/font/Lora_400Regular.ttf" type="font/ttf" crossorigin />
     <style>
+      /* Use the bundled face on the first paint, or keep the same fallback
+         through this navigation if the connection is slow. */
+      @font-face {
+        font-family: Lora_400Regular;
+        src: url("/font/Lora_400Regular.ttf") format("truetype");
+        font-weight: 400;
+        font-display: optional;
+      }
       html, body, #root {
         height: 100%;
         margin: 0;

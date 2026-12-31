@@ -1,5 +1,6 @@
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { authStore } from "../auth/store/authStore";
+import { durationMs, reducedMotion } from "./MotionTiming.web";
 import "./arrival.css";
 
 // Animate meaningful units. Never split text, the days in a calendar, or a
@@ -7,12 +8,17 @@ import "./arrival.css";
 const groups = [
   // The patient landscape is positioned relative to the full scene. Moving
   // its header would change the containing block and crop the image.
+  ".co-entry > .co-hello",
+  ".co-entry > label:not([hidden])",
+  ".co-entry-links > *",
+  ".co-login-actions",
+  ".co-alternatives",
   ".da-choice h1",
   ".da-choice button",
-  ".co-vista:not(.pt-heading)",
+  ".co-vista:not(.pt-heading) > :not(.co-greece)",
   ".pt-heading > h1",
   ".pt-heading > .pt-zone",
-  ".co-home > header",
+  ".co-home > header > div",
   ".co-metrics > *",
   ".co-care > *",
   ".cal-nav",
@@ -38,12 +44,13 @@ const groups = [
   ".co-legacy > div",
   ".pt-hero",
   ".pt-empty",
+  ".pt-month",
   ".pt-visit",
   ".pt-link",
   ".pt-filter",
   ".pt-profile",
   ".pt-item",
-  ".pt-stack > *",
+  ".pt-stack > :not(.co-vista, .co-fit)",
   ".pt-page > details",
   ".jr-invite",
   ".jr-body > *",
@@ -55,64 +62,105 @@ const groups = [
 
 function visibleGroups(panel: HTMLElement) {
   const clip = panel.getBoundingClientRect();
-  const result: HTMLElement[] = [];
+  const top = Math.max(0, clip.top);
+  const bottom = Math.min(innerHeight, clip.bottom);
+  const units: { node: HTMLElement; rect: DOMRect }[] = [];
   for (const node of Array.from(panel.querySelectorAll<HTMLElement>(groups))) {
-    const previous = result[result.length - 1];
-    if (previous?.contains(node)) continue;
-    const box = node.getBoundingClientRect();
-    if (!box.width || !box.height || box.bottom < clip.top || box.top > clip.bottom) continue;
-    result.push(node);
-    if (result.length === 14) break;
+    if (units.at(-1)?.node.contains(node) || node.closest("[data-presence]:not(#menu)")) continue;
+    const rect = node.getBoundingClientRect();
+    if (
+      rect.width &&
+      rect.height &&
+      rect.bottom > top &&
+      rect.top < bottom &&
+      rect.right > 0 &&
+      rect.left < innerWidth
+    )
+      units.push({ node, rect });
   }
-  return result;
+  return units.sort((a, b) => a.rect.top - b.rect.top || a.rect.left - b.rect.left);
 }
 
-export function cascade(panel: HTMLElement, leaving = false) {
-  const nodes = visibleGroups(panel);
-  if (leaving) nodes.reverse();
+// A single clock per surface. Shorten the tail of long lists instead of
+// extending the cascade. Never scale text or translate a landscape's parent.
+function enter(panel: HTMLElement, nodes: HTMLElement[]) {
+  const styles = getComputedStyle(panel);
+  const menu = panel.id === "menu";
+  const interval = durationMs(styles.getPropertyValue("--co-stagger"));
+  const duration = durationMs(styles.getPropertyValue(menu ? "--co-menu" : "--co-nav"));
+  const easing = styles.getPropertyValue("--co-ease").trim() || "ease-out";
+  const distance = menu ? 8 : parseFloat(styles.getPropertyValue("--co-panel-offset"));
   const effects = nodes.map((node, index) => {
-    // Individual scale and translate preserve any existing transform on the card.
-    const pose = { translate: "0 0", scale: "1", opacity: 1 };
+    const delay = interval * Math.min(5, index + Number(menu));
+    // On direct replacements a visible anchor prevents an empty first paint.
+    const anchor = !menu && (index === 0 || node.matches("h1"));
     return node.animate(
-      leaving
-        ? [pose, { translate: "0 -10px", scale: ".98", opacity: 0 }]
-        : [
-            { translate: "0 18px", scale: ".975", opacity: 0 },
-            { translate: "0 -1px", scale: "1", opacity: 1, offset: 0.78 },
-            pose,
-          ],
+      [
+        { translate: "0 " + (anchor ? distance / 2 : distance) + "px", opacity: anchor ? 0.62 : 0 },
+        { translate: "0 0", opacity: 1 },
+      ],
       {
-        id: leaving ? "cori-leave" : "cori-enter",
-        duration: leaving ? 84 : 225,
-        delay: Math.min(index * (leaving ? 8 : 21), leaving ? 36 : 126),
-        easing: leaving ? "ease-in" : "cubic-bezier(.22,.72,.28,1)",
-        fill: leaving ? "forwards" : "backwards",
+        id: "cori-enter",
+        duration: menu ? duration - delay : duration,
+        delay,
+        easing,
+        fill: "backwards",
       },
     );
   });
-  return () => effects.forEach((effect) => effect.cancel());
+  return entranceGroup(effects);
+}
+
+// Keep only the effects this surface created. A quick dismissal freezes the
+// remaining stagger, and reopening resumes the same items from the same pose.
+export function entranceGroup(effects: Animation[]) {
+  return {
+    cancel: () => effects.forEach((effect) => effect.cancel()),
+    setEntering(entering: boolean) {
+      for (const effect of effects) {
+        if (entering && effect.playState === "paused") effect.play();
+        if (!entering && effect.playState === "running") {
+          const time = effect.currentTime;
+          effect.pause();
+          if (time !== null) effect.currentTime = time;
+        }
+      }
+    },
+  };
+}
+
+export function cascade(panel: HTMLElement) {
+  return enter(
+    panel,
+    visibleGroups(panel).map(({ node }) => node),
+  );
 }
 
 export function useCascade(selector: string, screen: string) {
   useLayoutEffect(() => {
     const panel = document.querySelector<HTMLElement>(selector);
-    if (!panel?.animate || document.hidden) return;
+    if (!panel?.animate || document.hidden || reducedMotion()) return;
     const media = matchMedia("(prefers-reduced-motion: reduce)");
-    if (media.matches) return;
-    // A cold launch can mount the workspace before the office policy arrives.
-    // Animate the first actual content, once, rather than an empty loading pane.
-    let stop: (() => void) | undefined;
-    const observe = new MutationObserver(enter);
-    function enter() {
-      if (!panel?.querySelector(groups)) return;
-      observe.disconnect();
-      stop = cascade(panel);
+    const seen = new Set<HTMLElement>();
+    const cleanups: (() => void)[] = [];
+    // A cold launch may commit a heading first. Keep looking only until the
+    // first batch of actual controls, never reanimate on a realtime refresh.
+    const observer = new MutationObserver(scan);
+    function scan() {
+      if (!panel) return;
+      const units = visibleGroups(panel).map(({ node }) => node);
+      const fresh = units.filter((node) => !seen.has(node));
+      if (fresh.length) {
+        cleanups.push(enter(panel, fresh).cancel);
+        fresh.forEach((node) => seen.add(node));
+      }
+      if (units.some((node) => !node.closest(".co-vista,.co-home > header"))) observer.disconnect();
     }
-    observe.observe(panel, { subtree: true, childList: true });
-    enter();
+    observer.observe(panel, { subtree: true, childList: true });
+    scan();
     const cancel = () => {
-      observe.disconnect();
-      stop?.();
+      observer.disconnect();
+      cleanups.splice(0).forEach((fn) => fn());
     };
     media.addEventListener("change", cancel);
     document.addEventListener("visibilitychange", cancel);
@@ -124,14 +172,17 @@ export function useCascade(selector: string, screen: string) {
   }, [selector, screen]);
 }
 
-// The browser retains just the departing tiles. No cloned patient DOM, no
-// timeout before routing, and the bottom navigation stays interactive.
+// Native snapshots only for fully visible outgoing units. In particular,
+// never lift a scrolled card above the app bars or snapshot the entire root.
 export function captureExit(panel: HTMLElement) {
-  const tiles = visibleGroups(panel).reverse();
-  tiles.forEach((tile, i) => {
-    tile.style.viewTransitionName = "cori-tile-" + i;
+  const bounds = panel.getBoundingClientRect();
+  const tiles = visibleGroups(panel)
+    .filter(({ rect }) => rect.top >= bounds.top && rect.bottom <= bounds.bottom)
+    .reverse();
+  tiles.forEach(({ node }, i) => {
+    node.style.viewTransitionName = "cori-tile-" + i;
   });
-  return () => tiles.forEach((tile) => tile.style.removeProperty("view-transition-name"));
+  return () => tiles.forEach(({ node }) => node.style.removeProperty("view-transition-name"));
 }
 
 // Never capture a screenshot of an authentication form. The only reusable
@@ -141,8 +192,9 @@ let endArrival: (() => void) | undefined;
 export function useAccessExit() {
   useLayoutEffect(() => {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    endArrival?.();
     const choice = document.querySelector<HTMLElement>(".da-choice");
-    const stop = choice?.animate && !reduced.matches ? cascade(choice) : undefined;
+    const stop = choice?.animate && !reduced.matches ? cascade(choice).cancel : undefined;
     return () => {
       stop?.();
       if (
@@ -161,6 +213,17 @@ export function useAccessExit() {
       if (art) {
         const box = art.getBoundingClientRect();
         const image = art.cloneNode(true) as HTMLElement;
+        const depth = image.querySelector<HTMLElement>(".co-depth");
+        const source = art.querySelector(".co-depth");
+        if (depth && source) {
+          depth.style.transform = getComputedStyle(source).transform;
+          depth.style.transition = "none";
+          const originals = source.querySelectorAll("img");
+          depth.querySelectorAll("img").forEach((img, i) => {
+            img.style.opacity = getComputedStyle(originals[i]).opacity;
+            img.style.objectPosition = getComputedStyle(originals[i]).objectPosition;
+          });
+        }
         Object.assign(image.style, {
           width: box.width + "px",
           height: box.height + "px",
@@ -170,15 +233,22 @@ export function useAccessExit() {
         layer.appendChild(image);
       }
       document.body.appendChild(layer);
+      const style = getComputedStyle(layer);
       const effect = layer.animate(
         [
-          { opacity: 1, translate: "0 0", scale: "1" },
-          { opacity: 0.74, translate: "0 -2%", scale: "1.015", offset: 0.32 },
-          { opacity: 0, translate: "0 -9%", scale: "1.045" },
+          { opacity: art ? 1 : 0.42, translate: "0 0" },
+          { opacity: 0, translate: "0 -4%" },
         ],
-        { id: "cori-arrival", duration: 300, easing: "cubic-bezier(.25,.65,.32,1)", fill: "both" },
+        {
+          id: "cori-arrival",
+          duration: durationMs(style.getPropertyValue("--co-panel")),
+          easing: style.getPropertyValue("--co-ease").trim() || "ease-out",
+          fill: "both",
+        },
       );
       const finish = () => {
+        effect.onfinish = effect.oncancel = null;
+        effect.cancel();
         layer.remove();
         reduced.removeEventListener("change", finish);
         document.removeEventListener("visibilitychange", finish);
@@ -190,4 +260,33 @@ export function useAccessExit() {
       document.addEventListener("visibilitychange", finish);
     };
   }, []);
+}
+
+// Replacing a date or a filter should move only the results. Keep the active
+// controls, focus and scroll position in place. The screen owns initial entry.
+export function useResults(selector: string, key: string) {
+  const previous = useRef(key);
+  useLayoutEffect(() => {
+    if (key === previous.current) return;
+    previous.current = key;
+    if (document.hidden || reducedMotion()) return;
+    const panel = document.querySelector<HTMLElement>(selector);
+    if (!panel?.animate) return;
+    const nodes = visibleGroups(panel)
+      .filter(({ node }) =>
+        node.matches(
+          ".co-week,.co-month,.cal-year,.co-event,.pt-month,.pt-visit,.co-empty,.pt-empty",
+        ),
+      )
+      .map(({ node }) => node);
+    const stop = enter(panel, nodes).cancel;
+    const media = matchMedia("(prefers-reduced-motion: reduce)");
+    media.addEventListener("change", stop);
+    document.addEventListener("visibilitychange", stop);
+    return () => {
+      stop();
+      media.removeEventListener("change", stop);
+      document.removeEventListener("visibilitychange", stop);
+    };
+  }, [selector, key]);
 }

@@ -1,7 +1,7 @@
 .co-arrival {
   position: fixed;
   inset: 0;
-  background: linear-gradient(155deg, var(--mint), var(--paper) 65%);
+  background: linear-gradient(155deg, var(--mint), transparent 72%);
   z-index: 20;
   overflow: hidden;
   pointer-events: none;

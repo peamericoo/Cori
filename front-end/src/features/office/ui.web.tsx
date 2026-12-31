@@ -1,7 +1,7 @@
 import { Landscape } from "../office/Landscape.web";
 import { cue } from "../sounds/cues";
 import { Icon } from "../../shared/ui/Icon.web";
-import { Presence, transitionContent } from "./Motion.web";
+import { cancelNavigation, MotionLayout, Presence, transitionContent } from "./Motion.web";
 import { useRouter } from "expo-router";
 import {
   useSyncExternalStore,
@@ -72,14 +72,7 @@ export function ThemeSwitch() {
     </button>
   );
 }
-export function Dialog({
-  title,
-  close,
-  children,
-  busy,
-  ref,
-  ...state
-}: {
+type DialogProps = {
   ref?: Ref<HTMLDialogElement>;
   inert?: boolean;
   "data-closing"?: boolean;
@@ -87,10 +80,21 @@ export function Dialog({
   close: () => void;
   children: ReactNode;
   busy?: boolean;
-}) {
+};
+export function Dialog(props: DialogProps) {
+  const [visible, setVisible] = useState(true);
+  // Save-driven dialogs already have an owning Presence. A standalone dialog
+  // needs one too. In both cases showModal must precede backdrop preparation.
+  if (props.ref) return <NativeDialog {...props} />;
+  return (
+    <Presence mode="panel" show={visible} onExit={props.close}>
+      <NativeDialog {...props} close={() => setVisible(false)} />
+    </Presence>
+  );
+}
+function NativeDialog({ title, close, children, busy, ref, ...state }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const [visible, setVisible] = useState(true);
   useImperativeHandle(ref, () => dialog.current!, []);
   useLayoutEffect(() => {
     const element = dialog.current!;
@@ -98,11 +102,9 @@ export function Dialog({
     return () => element.close();
   }, []);
   function dismiss() {
-    if (busy || state.inert || !visible) return;
-    if (ref) close();
-    else setVisible(false);
+    if (!busy && !state.inert) close();
   }
-  const content = (
+  return (
     <dialog
       {...state}
       ref={dialog}
@@ -125,16 +127,8 @@ export function Dialog({
           <Icon name="close-outline" size={26} />
         </button>
       </header>
-      {children}
+      <MotionLayout>{children}</MotionLayout>
     </dialog>
-  );
-  // An outer Presence can also dismiss a dialog in response to a successful save.
-  return ref ? (
-    content
-  ) : (
-    <Presence mode="panel" show={visible} onExit={close}>
-      {content}
-    </Presence>
   );
 }
 export function Go({
@@ -157,7 +151,7 @@ export function Go({
       onClick={(e) => {
         if (e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return;
         e.preventDefault();
-        if (current) return;
+        if (current) return cancelNavigation();
         transitionContent(() => router.push(path));
       }}
     >
@@ -189,8 +183,7 @@ export function feedback(err: unknown, token?: string) {
     return "Confira os dados, o período e as regras do consultório.";
   if (code === 403) return "Seu perfil não tem permissão para esta ação.";
   if (code === 429) return "Muitas tentativas. Aguarde um momento.";
-  if (!navigator.onLine)
-    return "Confira os dados antes de repetir a ação.";
+  if (!navigator.onLine) return "Confira os dados antes de repetir a ação.";
   return "Não foi possível concluir. Confira os dados e tente novamente.";
 }
 

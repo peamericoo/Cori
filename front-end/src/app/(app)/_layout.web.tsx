@@ -4,7 +4,7 @@ import { ActionDock } from "../../features/office/ActionDock.web";
 import { OfficeGuide } from "../../features/office/OfficeGuide.web";
 import { Landscape } from "../../features/office/Landscape.web";
 import { Redirect, useRouter, Slot, usePathname, useGlobalSearchParams } from "expo-router";
-import { useState, useEffect, useRef, useSyncExternalStore } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { useAuthStore } from "../../features/auth/hooks/useAuthStore";
 import { authStore } from "../../features/auth/store/authStore";
 import { AppBar, BottomBar } from "../../features/office/Navigation.web";
@@ -75,17 +75,17 @@ function Workspace() {
     window.addEventListener("cori:pending", check);
     return () => window.removeEventListener("cori:pending", check);
   }, [role, profile?.onboardingCompleted, section, router]);
-  useCascade("#office", section);
   const modern =
     ["sessao", "agenda", "pacientes", "onboarding", "configuracoes", "triagens"].some((key) =>
       path.endsWith("/" + key),
     ) && modo !== "original";
-  useEffect(() => {
+  useLayoutEffect(() => {
     setOpen(false);
     const main = document.getElementById("office");
     main?.scrollTo(0, 0);
     main?.focus({ preventScroll: true });
   }, [section, modo]);
+  useCascade("#office", section + "/" + modo);
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
     window.addEventListener("online", update);
@@ -118,11 +118,13 @@ function Workspace() {
         Ir ao conteúdo
       </a>
       <AppBar>
-        {profile.onboardingCompleted && !covered && (
-          <Go path="/psicologo/timeline" current={section === "timeline"}>
-            <Icon name="notifications-outline" size={23} active={section === "timeline"} />
-            <span className="co-sr">Notificações</span>
-          </Go>
+        {profile.onboardingCompleted && (
+          <div className="co-bell" inert={covered} aria-hidden={covered}>
+            <Go path="/psicologo/timeline" current={section === "timeline"}>
+              <Icon name="notifications-outline" size={23} active={section === "timeline"} />
+              <span className="co-sr">Notificações</span>
+            </Go>
+          </div>
         )}
         <button
           className="co-quiet"

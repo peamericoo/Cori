@@ -58,6 +58,8 @@ button.co-owl-button {
 }
 .co-help > img {
   width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
   align-self: start;
 }
 .co-says {
@@ -158,15 +160,36 @@ button.co-owl-button {
 .co-answer[hidden] {
   display: none !important;
 }
-.co-says > span {
-  display: block;
-  animation: co-enter var(--co-expand) var(--co-ease);
-}
-@supports not (view-transition-name: cori-content) {
-  .co-answer,
-  .co-question-title {
-    animation: co-enter var(--co-expand) var(--co-ease);
+/* The landscape, progress and action row stay in place as the active answer
+   changes. Each title and field group moves as one typographic unit. */
+@media (prefers-reduced-motion: no-preference) {
+  .co-question:not([data-backwards]) {
+    --co-intro: calc(3 * var(--co-stagger));
   }
+  .co-question[data-backwards="true"] {
+    --co-step-x: -7px;
+  }
+  .co-says .co-fit > div > span,
+  .co-question-title h1,
+  .co-answer:not([hidden]) {
+    animation: co-step var(--co-expand) var(--co-ease) var(--co-intro, 0ms) backwards;
+  }
+  .co-answer:not([hidden]) {
+    animation-delay: calc(var(--co-intro, 0ms) + var(--co-stagger));
+  }
+  .co-flow-actions {
+    animation: co-step var(--co-expand) var(--co-ease) calc(4 * var(--co-stagger)) backwards;
+    --co-step-x: 0px;
+  }
+}
+@keyframes co-step {
+  from {
+    opacity: 0;
+    translate: var(--co-step-x, 7px) 0;
+  }
+}
+.co-says .co-fit > div > span {
+  display: block;
 }
 .co-answer {
   display: grid;
@@ -280,8 +303,28 @@ button.co-owl-button {
 .co-journey .co-flow-actions button.co-primary:disabled {
   opacity: 0.83;
 }
+.co-flow-actions .co-back-slot {
+  display: grid;
+  grid-template-columns: 1fr;
+  margin-inline-end: calc(-1 * var(--co-gap));
+  transition:
+    grid-template-columns var(--co-expand) var(--co-ease),
+    opacity var(--co-micro) var(--co-ease);
+}
+.co-flow-actions .co-back-slot[inert] {
+  grid-template-columns: 0fr;
+  opacity: 0;
+}
+.co-back-slot > div {
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
 .co-journey .co-flow-actions .co-back {
   padding-inline: 12px;
+  margin-inline-end: var(--co-gap);
+  white-space: nowrap;
+  height: 100%;
 }
 .co-journey.co-short > form {
   margin-block: 0;

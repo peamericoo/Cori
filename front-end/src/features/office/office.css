@@ -10,10 +10,19 @@ html {
   --co-title-size: clamp(27px, 8vw, 38px);
   --co-vista-height: clamp(156px, 19.5svh, 182px);
   --co-press: 110ms;
-  --co-micro: 160ms;
-  --co-expand: 205ms;
-  --co-panel: 245ms;
-  --co-nav: 230ms;
+  --co-micro: 150ms;
+  --co-select: 180ms;
+  --co-icon: 205ms;
+  --co-icon-active: 300ms;
+  --co-expand: 230ms;
+  --co-panel: 300ms;
+  --co-panel-exit: 215ms;
+  --co-panel-offset: 18px;
+  --co-menu: 310ms;
+  --co-nav: 245ms;
+  --co-stagger: 20ms;
+  --co-image: 800ms;
+  --co-ease-image: ease-in-out;
   --co-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
   --co-radius: 12px;
   --co-gap: 8px;
@@ -489,9 +498,6 @@ html[data-theme="dark"] {
     bottom: 0;
     z-index: 10;
   }
-  .co-office aside.is-open:not([inert]) + main {
-    visibility: hidden;
-  }
 }
 .co-office .co-actions {
   display: flex;
@@ -839,23 +845,16 @@ html[data-theme="dark"] {
 html.co-transition {
   view-transition-name: none;
 }
-html.co-transition .co-transition-target {
-  view-transition-name: cori-content;
-}
 html.co-transition::view-transition {
   pointer-events: none;
 }
-html.co-transition::view-transition-group(cori-content) {
-  animation-duration: var(--co-nav);
-}
 /* Exit bottom-up while the destination builds top-down. */
 html.co-transition::view-transition-old(*) {
-  animation: co-tile-out 105ms ease-in both;
+  animation: co-tile-out var(--co-press) ease-in both;
 }
 @keyframes co-tile-out {
   to {
-    translate: 0 -14px;
-    scale: 0.975;
+    translate: 0 -8px;
     opacity: 0;
   }
 }
@@ -887,24 +886,6 @@ html.co-transition::view-transition-old(cori-tile-13) {
     animation: none;
   }
 }
-html.co-transition::view-transition-old(cori-content) {
-  animation: co-content-out var(--co-micro) ease-in both;
-}
-html.co-transition::view-transition-new(cori-content) {
-  animation: co-content-in var(--co-nav) var(--co-ease) both;
-}
-@keyframes co-content-in {
-  from {
-    opacity: 0;
-    translate: 0 5px;
-  }
-}
-@keyframes co-content-out {
-  to {
-    opacity: 0;
-    translate: 0 -3px;
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   .co :is(input, textarea, select, .co-options label, .co-sheet, .co-row, .co-chip, .pt-tag),
   .co,
@@ -914,26 +895,15 @@ html.co-transition::view-transition-new(cori-content) {
       color var(--co-micro),
       border-color var(--co-micro);
   }
-  .co :where([role="alert"], p[role="status"], .co-empty) {
+  .co
+    :where([role="alert"], p[role="status"]):not(
+      [data-presence],
+      [data-presence] *,
+      .co-wait-status
+    ) {
     animation: arrive var(--co-micro) var(--co-ease);
   }
-  @keyframes co-scrim {
-    from {
-      opacity: 0;
-    }
-  }
-  .co dialog[open]::backdrop {
-    animation: co-scrim var(--co-panel, 245ms) var(--co-ease, ease-out);
-  }
-  @keyframes co-scrim-out {
-    to {
-      opacity: 0;
-    }
-  }
-  .co dialog[data-closing]::backdrop {
-    animation: co-scrim-out var(--co-panel, 245ms) ease-in both;
-  }
-  @supports selector(details::details-content) {
+  @supports selector(details::details-content) and (interpolate-size: allow-keywords) {
     .co details::details-content {
       overflow: clip;
       interpolate-size: allow-keywords;

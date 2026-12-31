@@ -1,3 +1,6 @@
+import { Disclosure } from "../office/Disclosure.web";
+import { MotionLayout } from "../office/Motion.web";
+import { useResults } from "../office/Cascade.web";
 import { ScreenAction } from "../office/ActionDock.web";
 import { useEffect, useState, type ReactNode } from "react";
 import { DiaryCard } from "../journal/Mood.web";
@@ -191,7 +194,7 @@ function VisitItem({
       )}
       {hero ? <ScreenAction>{actions}</ScreenAction> : actions}
       {(v.patient_observation || v.absence_justification) && (
-        <details className="pt-shared">
+        <Disclosure className="pt-shared">
           <summary>
             {v.absence_justification ? "Justificativa enviada" : "Observações enviadas"}
           </summary>
@@ -203,7 +206,7 @@ function VisitItem({
               {zoneLabel(zone)}
             </small>
           )}
-        </details>
+        </Disclosure>
       )}
       {!upcoming &&
         v.status === "no_show" &&
@@ -256,6 +259,7 @@ export function Agenda({
   const { future, history } = partition(data.sessions, now);
   const [limit, setLimit] = useState(6);
   const [previous, setPrevious] = useState(false);
+  useResults(".pt-timeline", String(previous));
   const list = previous ? history : future;
   const upcoming = future.filter((v) => patientOptions(v, now).includes("confirm"));
   const item = (v: Visit, hero = false) => (
@@ -318,23 +322,25 @@ export function Agenda({
           </button>
         ))}
       </div>
-      <section key={String(previous)} className="pt-timeline">
-        {list.length ? (
-          list.slice(0, 6).map((v) => item(v))
-        ) : (
-          <p role="status">
-            {previous ? "Nenhuma consulta anterior." : "Nenhuma consulta marcada."}
-          </p>
-        )}
-        <Presence show={limit > 6} mode="expand">
-          {limit > 6 && <div>{list.slice(6, limit).map((v) => item(v))}</div>}
-        </Presence>
-        {list.length > limit && (
-          <button className="co-quiet" onClick={() => setLimit((n) => n + 6)}>
-            Ver mais consultas
-          </button>
-        )}
-      </section>
+      <MotionLayout>
+        <section key={String(previous)} className="pt-timeline">
+          {list.length ? (
+            list.slice(0, 6).map((v) => item(v))
+          ) : (
+            <p role="status">
+              {previous ? "Nenhuma consulta anterior." : "Nenhuma consulta marcada."}
+            </p>
+          )}
+          <Presence show={limit > 6} mode="expand">
+            {limit > 6 && <div>{list.slice(6, limit).map((v) => item(v))}</div>}
+          </Presence>
+          {list.length > limit && (
+            <button className="co-quiet" onClick={() => setLimit((n) => n + 6)}>
+              Ver mais consultas
+            </button>
+          )}
+        </section>
+      </MotionLayout>
       <Month visits={data.sessions} zone={data.timezone} />
     </>
   );

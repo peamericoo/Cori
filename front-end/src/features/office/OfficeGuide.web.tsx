@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "expo-router";
 import { OwlVoice, OwlButton } from "./Flow.web";
-import { Presence, transitionContent } from "./Motion.web";
+import { MotionLayout, Presence, transitionContent } from "./Motion.web";
 import { Icon } from "./ui.web";
 import { owlCall } from "../sounds/owl";
 import "./tools.css";
@@ -147,9 +147,11 @@ export function OfficeGuide({
       <Presence show={open && !menu} mode="panel">
         <section className="co-pro-talk" aria-label="Guia da Cori">
           <img src={"/guide/cori" + tour[i][2] + ".png"} alt="" />
-          <div aria-live="polite" aria-atomic="true" key={i}>
-            {tour[i][1]}
-          </div>
+          <MotionLayout>
+            <div aria-live="polite" aria-atomic="true" key={i}>
+              {tour[i][1]}
+            </div>
+          </MotionLayout>
           <span className="co-talk-actions">
             <OwlVoice />
             {i > 0 && (

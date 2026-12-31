@@ -9,6 +9,9 @@ from playwright.sync_api import expect, sync_playwright
 
 WEB = "http://127.0.0.1:8090"
 API = "http://127.0.0.1:8100"
+if os.environ.get("CORI_MOTION_PAIR") == "1":
+    WEB = "http://localhost:8090"
+    API = "http://localhost:8100"
 CLINIC = ZoneInfo("America/Sao_Paulo")
 WAIT = 8000
 
@@ -82,10 +85,22 @@ def run():
             page.wait_for_timeout(280)
             page.screenshot(path=output / (name + ".png"))
 
+        recording = None
+        if os.environ.get("CORI_MOTION_PAIR") == "1":
+            from motion_pair import PairRecording
+
+            recording = PairRecording(pro, patient)
+
+        def mark(page, label):
+            if recording:
+                recording.mark(page, label)
+
         def on(page, label):
+            mark(page, label)
             button(page, label).tap()
 
         def date(page, offset):
+            mark(page, "Mudar dia")
             target = datetime.now(CLINIC).date() + timedelta(days=offset)
             page.get_by_label("Data", exact=True).fill(target.isoformat())
             return target.isoformat()
@@ -104,6 +119,7 @@ def run():
         expect(absent).to_contain_text("Justificativa enviada")
         on(patient, "Início")
         date(pro, -1)
+        mark(pro, "Consultar falta")
         row.filter(has_text="14:00").tap()
         expect(pro.locator(".vs-messages")).to_contain_text(reason)
         capture(pro, "falta")
@@ -122,6 +138,7 @@ def run():
         on(patient, "Recusar horário")
         expect(received).to_contain_text("Horário recusado")
         expect(await_reply).to_contain_text("Paciente recusou", timeout=WAIT)
+        mark(pro, "Abrir recusa")
         await_reply.tap()
         expect(button(pro, "Confirmar")).to_have_count(0)
         expect(pro.locator(".vs-messages")).to_contain_text(text)
@@ -137,10 +154,12 @@ def run():
         on(pro, "Reagendar")
         expect(received).to_contain_text("10:00", timeout=WAIT)
         expect(received).not_to_contain_text(text)
+        mark(patient, "Avisos")
         patient.locator(".pt>nav button").nth(3).tap()
         notice = patient.locator(".pt-item").filter(has_text="Novo").first
         expect(notice).to_be_visible()
         capture(patient, "avisos")
+        mark(patient, "Abrir proposta")
         notice.tap()
         expect(patient.locator(".pt-page")).to_contain_text("10:00")
         on(patient, "Confirmar presença")
@@ -152,6 +171,7 @@ def run():
         on(patient, "Revisar mensagem")
         on(patient, "Enviar observação")
         expect(changed).to_contain_text("Mensagem do paciente", timeout=WAIT)
+        mark(pro, "Conferir confirmação")
         changed.tap()
         expect(pro.locator(".vs-messages")).to_contain_text("Observação de teste.")
         on(pro, "Histórico do paciente")
@@ -159,6 +179,7 @@ def run():
         expect(timeline).to_contain_text("Paciente confirmou")
         expect(timeline).to_contain_text("Consulta reagendada")
         expect(timeline).to_contain_text("Paciente recusou")
+        mark(pro, "Detalhes")
         timeline.locator(".ht-row button").first.tap()
         capture(pro, "trajetoria")
         on(pro, "Voltar à consulta")
@@ -174,6 +195,8 @@ def run():
         print(
             "Decline retains appointment, only clinician moves, notice opens proposal, confirmation and observation sync, both histories, cancellation, unrelated patient unchanged"
         )
+        if recording:
+            recording.finish()
         browser.close()
 
 

@@ -8,12 +8,26 @@ dialog.co.co-welcome[open] {
   inset: 0;
   display: grid;
   place-items: center;
+  background: #ffedcd;
+  overflow: hidden;
+}
+.co-welcome > .co-greece {
+  z-index: -1;
+}
+.co-welcome .co-depth {
+  inset: 0;
+  transform: none;
+  transition: none;
+}
+.co-welcome > .co-greece::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   background:
     linear-gradient(var(--co-status) var(--co-safe-top), transparent var(--co-safe-top)),
     linear-gradient(to top, var(--paper) var(--co-safe-bottom), transparent var(--co-safe-bottom)),
-    linear-gradient(180deg, #ffedcd 1%, #ffe5c167 54%, #1d2038a8),
-    url(/greece/milos.webp) center/cover;
-  overflow: hidden;
+    linear-gradient(180deg, #ffedcd 1%, #ffe5c167 54%, #1d2038a8);
 }
 .co-welcome .co-sunrise {
   position: relative;
@@ -86,6 +100,15 @@ dialog.co.co-welcome[open] {
   color: inherit;
   background: transparent;
 }
+/* Both views remain mounted during the handoff. Show just one wordmark. */
+html:has(.co-welcome[open]) .co-login .co-replay {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .co-login .co-landscape button.co-replay {
+    transition: opacity var(--co-micro) var(--co-ease);
+  }
+}
 .co-login .co-landscape button.co-replay .co-mark {
   position: relative;
   top: 0;
@@ -98,10 +121,6 @@ dialog.co.co-welcome[open] {
 }
 .co-login form label[hidden] {
   display: none;
-}
-.co-login form label:not([hidden]),
-.co-login .co-hello {
-  animation: co-enter 0.22s ease-out;
 }
 .co-login .co-login-actions {
   display: flex;
@@ -117,7 +136,7 @@ dialog.co.co-welcome[open] {
 @media (max-width: 850px) {
   .co-login .co-landscape {
     height: clamp(178px, calc(100svh - 386px - var(--co-safe-bottom)), 56svh);
-    transition: height 0.25s ease;
+    transition: height var(--co-expand) var(--co-ease);
   }
   .co-login .co-landscape .co-depth img {
     object-position: 61% center;
@@ -156,9 +175,6 @@ dialog.co-welcome::backdrop {
   outline: 2px solid var(--green);
 }
 
-html:has(.co-welcome[open]) .co-login {
-  visibility: hidden;
-}
 @media (max-width: 850px) {
   .co-login .co-landscape .co-greece {
     mask-image: linear-gradient(#000 76%, transparent 100%);

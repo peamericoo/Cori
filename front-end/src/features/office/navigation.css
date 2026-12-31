@@ -229,3 +229,22 @@
     display: none;
   }
 }
+
+.co-app-bar .co-bell {
+  display: flex;
+  transition: opacity var(--co-micro);
+}
+.co-app-bar .co-bell[inert] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .co > .co-action-dock > :is(button, .co-action-group) {
+    animation: co-action-arrive var(--co-nav) var(--co-ease) backwards;
+  }
+}
+@keyframes co-action-arrive {
+  from {
+    translate: 0 8px;
+    opacity: 0;
+  }
+}

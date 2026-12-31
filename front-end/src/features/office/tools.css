@@ -31,7 +31,9 @@
 .co-pro-talk > div {
   font-weight: 500;
   font-size: 16px;
-  animation: co-enter var(--co-expand) var(--co-ease);
+}
+.co-pro-talk [aria-live] {
+  animation: co-enter var(--co-micro) var(--co-ease);
 }
 .co-talk-actions {
   grid-column: 1/-1;
@@ -78,8 +80,7 @@
     font-size: 15px;
   }
   .co-office:has(#menu.is-open) > .co-top {
-    position: absolute;
-    inset: 0 0 auto;
+    position: relative;
     z-index: 20;
     pointer-events: none;
   }

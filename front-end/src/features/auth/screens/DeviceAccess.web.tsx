@@ -1,3 +1,5 @@
+import { MotionLayout } from "../../office/Motion.web";
+import { Disclosure } from "../../office/Disclosure.web";
 import { useCallback, useEffect, useState } from "react";
 import { Icon, Failure } from "../../office/ui.web";
 import { createDeviceAccess, type PasskeyRecord } from "../api/deviceAccess";
@@ -173,19 +175,25 @@ function AccessOptions() {
 
 export function DeviceAccess() {
   const patient = useAuthStore((s) => s.role === "patient");
-  const [open, toggle] = useState(false);
+  const [version, refresh] = useState(0);
   return (
-    <details
+    <Disclosure
       name={patient ? "settings" : undefined}
       className="da-access"
-      onToggle={(event) => toggle(event.currentTarget.open)}
+      onToggle={(event) => {
+        if (event.currentTarget.open) refresh((value) => value + 1);
+      }}
     >
       <summary>
         {!patient && <Icon name="shield-checkmark-outline" size={19} />}
         <span>Segurança de entrada</span>
         {!patient && <Icon name="chevron-down-outline" size={17} />}
       </summary>
-      {open && <AccessOptions />}
-    </details>
+      {version > 0 && (
+        <MotionLayout>
+          <AccessOptions key={version} />
+        </MotionLayout>
+      )}
+    </Disclosure>
   );
 }

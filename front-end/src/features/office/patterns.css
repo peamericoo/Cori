@@ -39,6 +39,7 @@
   .co:is(.co-office, .pt, .jr-shell, .co-journey, .da-choice)::before,
   .co.co-login > section::before,
   .co-arrival::before,
+  .co-redraw::after,
   .co-patterns button::before {
     content: "";
     position: fixed;
@@ -51,14 +52,33 @@
     mask: var(--co-drawing) center top / 620px repeat;
   }
   .co-arrival::before,
-  .co.da-choice::before {
+  .co.da-choice::before,
+  .co.da-choice.co-redraw::after {
     opacity: 0.14;
   }
-  .co.co-login > section::before {
+  .co.co-login > section::before,
+  .co.co-login > section.co-redraw::after {
     position: absolute;
     opacity: 0.11;
     inset: 0;
     background: linear-gradient(transparent 1%, var(--green) 58%);
+  }
+  .co-redraw::after {
+    --co-drawing: var(--co-last-drawing);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .co-redraw::before,
+    .co-redraw::after {
+      animation: co-wallpaper var(--co-expand) var(--co-ease-image) both;
+    }
+    .co-redraw::after {
+      animation-direction: reverse;
+    }
+  }
+  @keyframes co-wallpaper {
+    from {
+      opacity: 0;
+    }
   }
   .co .co-patterns button::before {
     position: absolute;
@@ -116,10 +136,25 @@
 }
 @media (forced-colors: active) {
   .co:is(.co-office, .pt, .jr-shell, .co-journey, .da-choice)::before,
-  .co.co-login > section::before {
+  .co.co-login > section::before,
+  .co-redraw::after {
     display: none;
   }
   .co .co-patterns button[aria-pressed="true"] {
     outline: 3px solid Highlight;
   }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .co .co-patterns button {
+    transition:
+      border-color var(--co-micro) var(--co-ease),
+      box-shadow var(--co-micro) var(--co-ease);
+  }
+  .co .co-patterns .co-icon {
+    transition: opacity var(--co-micro) var(--co-ease);
+  }
+}
+.co .co-patterns [aria-pressed="false"] .co-icon {
+  opacity: 0;
 }

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Cori · Laboratório de movimento</title>
+<style>
+:root{color-scheme:light;--ink:#292340;--violet:#55418a;--bg:#f4f1ed;--line:#28204122;--paper:#fffcf8;--muted:#645d71;--accent:#f6dfb6}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);font:15px/1.45 system-ui,sans-serif;background:radial-gradient(ellipse at 20% 0,#efe8ff,transparent 58%),var(--bg)}
+header{display:flex;align-items:center;gap:18px;border-bottom:1px solid var(--line);padding:12px 4vw}h1,h2,p{margin:0}h1,h2{font:normal 32px/1.1 Georgia,serif;letter-spacing:-.04em}header span,small,.tag{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}header small{margin-left:auto}header img{width:36px;height:36px;object-fit:contain}
+main{max-width:1320px;margin:auto;padding:22px 4vw;display:grid;grid-template-columns:minmax(260px,1fr) minmax(440px,2.35fr);gap:clamp(22px,4vw,50px)}section,aside{min-width:0}aside{display:flex;flex-direction:column;gap:15px;padding-top:6px}label{display:grid;gap:5px}button,select,.download{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:13px;min-height:44px;padding:8px 11px;cursor:pointer;min-width:0;max-width:100%}button:hover,select:hover,.download:hover{border-color:var(--violet)}:focus-visible{outline:3px solid #bf700d;outline-offset:2px}
+h2{font-size:clamp(26px,2.3vw,34px);margin:3px 0 0}#insight{line-height:1.58}#stats,footer,.download,details{font-size:13px;color:var(--muted)}summary{cursor:pointer}.stage{display:grid;grid-template-columns:1fr 1fr;gap:10px}figure{margin:0;text-align:center;min-width:0}figcaption{display:flex;align-items:center;justify-content:center;gap:9px;margin-bottom:8px}figcaption b{padding:3px 12px;border-radius:40px;background:#e5dfdc;font-size:13px}.new b{background:#e2d9fb;color:var(--violet)}output{font-variant-numeric:tabular-nums;font-size:13px}
+video{width:100%;max-width:calc(66vh * .462);height:auto;vertical-align:top;aspect-ratio:390/844;object-fit:contain;border-radius:17px;box-shadow:0 8px 28px #241a4518;background:#e8e3ef}
+.controls{margin:14px auto 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center}input{width:100%;accent-color:var(--violet);cursor:pointer;display:block;margin:12px 0 0}#play,.active{font-weight:650;color:white;background:var(--violet)}#play{min-width:114px}.download{display:inline-flex;align-items:center;min-height:36px;text-decoration:none}.links{display:flex;gap:7px;flex-wrap:wrap}button:disabled{opacity:.45;cursor:default}footer{padding:15px 4vw;border-top:1px solid var(--line)}#moment{display:block;min-height:24px;text-align:center;margin-top:7px;font-size:14px;color:var(--violet)}.rule{border-top:1px solid var(--line);padding-top:15px}
+@media(max-width:750px){body{font-size:14px}header{gap:10px;padding:9px 12px}header small,aside h2{display:none}main{display:flex;flex-direction:column;padding:12px;gap:12px}aside{display:contents}.selectors{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.85fr);gap:7px}.selectors label{min-width:0}#insight,.links,details,#stats{order:3}.stage{gap:6px}video{max-width:100%;border-radius:10px}figcaption{flex-direction:column;gap:3px}select{width:100%;text-overflow:ellipsis}h1{font-size:26px}#moment{font-size:12px}button{padding:7px 9px}.controls{margin-top:6px}}
+@media(min-width:751px){.selectors label+label{margin-top:14px}}@media(prefers-reduced-motion:no-preference){button,select{transition:background .18s,border-color .18s}}
+</style>
+<header><img alt="" src="data:image/png;base64,__OWL__"><h1>Cori</h1><span>Movimento</span><small>Estudo de interface · PWA</small></header>
+<main>
+<aside>
+<div class="selectors">
+<label><span class="tag">Perfil</span><select id="role"></select></label>
+<label><span class="tag">Cena</span><select id="scene"></select></label>
+</div>
+<h2 id="heading"></h2>
+<p id="insight"></p>
+<label><span class="tag">Comparar a partir de</span><select id="event"></select></label>
+<p id="stats" class="rule"></p>
+<div class="links"><a id="left" class="download">↓ Antes</a><a id="right" class="download">↓ Depois</a></div>
+<details><summary>Como ler a comparação</summary>Selecione uma ação para alinhar o par pelo horário do toque. Cada vídeo mantém as pausas e os tempos reais do seu ensaio. As ações seguintes podem ter pequenas diferenças de horário. O avanço usa os instantes de apresentação do vídeo novo e busca o quadro correspondente no anterior. O navegador pode repetir a mesma imagem em uma das colunas. As capturas são silenciosas e usam somente dados sintéticos.</details>
+</aside>
+<section>
+<div class="stage">
+<figure><figcaption><b>Antes</b> <output id="ta"></output></figcaption><video muted playsinline preload="auto" aria-label="Antes"></video></figure>
+<figure class="new"><figcaption><b>Depois</b> <output id="tb"></output></figcaption><video muted playsinline preload="auto" aria-label="Depois"></video></figure>
+</div>
+<input type="range" id="seek" aria-label="Posição" step=".001" value="0">
+<output id="moment"></output>
+<div class="controls"><button id="prev" aria-label="Quadro anterior">‹ 1</button><button id="play">Reproduzir</button><button id="next" aria-label="Próximo quadro">1 ›</button>
+<button data-rate="1" class="active">1×</button><button data-rate=".5">0,5×</button><button data-rate=".25">0,25×</button><button data-rate=".1">0,1×</button></div>
+</section></main>
+<footer>__N__ pares de gravações independentes · Chromium em Linux · Dados sintéticos · Funciona sem internet</footer>
+<script>
+const rows=__DATA__;
+const $=id=>document.getElementById(id),[a,b]=document.querySelectorAll("video"),vs=[a,b];
+let row,offset=0,rate=1,playing=false,serial=0,raf=0;
+function options(id,list){$(id).replaceChildren(...list.map(([id,name])=>new Option(name,id)))}
+function pos(v,x){return Math.min(Math.max(x,0),v.duration||0)}
+function indexAt(ts,x){let lo=0,hi=ts.length;while(lo<hi){const m=(lo+hi)>>1;if(ts[m]<=x+.0001)lo=m+1;else hi=m}return Math.max(0,lo-1)}
+function draw(){
+ vs.forEach((v,k)=>{let ts=row.media[k].ts;$(k?"tb":"ta").value=v.currentTime.toFixed(3).replace(".",",")+" s · "+(1+indexAt(ts,v.currentTime))+"/"+ts.length});
+ $("seek").value=b.currentTime;
+ const event=row.events.filter(x=>x[2]<=b.currentTime+.001).at(-1);
+ $("moment").value=event?event[0]:"Início da cena"
+}
+function pause(){playing=false;cancelAnimationFrame(raf);vs.forEach(v=>v.pause());$("play").textContent="Reproduzir";draw()}
+function seek(t){pause();b.currentTime=pos(b,t);a.currentTime=pos(a,t+offset);draw()}
+function tick(){
+ if(!playing)return;
+ const match=pos(a,b.currentTime+offset);
+ if(!a.seeking&&!b.seeking&&Math.abs(a.currentTime-match)>.075)a.currentTime=match;
+ if(b.ended){pause();return}
+ draw();raf=requestAnimationFrame(tick)
+}
+async function play(){
+ if(playing)return pause();
+ if(b.ended||b.currentTime>=b.duration-.005)seek(0);
+ vs.forEach(v=>v.playbackRate=rate);
+ playing=true;$("play").textContent="Pausar";
+ try{await Promise.all(vs.map(v=>v.play()));if(playing)tick()}
+ catch(e){if(e.name!=="AbortError"){pause();$("moment").value="Use os links de vídeo para abrir em um reprodutor compatível."}}
+}
+function jump(){
+ const pick=row.events[+$("event").value];
+ offset=pick?pick[1]-pick[2]:0;
+ seek(pick?Math.max(0,pick[2]-.075):0)
+}
+function step(dir){
+ const ts=row.media[1].ts;
+ const n=indexAt(ts,b.currentTime);
+ seek(ts[Math.min(ts.length-1,Math.max(0,n+dir))]+.0003)
+}
+async function load(){
+ if(row)pause();
+ let s=++serial;
+ row=rows[+$("scene").value];
+ $("heading").textContent=row.title;$("insight").textContent=row.note;
+ $("stats").textContent=row.media.map((m,i)=>(i?"Depois":"Antes")+" · "+m.fps+" imagens/s").join("   /   ");
+ options("event",[[-1,"Início da cena"],...row.events.map(([name,t],i)=>[i,(i+1)+" · "+name])]);
+ await Promise.all(vs.map((v,k)=>new Promise(resolve=>{
+   if(v.src)URL.revokeObjectURL(v.src);
+   const data=atob(row.media[k].data),bytes=new Uint8Array(data.length);
+   for(let i=0;i<data.length;i++)bytes[i]=data.charCodeAt(i);
+   const url=URL.createObjectURL(new Blob([bytes],{type:"video/mp4"}));
+   v.onloadedmetadata=resolve;v.src=url;
+   const link=$(k?"right":"left");link.href=url;link.download=row.id+(k?"-depois":"-antes")+".mp4"
+ })));
+ if(s!==serial)return;
+ $("seek").max=b.duration;
+ jump()
+}
+function filter(){
+ options("scene",rows.map((r,i)=>[i,r.title,r.role]).filter(r=>r[2]===$("role").value));
+ load()
+}
+options("role",Array.from(new Set(rows.map(r=>r.role))).map(x=>[x,x]));
+$("role").onchange=filter;$("scene").onchange=load;$("event").onchange=jump;
+$("prev").onclick=()=>step(-1);$("next").onclick=()=>step(1);$("play").onclick=play;
+$("seek").oninput=e=>seek(+e.target.value);
+document.querySelectorAll("[data-rate]").forEach(el=>el.onclick=()=>{
+ rate=Number(el.dataset.rate);vs.forEach(v=>v.playbackRate=rate);
+ document.querySelectorAll("[data-rate]").forEach(x=>{x.classList.toggle("active",el===x);x.setAttribute("aria-pressed",el===x)})
+});
+addEventListener("keydown",e=>{if(e.target.closest("button,select,input,a,summary"))return;
+ if([" ","ArrowRight","ArrowLeft"].includes(e.key)){e.preventDefault();if(e.key===" ")play();else step(e.key==="ArrowRight"?1:-1)}});
+filter()
+</script></html>

@@ -59,42 +59,42 @@ function HoursEditor({ initial, token }: { initial: Availability; token: string 
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
 
-  if (!editing)
-    return (
-      <section className="co-config">
-        <header className="co-vista">
-          <Landscape scene="hours" />
-          <h1>Disponibilidade</h1>
-        </header>
-        <ScreenAction>
-          <button
-            className="co-primary"
-            onClick={() => {
-              setBlocks(saved.blocks);
-              setTz(saved.timezone);
-              setFrom("");
-              setTo("");
-              warn("");
-              reset();
-              edit(true);
-            }}
-          >
-            <Icon name="pencil-outline" /> Editar horários
-          </button>
-        </ScreenAction>
-        {notice}
-        <div className="co-sheet">
-          <HoursSummary rules={saved} />
-          <div className="co-info-line">
-            <span>Regras da agenda</span>
-            <Info label="Regras da agenda">
-              Estes horários valem para novas reservas e reagendamentos. Ao bloquear um período, as
-              consultas que já existem continuam na agenda.
-            </Info>
-          </div>
+  const summary = (
+    <section className="co-config">
+      <header className="co-vista">
+        <Landscape scene="hours" />
+        <h1>Disponibilidade</h1>
+      </header>
+      <ScreenAction>
+        <button
+          className="co-primary"
+          onClick={() => {
+            setBlocks(saved.blocks);
+            setTz(saved.timezone);
+            setFrom("");
+            setTo("");
+            warn("");
+            reset();
+            edit(true);
+          }}
+        >
+          <Icon name="pencil-outline" /> Editar horários
+        </button>
+      </ScreenAction>
+      {!editing && notice}
+      <div className="co-sheet">
+        <HoursSummary rules={saved} />
+        <div className="co-info-line">
+          <span>Regras da agenda</span>
+          <Info label="Regras da agenda">
+            Estes horários valem para novas reservas e reagendamentos. Ao bloquear um período, as
+            consultas que já existem continuam na agenda.
+          </Info>
         </div>
-      </section>
-    );
+      </div>
+    </section>
+  );
+  if (!editing) return summary;
   const zones = [
     ...new Set([
       saved.timezone,
@@ -123,7 +123,7 @@ function HoursEditor({ initial, token }: { initial: Availability; token: string 
       blocks,
     };
   }
-  return (
+  const form = (
     <StepForm
       busy={busy}
       submitLabel="Salvar horários"
@@ -327,16 +327,22 @@ function HoursEditor({ initial, token }: { initial: Availability; token: string 
           ),
         },
       ]}
-      onSubmit={(e) => {
+      onSubmit={(e, dismiss) => {
         e.preventDefault();
         const rules = schedule(new FormData(e.currentTarget));
         void run(async () => {
           const result = await officeApi(token).updateHours(rules);
           setSaved(result);
-          edit(false);
+          dismiss(() => edit(false));
         });
       }}
     />
+  );
+  return (
+    <>
+      {summary}
+      {form}
+    </>
   );
 }
 

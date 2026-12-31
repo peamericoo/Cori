@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { reducedMotion } from "./Motion.web";
+import { reducedMotion, durationMs } from "./Motion.web";
 
 export function ChangingValue({ value }: { value: string }) {
   const previous = useRef(value);
@@ -16,7 +16,7 @@ export function ChangingValue({ value }: { value: string }) {
         { opacity: 1, transform: "translateY(0)" },
       ],
       {
-        duration: parseFloat(styles.getPropertyValue("--co-micro")) || 160,
+        duration: durationMs(styles.getPropertyValue("--co-micro")),
         easing: styles.getPropertyValue("--co-ease").trim() || "ease-out",
       },
     );
