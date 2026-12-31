@@ -17,7 +17,9 @@ export function createDeviceAccess(baseUrl = getApiBaseUrl(), fetchImpl = fetch)
     cookie = false,
     signal?: AbortSignal,
   ) {
-    return requestJson<T>(fetchImpl, endpoint, path, {
+    const firstParty = cookie && process.env.EXPO_PUBLIC_SESSION_PROXY === "1";
+    return requestJson<T>(fetchImpl, firstParty ? "/auth" : endpoint, path, {
+      ...(firstParty ? { referrerPolicy: "same-origin" as const } : {}),
       method: "POST",
       body: JSON.stringify(body),
       headers: token ? bearer(token) : {},

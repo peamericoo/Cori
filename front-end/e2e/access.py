@@ -30,11 +30,18 @@ def run(browser, patient):
     p = context.new_page()
     p.set_default_timeout(8000)
     failures, calls = [], []
+    first_party = []
+    p.on(
+        "response",
+        lambda r: first_party.append(urlsplit(r.url).path)
+        if r.url.startswith(BASE + "/auth/") and r.status == 200
+        else None,
+    )
     p.on("pageerror", lambda e: failures.append(e.name))
     p.on(
         "response",
         lambda r: calls.append((urlsplit(r.url).path, r.status))
-        if r.url.startswith(API + "/auth/")
+        if r.url.startswith((API + "/auth/", BASE + "/auth/"))
         else None,
     )
     p.add_init_script("""window.entries=[];
@@ -197,6 +204,8 @@ def run(browser, patient):
         assert len([1 for path, n in calls if path == "/auth/login" and n == 200]) == 1
         endpoint = "/auth/passkeys/login/verify" if patient else "/auth/resume"
         assert (endpoint, 200) in calls, calls
+        if not patient:
+            assert "/auth/remember" in first_party and "/auth/resume" in first_party
         print(name, mode, "reload without password verified")
         account()
         if patient:
@@ -246,6 +255,8 @@ def run(browser, patient):
         p.get_by_label("E-mail", exact=True).wait_for()
         p.wait_for_timeout(300)
         assert not context.cookies(API)
+        if not patient:
+            assert "/auth/forget" in first_party
         p.reload()
         p.get_by_label("E-mail", exact=True).wait_for()
         expect(p.locator("html")).to_have_attribute("data-pattern", "oliveiras")
