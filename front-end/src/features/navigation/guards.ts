@@ -14,7 +14,6 @@ const SETTINGS_ROUTE = "/psicologo/configuracoes";
 const TRIAGE_ROUTE = "/psicologo/triagens";
 const PATIENTS_ROUTE = "/psicologo/pacientes";
 const AGENDA_ROUTE = "/psicologo/agenda";
-const ACTIVITIES_ROUTE = "/psicologo/atividades";
 const FORMS_ROUTE = "/psicologo/formularios";
 const TIMELINE_ROUTE = "/psicologo/timeline";
 
@@ -114,16 +113,6 @@ export function resolvePsychologistAgendaRedirect(auth: NavigationAuthSnapshot):
   return auth.onboardingCompleted ? null : ONBOARDING_ROUTE;
 }
 
-export function resolvePsychologistActivitiesRedirect(auth: NavigationAuthSnapshot): string | null {
-  if (!auth.hydrated) {
-    return null;
-  }
-  if (auth.status !== "authenticated") {
-    return LOGIN_ROUTE;
-  }
-  return auth.onboardingCompleted ? null : ONBOARDING_ROUTE;
-}
-
 export function resolvePsychologistFormsRedirect(auth: NavigationAuthSnapshot): string | null {
   if (!auth.hydrated) {
     return null;
@@ -152,7 +141,6 @@ export const psychologistRoutes = {
   triage: TRIAGE_ROUTE,
   patients: PATIENTS_ROUTE,
   agenda: AGENDA_ROUTE,
-  activities: ACTIVITIES_ROUTE,
   forms: FORMS_ROUTE,
   timeline: TIMELINE_ROUTE,
 } as const;

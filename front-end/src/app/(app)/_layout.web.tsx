@@ -1,11 +1,20 @@
 import { OfficeGuide } from "../../features/office/OfficeGuide.web";
 import { Landscape } from "../../features/office/Landscape.web";
 import { Redirect, useRouter, Slot, usePathname, useGlobalSearchParams } from "expo-router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { useAuthStore } from "../../features/auth/hooks/useAuthStore";
 import { authStore } from "../../features/auth/store/authStore";
 import { useRealtimeStore } from "../../features/realtime/hooks/useRealtimeStore";
 import { Mark, Go, Icon, ThemeSwitch, type IconName } from "../../features/office/ui.web";
+
+import { Presence } from "../../features/office/Motion.web";
+
+const narrow = typeof matchMedia === "function" ? matchMedia("(max-width: 850px)") : null;
+function listenWidth(update: () => void) {
+  narrow?.addEventListener("change", update);
+  return () => narrow?.removeEventListener("change", update);
+}
+const isNarrow = () => !!narrow?.matches;
 
 const routes: [string, string, IconName][] = [
   ["sessao", "Visão geral", "grid-outline"],
@@ -14,7 +23,6 @@ const routes: [string, string, IconName][] = [
   ["sessao?aba=financeiro", "Financeiro", "wallet-outline"],
   ["sessao?aba=horarios", "Disponibilidade", "time-outline"],
   ["timeline", "Notificações", "notifications-outline"],
-  ["atividades", "Atividades", "albums-outline"],
   ["triagens", "Triagens", "file-tray-outline"],
   ["configuracoes", "Consultório", "settings-outline"],
   ["sessao?aba=acessos", "Acessos", "shield-checkmark-outline"],
@@ -36,6 +44,11 @@ export default function Workspace() {
   const path = usePathname();
   const { aba, modo } = useGlobalSearchParams();
   const [open, setOpen] = useState(false);
+  const mobile = useSyncExternalStore(listenWidth, isNarrow, isNarrow);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!mobile) setOpen(false);
+  }, [mobile]);
   const [online, setOnline] = useState(navigator.onLine);
   const section = path.split("/").pop() + (aba ? "?aba=" + aba : "");
   useEffect(() => {
@@ -55,22 +68,14 @@ export default function Workspace() {
     return () => window.removeEventListener("cori:pending", check);
   }, [role, profile?.onboardingCompleted, section, router]);
   const modern =
-    ["sessao", "agenda", "pacientes", "onboarding", "configuracoes", "atividades", "triagens"].some(
-      (key) => path.endsWith("/" + key),
+    ["sessao", "agenda", "pacientes", "onboarding", "configuracoes", "triagens"].some((key) =>
+      path.endsWith("/" + key),
     ) && modo !== "original";
   useEffect(() => {
     setOpen(false);
     const main = document.getElementById("office");
     main?.scrollTo(0, 0);
     main?.focus({ preventScroll: true });
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-      main?.animate(
-        [
-          { opacity: 0.88, transform: "translateY(5px)" },
-          { opacity: 1, transform: "none" },
-        ],
-        { duration: 160, easing: "ease-out" },
-      );
   }, [section, modo]);
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -89,11 +94,20 @@ export default function Workspace() {
     return <Redirect href="/psicologo/onboarding" />;
   if (profile.onboardingCompleted && section === "onboarding")
     return <Redirect href="/psicologo/sessao" />;
+  const covered = mobile && open;
+  const connection = !online
+    ? "Sem conexão"
+    : status === "connected"
+      ? "Conectado"
+      : "Sincronizando…";
   return (
     <div
       className="co co-office"
       onKeyDown={(e) => {
-        if (e.key === "Escape") setOpen(false);
+        if (open && e.key === "Escape" && !e.defaultPrevented) {
+          setOpen(false);
+          trigger.current?.focus({ preventScroll: true });
+        }
       }}
     >
       {profile.onboardingCompleted && (
@@ -105,22 +119,28 @@ export default function Workspace() {
           hideMenu={() => setOpen(false)}
         />
       )}
-      <a className="co-skip" href="#office">
+      <a className="co-skip" href="#office" inert={covered} aria-hidden={covered}>
         Ir ao conteúdo
       </a>
       <div className="co-top">
         <Mark />
+        {mobile && !open && (
+          <span role="status" className="co-sr">
+            {connection}
+          </span>
+        )}
         <div className="co-shortcuts">
-          {profile.onboardingCompleted && (
+          {profile.onboardingCompleted && !covered && (
             <Go path="/psicologo/timeline" current={section === "timeline"}>
-              <Icon name="notifications-outline" size={23} />
+              <Icon name="notifications-outline" size={23} active={section === "timeline"} />
               <span className="co-sr">Notificações</span>
             </Go>
           )}
           <button
             className="co-quiet"
+            ref={trigger}
             aria-expanded={open}
-            aria-controls="menu"
+            aria-controls={open ? "menu" : undefined}
             onClick={() => setOpen(!open)}
             aria-label="Menu"
           >
@@ -128,65 +148,71 @@ export default function Workspace() {
           </button>
         </div>
       </div>
-      <aside
-        id="menu"
-        className={open ? "is-open" : ""}
-        onClick={(event) => {
-          if ((event.target as HTMLElement).closest("a")) setOpen(false);
-        }}
-      >
-        <Mark />
-        {open && (
-          <div className="co-tools-intro">
-            <h1>Ferramentas</h1>
-            <Landscape compact priority />
-          </div>
-        )}
-        <nav aria-label="Principal">
-          {profile.onboardingCompleted &&
-            routes.map(([page, title, icon]) => (
-              <Go path={"/psicologo/" + page} key={page} current={section === page}>
-                <span className="co-tile">
-                  <Icon name={icon} size={22} />
-                </span>
-                {title}
-              </Go>
-            ))}
-          {open && profile.onboardingCompleted && (
-            <button
-              type="button"
-              className="co-menu-guide"
-              onClick={() => window.dispatchEvent(new Event("cori:guide"))}
-            >
-              <img src="/guide/cori0.png" alt="" width="54" height="54" />
-              Guia da Cori
-            </button>
+      <Presence show={!mobile || open} mode={mobile ? "panel" : "none"}>
+        <aside
+          id="menu"
+          className={open ? "is-open" : ""}
+          onClick={(event) => {
+            if ((event.target as HTMLElement).closest("a")) setOpen(false);
+          }}
+        >
+          <Mark />
+          {open && (
+            <div className="co-tools-intro">
+              <h1>Ferramentas</h1>
+              <Landscape compact priority />
+            </div>
           )}
-        </nav>
-        <div className="co-account">
-          <strong>{profile.fullName}</strong>
-          <span role="status">
-            {!online ? "Sem conexão" : status === "connected" ? "Conectado" : "Sincronizando…"}
-          </span>
-          <div>
-            <ThemeSwitch />
-            <button
-              type="button"
-              className="co-quiet"
-              onClick={() => void authStore.actions.logout()}
-            >
-              <Icon name="log-out-outline" />
-              Sair
-            </button>
+          <nav aria-label="Principal">
+            {profile.onboardingCompleted &&
+              routes.map(([page, title, icon]) => (
+                <Go path={"/psicologo/" + page} key={page} current={section === page}>
+                  <span className="co-tile">
+                    <Icon name={icon} size={22} active={section === page} />
+                  </span>
+                  {title}
+                </Go>
+              ))}
+            {open && profile.onboardingCompleted && (
+              <button
+                type="button"
+                className="co-menu-guide"
+                onClick={() => window.dispatchEvent(new Event("cori:guide"))}
+              >
+                <img src="/guide/cori0.png" alt="" width="54" height="54" />
+                Guia da Cori
+              </button>
+            )}
+          </nav>
+          <div className="co-account">
+            <strong>{profile.fullName}</strong>
+            <span role="status">{connection}</span>
+            <div>
+              <ThemeSwitch />
+              <button
+                type="button"
+                className="co-quiet"
+                onClick={() => void authStore.actions.logout()}
+              >
+                <Icon name="log-out-outline" />
+                Sair
+              </button>
+            </div>
           </div>
-        </div>
-      </aside>
-      <main id="office" tabIndex={-1} className={modern ? "" : "co-legacy"}>
-        {!online && (
+        </aside>
+      </Presence>
+      <main
+        id="office"
+        inert={covered}
+        aria-hidden={covered}
+        tabIndex={-1}
+        className={modern ? "" : "co-legacy"}
+      >
+        <Presence show={!online} mode="expand">
           <p className="co-error" role="alert">
             Sem conexão. Vamos atualizar a tela quando o acesso voltar.
           </p>
-        )}
+        </Presence>
         {!modern && (
           <header>
             <h1>{routes.find((r) => r[0] === section)?.[1]}</h1>
@@ -195,11 +221,11 @@ export default function Workspace() {
         )}
         <Slot />
       </main>
-      {profile.onboardingCompleted && !open && (
-        <nav aria-label="Atalhos" className="co-tabs">
+      {profile.onboardingCompleted && (
+        <nav inert={covered} aria-hidden={covered} aria-label="Atalhos" className="co-tabs">
           {tabs.map(([page, title, icon]) => (
             <Go path={"/psicologo/" + page} key={page} current={section === page}>
-              <Icon name={icon} size={22} />
+              <Icon name={icon} size={22} active={section === page} />
               {title}
             </Go>
           ))}

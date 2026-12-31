@@ -103,22 +103,6 @@ export default function ProtectedLayout() {
         }}
       />
       <Tabs.Screen
-        name="psicologo/atividades"
-        options={{
-          title: "Atividades",
-          tabBarLabel: ({ focused }) => <BottomTabLabel focused={focused} label="Atividades" />,
-          tabBarIcon: ({ focused }) => (
-            <BottomTabIcon
-              focused={focused}
-              icons={{
-                outline: "pulse-outline",
-                filled: "pulse",
-              }}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
         name="psicologo/formularios"
         options={{
           title: "Builder de Formularios",

@@ -1,5 +1,4 @@
 const routes = {
-  activity: "/psicologo/atividades",
   form: "/psicologo/formularios",
   intake: "/psicologo/triagens",
   session: "/psicologo/agenda",

@@ -10,7 +10,7 @@ import {
   dateText,
   matches,
   text,
-} from "../../activities/screens/TaskDesk.web";
+} from "./TaskDesk.web";
 import { Review, StepForm } from "../../office/Flow.web";
 import { Failure, Icon, useResource, useSubmit, useToken } from "../../office/ui.web";
 import { createTriageApiClient, type TriageApiClient } from "../api/triageApiClient";
