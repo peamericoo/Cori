@@ -9,7 +9,6 @@ from sqlalchemy import Select, asc, desc, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.models import (
-    Activity,
     AuthRefreshToken,
     Patient,
     PatientProfileChange,
@@ -643,22 +642,6 @@ class PatientService:
             query = query.where(ClinicalSession.status.in_(statuses))
         return int(db.scalar(query) or 0)
 
-    def _count_patient_activities(
-        self,
-        db: Session,
-        *,
-        tenant_id: UUID,
-        patient_id: UUID,
-        window: WindowRange,
-    ) -> int:
-        query: Select[tuple[int]] = select(func.count(Activity.id)).where(
-            Activity.tenant_id == tenant_id,
-            Activity.patient_id == patient_id,
-            Activity.assigned_at >= window.start_at,
-            Activity.assigned_at < window.end_at,
-        )
-        return int(db.scalar(query) or 0)
-
     def get_patient_overview_kpis(
         self,
         db: Session,
@@ -686,8 +669,6 @@ class PatientService:
 
         completed_window = _to_day_window(current_local_day, tz=tz)
         upcoming_window = _to_forward_window(current_local_day, tz=tz, days=30)
-        activities_anchor_day = current_local_day - timedelta(days=29)
-        activities_window = _to_forward_window(activities_anchor_day, tz=tz, days=30)
 
         current_completed_sessions = self._count_patient_sessions(
             db,
@@ -703,12 +684,6 @@ class PatientService:
             window=upcoming_window,
             statuses=UPCOMING_SESSION_STATUSES,
         )
-        current_assigned_activities = self._count_patient_activities(
-            db,
-            tenant_id=tenant_id,
-            patient_id=patient_id,
-            window=activities_window,
-        )
 
         patient_created_at = patient.created_at
         if patient_created_at.tzinfo is None:
@@ -721,7 +696,6 @@ class PatientService:
 
         completed_comparisons: list[PatientOverviewKpiComparisonResponse] = []
         upcoming_comparisons: list[PatientOverviewKpiComparisonResponse] = []
-        activities_comparisons: list[PatientOverviewKpiComparisonResponse] = []
         journey_comparisons: list[PatientOverviewKpiComparisonResponse] = []
 
         for item in BASELINE_ITEMS:
@@ -759,19 +733,6 @@ class PatientService:
                 statuses=UPCOMING_SESSION_STATUSES,
             )
 
-            baseline_activity_start = baseline_anchor - timedelta(days=29)
-            activities_baseline_window = _to_forward_window(
-                baseline_activity_start,
-                tz=tz,
-                days=30,
-            )
-            activities_baseline_any = self._count_patient_activities(
-                db,
-                tenant_id=tenant_id,
-                patient_id=patient_id,
-                window=activities_baseline_window,
-            )
-
             journey_baseline_value = (
                 0
                 if baseline_anchor < patient_created_local_day
@@ -800,18 +761,6 @@ class PatientService:
                     window=upcoming_baseline_window,
                     missing_baseline=upcoming_baseline_any == 0,
                     metadata={"baseline_session_records": upcoming_baseline_any},
-                )
-            )
-            activities_comparisons.append(
-                _build_comparison(
-                    item=item,
-                    current_value=float(current_assigned_activities),
-                    baseline_value=(
-                        None if activities_baseline_any == 0 else float(activities_baseline_any)
-                    ),
-                    window=activities_baseline_window,
-                    missing_baseline=activities_baseline_any == 0,
-                    metadata={"baseline_activity_records": activities_baseline_any},
                 )
             )
             journey_comparisons.append(
@@ -851,15 +800,6 @@ class PatientService:
                     window_end_at=upcoming_window.end_at,
                     comparisons=upcoming_comparisons,
                     metadata={"valid_statuses": list(UPCOMING_SESSION_STATUSES)},
-                ),
-                PatientOverviewKpiCardResponse(
-                    key="assigned_activities",
-                    unit="count",
-                    current_value=float(current_assigned_activities),
-                    window_start_at=activities_window.start_at,
-                    window_end_at=activities_window.end_at,
-                    comparisons=activities_comparisons,
-                    metadata={},
                 ),
                 PatientOverviewKpiCardResponse(
                     key="patient_journey_days",

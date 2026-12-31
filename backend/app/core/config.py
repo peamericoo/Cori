@@ -19,8 +19,6 @@ class Settings(BaseSettings):
     redis_url: str = "redis://redis:6379/0"
     worker_heartbeat_seconds: int = 20
     worker_enable_session_reminders: bool = False
-    worker_enable_activities_overdue: bool = False
-    worker_enable_activities_dispatch: bool = False
     worker_enable_forms_dispatch: bool = False
     worker_max_jobs_per_cycle: int = 100
     worker_job_claim_timeout_seconds: int = 1
@@ -37,7 +35,6 @@ class Settings(BaseSettings):
     refresh_token_exp_days: int = 15
     patient_invite_base_url: str = "http://127.0.0.1:8090/paciente/convite"
     patient_sessions_base_url: str = "http://127.0.0.1:8090/paciente/sessoes"
-    patient_activities_base_url: str = "http://127.0.0.1:8090/paciente/atividades"
     patient_forms_base_url: str = "http://127.0.0.1:8090/paciente/formularios"
 
     def preview_expired(self) -> bool:
@@ -72,7 +69,6 @@ class Settings(BaseSettings):
             for url in (
                 self.patient_invite_base_url,
                 self.patient_sessions_base_url,
-                self.patient_activities_base_url,
                 self.patient_forms_base_url,
             ):
                 parsed = urlsplit(url)

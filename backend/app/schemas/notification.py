@@ -5,7 +5,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 NotificationCategory = Literal[
     "sessions",
-    "activities",
     "forms",
     "documents",
     "notifications",
@@ -14,7 +13,6 @@ NotificationCategory = Literal[
 NotificationRuleCategory = Literal[
     "all",
     "sessions",
-    "activities",
     "forms",
     "documents",
     "notifications",
@@ -111,7 +109,6 @@ class UnifiedTimelineEventResponse(BaseModel):
     actor_label: str
     actor_id: str | None
     session_id: str | None
-    activity_id: str | None
     form_id: str | None
     notification_delivery_id: str | None
     payload: dict[str, object]

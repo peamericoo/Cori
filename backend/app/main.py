@@ -6,8 +6,6 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes_activities import router as activities_router
-from app.api.routes_activity_templates import router as activity_templates_router
 from app.api.routes_admin import router as admin_router
 from app.api.routes_auth import router as auth_router
 from app.api.routes_form_templates import router as form_templates_router
@@ -64,8 +62,6 @@ def create_app() -> FastAPI:
             },
         )
 
-    app.include_router(activities_router)
-    app.include_router(activity_templates_router)
     app.include_router(auth_router)
     app.include_router(portal_router)
     app.include_router(journal_router)

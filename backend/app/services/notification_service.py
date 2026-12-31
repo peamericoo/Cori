@@ -8,7 +8,6 @@ from sqlalchemy import Select, func, select, text
 from sqlalchemy.orm import Session
 
 from app.models import (
-    Activity,
     ClinicalForm,
     NotificationDelivery,
     NotificationRule,
@@ -31,7 +30,6 @@ NOTIFICATION_STATUS_ACTION_TAKEN = "action_taken"
 NOTIFICATION_STATUS_FAILED = "failed"
 
 CATEGORY_SESSIONS = "sessions"
-CATEGORY_ACTIVITIES = "activities"
 CATEGORY_FORMS = "forms"
 CATEGORY_DOCUMENTS = "documents"
 CATEGORY_NOTIFICATIONS = "notifications"
@@ -40,7 +38,6 @@ CATEGORY_ALL = "all"
 
 TIMELINE_CATEGORIES = {
     CATEGORY_SESSIONS,
-    CATEGORY_ACTIVITIES,
     CATEGORY_FORMS,
     CATEGORY_DOCUMENTS,
     CATEGORY_NOTIFICATIONS,
@@ -112,7 +109,6 @@ def resolve_event_category(
     *,
     event_type: str,
     session_id: UUID | None = None,
-    activity_id: UUID | None = None,
     form_id: UUID | None = None,
 ) -> str:
     if event_type.startswith("notification_"):
@@ -121,12 +117,8 @@ def resolve_event_category(
         return CATEGORY_DOCUMENTS
     if event_type.startswith("app_"):
         return CATEGORY_APP_USAGE
-    if event_type.startswith("activity_"):
-        return CATEGORY_ACTIVITIES
     if event_type.startswith("form_"):
         return CATEGORY_FORMS
-    if activity_id is not None:
-        return CATEGORY_ACTIVITIES
     if form_id is not None:
         return CATEGORY_FORMS
     if session_id is not None or event_type.startswith("session_"):
@@ -152,7 +144,6 @@ def resolve_entity_reference(
         return payload_entity_type, resolved_id
 
     for key, inferred_type in (
-        ("activity_id", "activity"),
         ("form_id", "form"),
         ("session_id", "session"),
     ):
@@ -160,8 +151,6 @@ def resolve_entity_reference(
         if isinstance(value, str):
             return inferred_type, value
 
-    if event_type.startswith("activity_"):
-        return "activity", None
     if event_type.startswith("form_"):
         return "form", None
     if event_type.startswith("session_"):
@@ -173,7 +162,6 @@ def categorize_timeline_event(event: TimelineEvent) -> str:
     return resolve_event_category(
         event_type=event.event_type,
         session_id=event.session_id,
-        activity_id=event.activity_id,
         form_id=event.form_id,
     )
 
@@ -239,20 +227,6 @@ class NotificationService:
         _set_rls_bypass(db)
         token_hash = _hash_token(patient_access_token)
         now = _utcnow()
-
-        activity = db.scalar(
-            select(Activity).where(Activity.patient_access_token_hash == token_hash)
-        )
-        if activity is not None:
-            if activity.patient_access_token_expires_at <= now:
-                raise NotificationServiceError(
-                    status_code=status.HTTP_410_GONE,
-                    detail="Token de notificacoes expirado.",
-                )
-            patient = bind_active_patient(db, activity.tenant_id, activity.patient_id)
-            if patient is None:
-                raise NotificationServiceError(status_code=404, detail="Link inválido.")
-            return patient, activity.tenant_id
 
         form = db.scalar(
             select(ClinicalForm).where(ClinicalForm.patient_access_token_hash == token_hash)

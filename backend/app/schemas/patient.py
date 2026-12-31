@@ -12,7 +12,6 @@ PatientOverviewBaselineItem = Literal["yesterday", "weekAgo", "monthAgo"]
 PatientOverviewKpiCardKey = Literal[
     "completed_sessions",
     "upcoming_sessions",
-    "assigned_activities",
     "patient_journey_days",
 ]
 PatientOverviewTrendDirection = Literal["up", "down", "flat", "unknown"]

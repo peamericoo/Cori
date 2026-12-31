@@ -17,7 +17,6 @@ BATCH_SIZE = 100
 PENDING_KEY = "cori.realtime"
 # Keep legacy event labels, never the user-supplied inbox title or body.
 PUBLIC_LABELS = {
-    "activity_assigned": "Nova atividade atribuida",
     "form_assigned": "Novo formulario disponivel",
     "session_confirmed_by_patient": "Paciente confirmou presenca",
 }
@@ -51,7 +50,6 @@ def _message(delivery: NotificationDelivery) -> str:
                 for k in (
                     "source_template_id",
                     "send_mode",
-                    "activity_id",
                     "form_id",
                     "session_id",
                     "entity_type",

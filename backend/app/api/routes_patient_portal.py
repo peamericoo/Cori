@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.dependencies import AuthContext, get_db, get_patient
 from app.models import (
-    Activity,
     AssignmentIdempotencyKey,
     AuthRefreshToken,
     ClinicalForm,
@@ -26,7 +25,7 @@ from app.models import (
 from app.models import Session as Visit
 from app.schemas.session import SessionActionRequest, SessionCreateRequest, SessionLocationMode
 from app.services.availability import Availability, professional, slots
-from app.services.material_scope import active_activities, active_forms, pending_counts
+from app.services.material_scope import active_forms, pending_forms
 from app.services.notification_outbox import enqueue_realtime
 from app.services.notification_service import notification_service, resolve_entity_reference
 from app.services.session_service import SessionServiceError, session_service
@@ -75,12 +74,11 @@ class Notice(Strict):
     id: UUID
     title: str
     opened_at: datetime | None
-    entity_type: Literal["session", "activity", "form"] | None = None
+    entity_type: Literal["session", "form"] | None = None
     entity_id: UUID | None = None
 
 
 class PendingMaterials(Strict):
-    activities: int
     forms: int
 
 
@@ -134,20 +132,20 @@ def project_notices(context: AuthContext, db: Session, visits: list[Appointment]
         kind, identifier = resolve_entity_reference(
             event_type=row.event_type, metadata=row.metadata_payload
         )
-        if kind not in ("session", "activity", "form") or not identifier:
+        if kind not in ("session", "form") or not identifier:
             continue
         try:
             candidates[row.id] = (kind, UUID(identifier))
         except ValueError:
             continue
     allowed = {"session": {visit.id for visit in visits}}
-    for kind, column, scope in (
-        ("activity", Activity.id, active_activities),
-        ("form", ClinicalForm.id, active_forms),
-    ):
-        ids = {key for target, key in candidates.values() if target == kind}
-        if ids:
-            allowed[kind] = set(db.scalars(select(column).where(column.in_(ids), scope(context))))
+    ids = {key for target, key in candidates.values() if target == "form"}
+    if ids:
+        allowed["form"] = set(
+            db.scalars(
+                select(ClinicalForm.id).where(ClinicalForm.id.in_(ids), active_forms(context))
+            )
+        )
     for item in result:
         if item.id in candidates:
             kind, key = candidates[item.id]
@@ -155,8 +153,6 @@ def project_notices(context: AuthContext, db: Session, visits: list[Appointment]
                 item.entity_id = key
                 if kind == "session":
                     item.entity_type = "session"
-                elif kind == "activity":
-                    item.entity_type = "activity"
                 elif kind == "form":
                     item.entity_type = "form"
     return result
@@ -181,9 +177,8 @@ def home(context: Self, db: DB) -> Home:
     )
     appointments = [appointment(v) for v in visits]
     rule = Availability.model_validate(owner.availability or {})
-    activities, forms = pending_counts(context, db)
     return Home(
-        pending_materials=PendingMaterials(activities=activities, forms=forms),
+        pending_materials=PendingMaterials(forms=pending_forms(context, db)),
         patient_id=patient.id,
         patient_name=patient.preferred_name or patient.full_name,
         practice_name=practice,

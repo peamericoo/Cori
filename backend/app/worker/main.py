@@ -7,8 +7,6 @@ from app.core.db import SessionLocal, check_database
 from app.core.redis_client import check_redis
 from app.services.notification_outbox import recover_realtime
 from app.worker.job_handlers import (
-    JOB_ACTIVITIES_DISPATCH,
-    JOB_ACTIVITIES_OVERDUE,
     JOB_FORMS_DISPATCH,
     JOB_SESSION_REMINDERS,
     handle_job,
@@ -25,10 +23,6 @@ def _configured_scheduler_jobs() -> list[str]:
     jobs: list[str] = []
     if settings.worker_enable_session_reminders:
         jobs.append(JOB_SESSION_REMINDERS)
-    if settings.worker_enable_activities_overdue:
-        jobs.append(JOB_ACTIVITIES_OVERDUE)
-    if settings.worker_enable_activities_dispatch:
-        jobs.append(JOB_ACTIVITIES_DISPATCH)
     if settings.worker_enable_forms_dispatch:
         jobs.append(JOB_FORMS_DISPATCH)
     return jobs

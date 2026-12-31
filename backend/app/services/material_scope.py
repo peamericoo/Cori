@@ -4,17 +4,8 @@ from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import AuthContext
-from app.models import Activity, ClinicalForm
-from app.services.activity_service import ACTIVE_ACTIVITY_STATUSES, ACTIVITY_STATUS_OVERDUE
+from app.models import ClinicalForm
 from app.services.form_service import FORM_ACTIVE_PATIENT_STATUSES
-
-
-def active_activities(context: AuthContext) -> ColumnElement[bool]:
-    return and_(
-        Activity.tenant_id == context.tenant_id,
-        Activity.patient_id == context.patient_id,
-        Activity.status.in_(ACTIVE_ACTIVITY_STATUSES | {ACTIVITY_STATUS_OVERDUE}),
-    )
 
 
 def active_forms(context: AuthContext) -> ColumnElement[bool]:
@@ -25,11 +16,5 @@ def active_forms(context: AuthContext) -> ColumnElement[bool]:
     )
 
 
-def pending_counts(context: AuthContext, db: Session) -> tuple[int, int]:
-    activities, forms = db.execute(
-        select(
-            select(func.count()).where(active_activities(context)).scalar_subquery(),
-            select(func.count()).where(active_forms(context)).scalar_subquery(),
-        )
-    ).one()
-    return activities, forms
+def pending_forms(context: AuthContext, db: Session) -> int:
+    return int(db.scalar(select(func.count()).where(active_forms(context))) or 0)
