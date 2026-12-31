@@ -4,6 +4,7 @@ module.exports = {
   roots: ["<rootDir>/tests"],
   moduleFileExtensions: ["ts", "tsx", "js", "json"],
   moduleNameMapper: {
+    "\\.css$": "<rootDir>/tests/mocks/style.ts",
     "^@shopify/flash-list$": "<rootDir>/tests/mocks/flashList.tsx",
     "^react-native-svg$": "<rootDir>/tests/mocks/reactNativeSvg.tsx",
     "^@react-navigation/native$": "<rootDir>/tests/mocks/reactNavigationNative.ts",

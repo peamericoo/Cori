@@ -10,10 +10,13 @@ A partir da raiz do repositório, com as dependências já disponíveis, use o [
 npm --prefix front-end run lint
 npm --prefix front-end run typecheck
 npm --prefix front-end test -- --runInBand
+CORI_WEB_EVIDENCE=/tmp/cori-e2e bash scripts/isolated pwa access
 CORI_WEB_EVIDENCE=/tmp/cori-e2e bash scripts/isolated pwa
 ```
 
 O ambiente de verificação profissional usou Node 22.24.0, npm 11.19.1, Python 3.12.14, Playwright 1.62.0 e Chromium 156.0.8078.79 em Linux. O teste do Jest que simula navegação usa o renderizador de testes de React e não mede desempenho em aparelhos.
+
+O [ensaio de entrada](access.py) usa localhost para o domínio de WebAuthn e um autenticador virtual descartado ao fechar o navegador. Executar separadamente porque a bateria normal usa o endereço IP. Valida a entrada sem senha após recarga, a revogação, a transição dos dois perfis e a continuidade dos dez desenhos nos dois eixos. Com `CORI_MOTION_CAPTURE=1`, a gravação começa após a validação da senha.
 
 ## Sequência e efeitos
 

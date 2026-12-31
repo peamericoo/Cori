@@ -1,24 +1,9 @@
-/* Color contrast lives on opaque surfaces. Glass is reserved for the chrome. */
-html {
-  --brand: #123f39;
-  --shade: 0 4px 20px #142c2210;
-  --glass: color-mix(in srgb, var(--surface) 88%, transparent);
-  --rim: inset 0 1px 1px #ffffff60;
-}
-html[data-palette="mata"]:not([data-theme="dark"]) {
-  --paper: #f8f7f1;
-  --ink: #102f2a;
-  --muted: #45605b;
-  --green: #105d50;
-  --mint: #dcefe6;
-  --stroke: #cddbd3;
-}
-html[data-theme="dark"] {
-  --owl-face: var(--paper);
-  --rim: inset 0 1px 1px #ffffff26;
-}
+/* All six appearances share the same semantic surface and action roles.
+   Existing controls use --green for the primary action and --mint for selection. */
+html,
 html[data-palette="iris"] {
-  --paper: #f6f4fb;
+  --paper: #f4f1fa;
+  --surface: #fbf9ff;
   --ink: #251f40;
   --muted: #55506b;
   --green: #554485;
@@ -36,7 +21,8 @@ html[data-palette="iris"][data-theme="dark"] {
   --stroke: #564868;
 }
 html[data-palette="caju"] {
-  --paper: #fff5eb;
+  --paper: #fff3e8;
+  --surface: #fff9f3;
   --ink: #421e19;
   --muted: #684a42;
   --green: #8a3826;
@@ -52,6 +38,59 @@ html[data-palette="caju"][data-theme="dark"] {
   --green: #ffba96;
   --mint: #5b3129;
   --stroke: #714e43;
+}
+html[data-palette="mar"] {
+  --paper: #eef5fc;
+  --surface: #f8fbff;
+  --ink: #142d46;
+  --muted: #425a72;
+  --green: #155690;
+  --brand: #153d67;
+  --mint: #daeafa;
+  --stroke: #c3d6e9;
+}
+html[data-palette="mar"][data-theme="dark"] {
+  --paper: #111f31;
+  --surface: #1c3046;
+  --ink: #eff7ff;
+  --muted: #bfd1e3;
+  --green: #9bd2ff;
+  --mint: #233f60;
+  --stroke: #425d7a;
+}
+html {
+  --shade: 0 4px 20px #18183010;
+  --glass: color-mix(in srgb, var(--surface) 88%, transparent);
+  --rim: inset 0 1px 1px #ffffff60;
+  --co-status: var(--paper);
+  accent-color: var(--green);
+}
+html[data-theme="dark"] {
+  --owl-face: var(--paper);
+  --rim: inset 0 1px 1px #ffffff26;
+}
+/* iOS draws light status glyphs above a black-translucent standalone viewport.
+   Tint only that hardware inset. The home indicator stays on the page color. */
+html[data-ios-standalone][data-theme="light"] {
+  --co-status: var(--brand);
+}
+html::before,
+html::after {
+  content: "";
+  position: fixed;
+  pointer-events: none;
+  inset-inline: 0;
+  z-index: 1300;
+}
+html::before {
+  top: 0;
+  height: var(--co-safe-top);
+  background: var(--co-status);
+}
+html::after {
+  bottom: 0;
+  height: var(--co-safe-bottom);
+  background: var(--paper);
 }
 .co:not(.co-login) {
   background: radial-gradient(ellipse at 95% 0%, var(--mint), transparent 47%), var(--paper);
@@ -95,7 +134,7 @@ html[data-palette="caju"][data-theme="dark"] {
 }
 .co-sky-controls {
   position: absolute;
-  inset: max(16px, env(safe-area-inset-top)) 16px auto;
+  inset: max(16px, var(--co-safe-top)) 16px auto;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -103,10 +142,10 @@ html[data-palette="caju"][data-theme="dark"] {
 .co .co-sky-controls > button {
   border-radius: 50%;
   padding: 0;
-  color: #153e38;
-  background: #fffaf0b8;
+  color: var(--brand);
+  background: #fff9f1e0;
   box-shadow:
-    inset 0 1px 2px #fff,
+    inset 0 1px 2px #fff9f1,
     0 4px 14px #57260011;
   backdrop-filter: blur(18px) saturate(1.4);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
@@ -143,7 +182,7 @@ html[data-palette="caju"][data-theme="dark"] {
 .co-login .co-field input {
   min-height: 54px;
   padding-left: 46px;
-  box-shadow: 0 2px 6px #29301c06;
+  box-shadow: 0 2px 6px #231c3506;
 }
 .co-field button {
   top: 50%;
@@ -152,7 +191,7 @@ html[data-palette="caju"][data-theme="dark"] {
 .co-login .co-primary {
   font-size: 16px;
   gap: 12px;
-  box-shadow: 0 5px 10px #14392812;
+  box-shadow: 0 5px 10px #20214412;
 }
 .co-login form .co-recover {
   color: var(--green);
@@ -177,7 +216,7 @@ html[data-palette="caju"][data-theme="dark"] {
     flex: 1 0 auto;
     border-radius: 32px 32px 0 0;
     margin-top: -29px;
-    padding-block: clamp(23px, 4svh, 44px) max(16px, env(safe-area-inset-bottom));
+    padding-block: clamp(23px, 4svh, 44px) max(16px, var(--co-safe-bottom));
   }
   .co-login form {
     gap: clamp(10px, 1.8svh, 18px);
@@ -247,7 +286,7 @@ html[data-palette="caju"][data-theme="dark"] {
 }
 .co-office aside {
   --owl-face: var(--brand);
-  background: linear-gradient(165deg, var(--brand), #132627);
+  background: linear-gradient(165deg, var(--brand), color-mix(in srgb, var(--brand), #111223 60%));
 }
 .co-office aside .co-mark,
 .co-office aside nav a {
@@ -512,7 +551,7 @@ html[data-palette="caju"][data-theme="dark"] {
   border-radius: 28px 28px 0 0;
   box-shadow:
     var(--rim),
-    0 -8px 24px #172d2610;
+    0 -8px 24px #211d3110;
   animation: rise 0.26s ease-out;
 }
 .pt-dialogue {

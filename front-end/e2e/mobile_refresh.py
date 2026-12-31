@@ -77,6 +77,7 @@ def run():
         tap("Continuar")
         page.locator("input[type=password]:visible").fill(environ["CORI_SEED_PASSWORD"])
         tap("Entrar")
+        tap("Só desta vez")
         tap("Pular guia")
         page.locator(".co-metrics").wait_for()
         expect(page.locator(".co-metrics")).to_have_attribute("aria-busy", "false")

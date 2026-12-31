@@ -423,7 +423,9 @@ function CalendarPage({ snapshot, overview }: { snapshot: Snapshot; overview: bo
     return office.error ? (
       <Failure message={office.error} again={office.retry} />
     ) : (
-      <p role="status">Abrindo agenda…</p>
+      <p className="co-wait-status" role="status">
+        Abrindo agenda…
+      </p>
     );
   return (
     <>
@@ -850,7 +852,11 @@ function Agenda({
               {entries.length > 0 && <p>Revise os filtros.</p>}
             </div>
           )}
-          {view !== "year" && !ready && !error && <p role="status">Carregando horários…</p>}
+          {view !== "year" && !ready && !error && (
+            <p className="co-wait-status" role="status">
+              Carregando horários…
+            </p>
+          )}
           {filtered.map((s, index) => {
             const start = localTime(s.scheduledStartAt, tz),
               end = localTime(s.scheduledEndAt, tz);

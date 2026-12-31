@@ -19,7 +19,8 @@ export interface AuthSessionStorage {
   clear: () => Promise<void>;
 }
 
-// Tokens, clinical drafts and retry queues must not survive closing the browser.
+// JavaScript credentials and drafts are kept only in memory, including in
+// automatic mode. The HttpOnly cookie cannot be read by this layer.
 let currentSession: PersistedAuthSession | null = null;
 const drafts = new Map<string, string>();
 export const sessionDrafts = {

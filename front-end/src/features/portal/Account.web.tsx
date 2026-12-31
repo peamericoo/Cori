@@ -1,3 +1,4 @@
+import { DeviceAccess } from "../auth/screens/DeviceAccess.web";
 import { Info } from "../office/Flow.web";
 import { ThemeChoices } from "../office/ThemeChoices.web";
 import { SoundSettings } from "../sounds/SoundSettings.web";
@@ -75,6 +76,7 @@ export function Account({
           </button>
         )}
       </details>
+      <DeviceAccess />
       <details name="settings">
         <summary>Meus acessos</summary>
         <div className="pt-row">

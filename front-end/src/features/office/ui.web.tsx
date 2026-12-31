@@ -22,6 +22,8 @@ import { useRealtimeStore } from "../realtime/hooks/useRealtimeStore";
 import { appearance } from "./appearance";
 import "./office.css";
 import "./surface.css";
+import "./patterns.css";
+import "./patternStore.web";
 
 export { Icon };
 export type { IconName } from "../../shared/ui/animateIcons";

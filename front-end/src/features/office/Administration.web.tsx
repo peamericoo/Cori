@@ -1,3 +1,4 @@
+import { DeviceAccess } from "../auth/screens/DeviceAccess.web";
 import { ScreenAction } from "./ActionDock.web";
 import { Landscape } from "./Landscape.web";
 import { ThemeChoices } from "../office/ThemeChoices.web";
@@ -366,6 +367,7 @@ export function AccessList() {
         <PushSettings token={token} />
         <ThemeChoices />
         <SoundSettings />
+        <DeviceAccess />
       </div>
       <div className="co-sheet">
         <div className="co-info-line">

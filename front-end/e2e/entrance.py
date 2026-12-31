@@ -87,6 +87,7 @@ def run():
         assert page.evaluate(
             """async()=>{for(let n=1;n<=30;n++){const img=new Image();img.src='/greece/'+n+'.webp';await img.decode();if(img.naturalWidth!==756||img.naturalHeight!==328)return false}return true}"""
         )
+        page.get_by_role("button", name="Outras formas de entrar").tap()
         page.get_by_role("button", name="Cori · Como entrar").tap()
         expect(page.locator(".co-help")).to_contain_text("Oi, eu sou a Cori!")
         page.get_by_role("button", name="Avançar", exact=True).tap()

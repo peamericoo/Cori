@@ -1,6 +1,10 @@
 import { StepForm, Info } from "../../../features/office/Flow.web";
 import { Landscape } from "../../../features/office/Landscape.web";
-import { useState } from "react";
+import { useState, useRef } from "react";
+import { supportsPasskeys } from "../../../features/auth/api/passkeys";
+import { readDevicePreference } from "../../../features/auth/storage/devicePreference";
+import { useAccessExit } from "../../../features/office/Cascade.web";
+import "./entry.css";
 import { useAuthStore } from "../../../features/auth/hooks/useAuthStore";
 import { authStore } from "../../../features/auth/store/authStore";
 import { getApiBaseUrl } from "../../../shared/config/env";
@@ -8,6 +12,24 @@ import { InstallApp } from "../../../features/office/InstallApp.web";
 import { Go, Mark, Icon, ThemeSwitch, Failure } from "../../../features/office/ui.web";
 
 export default function Login() {
+  useAccessExit();
+  const [canUseKey] = useState(() => supportsPasskeys());
+  const [options, setOptions] = useState(false);
+  const [keyFirst, setKeyFirst] = useState(() => canUseKey && readDevicePreference() === "passkey");
+  const title = useRef<HTMLHeadingElement>(null);
+  function switchPanel(open: boolean) {
+    setOptions(open);
+    setError("");
+    requestAnimationFrame(() => title.current?.focus({ preventScroll: true }));
+  }
+  async function withKey() {
+    setError("");
+    try {
+      await authStore.actions.loginWithPasskey();
+    } catch {
+      setError("Não foi possível usar a chave. Tente de novo ou entre com e-mail.");
+    }
+  }
   const loading = useAuthStore((s) => s.loading);
   const logoutUnconfirmed = useAuthStore((s) => s.logoutUnconfirmed);
   const [error, setError] = useState("");
@@ -37,6 +59,8 @@ export default function Login() {
           <Activation
             close={(ok) => {
               setActivate(false);
+              setKeyFirst(false);
+              setOptions(false);
               next(false);
               setUpdated(ok);
               setError("");
@@ -45,9 +69,18 @@ export default function Login() {
           />
         ) : (
           <form
+            className="co-entry"
+            data-options={options}
+            onKeyDown={(e) => {
+              if (options && e.key === "Escape" && !e.defaultPrevented) switchPanel(false);
+            }}
             onSubmit={async (e) => {
               e.preventDefault();
-              if (loading) return;
+              if (loading || options) return;
+              if (keyFirst) {
+                await withKey();
+                return;
+              }
               setError("");
               const el = e.currentTarget;
               if (!second) {
@@ -78,38 +111,43 @@ export default function Login() {
             }}
           >
             <div className="co-hello" key={String(second)}>
-              <h1>{second ? "Digite sua senha" : "Boas-vindas"}</h1>
+              <h1 ref={title} tabIndex={-1}>
+                {options ? "Como posso ajudar?" : second ? "Digite sua senha" : "Boas-vindas"}
+              </h1>
             </div>
             {logoutUnconfirmed ? (
               <p className="co-error" role="alert">
-                Você saiu deste aparelho, mas a sessão pode continuar ativa no servidor. Entre novamente e encerre o acesso anterior em Conta. Revogue também
-                a permissão de notificações do Cori nas configurações do navegador.
+                Você saiu deste aparelho, mas a sessão pode continuar ativa no servidor. Entre
+                novamente e encerre o acesso anterior em Conta. Revogue também a permissão de
+                notificações do Cori nas configurações do navegador.
               </p>
             ) : null}
             {updated && <p role="status">Senha salva. Entre usando sua nova senha.</p>}
-            <label hidden={second}>
-              E-mail
+            <label hidden={options || second || keyFirst}>
+              <span className="co-entry-label">E-mail</span>
               <span className="co-field">
                 <Icon name="mail-outline" size={19} />
                 <input
                   type="email"
                   name="email"
                   aria-label="E-mail"
-                  required
+                  required={!options && !keyFirst}
+                  disabled={options || keyFirst}
+                  autoCapitalize="none"
                   autoComplete="username"
                   placeholder="seu@email.com"
                 />
               </span>
             </label>
-            <label hidden={!second}>
-              Senha
+            <label hidden={!second || options}>
+              <span className="co-entry-label">Senha</span>
               <span className="co-field co-password">
                 <Icon name="lock-closed-outline" size={19} />
                 <input
                   name="password"
                   aria-label="Senha"
-                  required={second}
-                  disabled={!second}
+                  required={second && !options}
+                  disabled={!second || options}
                   autoComplete="current-password"
                   placeholder="Sua senha"
                   type={visible ? "text" : "password"}
@@ -125,50 +163,104 @@ export default function Login() {
               </span>
             </label>
             {error && <Failure message={error} />}
-            <div className="co-login-actions">
-              {second && (
+            {options ? (
+              <div className="co-entry-links">
+                {canUseKey && !keyFirst && (
+                  <button type="button" disabled={loading} onClick={withKey}>
+                    <Icon name="key-outline" size={19} /> Usar chave de acesso
+                  </button>
+                )}
+                {keyFirst && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setKeyFirst(false);
+                      switchPanel(false);
+                    }}
+                  >
+                    <Icon name="mail-outline" size={19} /> Entrar com e-mail
+                  </button>
+                )}
                 <button
                   type="button"
-                  disabled={loading}
-                  onClick={(e) => {
-                    const el =
-                      e.currentTarget.form?.querySelector<HTMLInputElement>('[name="password"]');
-                    if (el) el.value = "";
-                    show(false);
-                    next(false);
-                  }}
+                  aria-label="Ativar acesso ou redefinir senha"
+                  onClick={() => setActivate(true)}
                 >
-                  Voltar
+                  <Icon name="lock-closed-outline" size={19} /> Ativar ou recuperar acesso
                 </button>
-              )}
-              <button className="co-primary" disabled={loading}>
-                {loading ? "Entrando…" : second ? "Entrar" : "Continuar"}
-                <Icon name="arrow-forward-outline" />
-              </button>
-            </div>
-            <button
-              className="co-quiet co-recover"
-              aria-label="Ativar acesso ou redefinir senha"
-              type="button"
-              onClick={() => setActivate(true)}
-            >
-              Ativar ou recuperar acesso
-            </button>
-            <div className="co-access">
-              <Go path="/paciente/convite">
-                <Icon name="mail-open-outline" size={17} />
-                Convite
-              </Go>
-              <Info label={second ? "Senha" : "Como entrar"}>
-                {second
-                  ? "Use a senha da sua conta. Se esqueceu, peça um código ao consultório e toque em Ativar ou recuperar acesso."
-                  : "Oi, eu sou a Cori! Digite o e-mail cadastrado no consultório. Se você recebeu um convite, toque em Convite. Para abrir um material ou uma consulta com código, escolha Usar código."}
-              </Info>
-              <Go path="/paciente/sessoes">
-                <Icon name="key-outline" size={17} />
-                Usar código
-              </Go>
-            </div>
+                <Go path="/paciente/convite">
+                  <Icon name="mail-open-outline" size={19} /> Abrir convite
+                </Go>
+                <Go path="/paciente/sessoes">
+                  <Icon name="key-outline" size={19} /> Usar código
+                </Go>
+                <div className="co-entry-guide">
+                  <Info label="Como entrar">
+                    Oi, eu sou a Cori! Use o e-mail do seu cadastro. Se recebeu um convite, escolha
+                    Abrir convite. Para criar uma senha ou recuperar a sua, escolha Ativar ou
+                    recuperar acesso.
+                  </Info>
+                  <span>Ajuda da Cori</span>
+                </div>
+                <button type="button" className="co-quiet" onClick={() => switchPanel(false)}>
+                  <Icon name="arrow-back-outline" size={18} /> Voltar
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="co-login-actions">
+                  {second && (
+                    <button
+                      type="button"
+                      disabled={loading}
+                      aria-label="Voltar"
+                      onClick={(e) => {
+                        const el =
+                          e.currentTarget.form?.querySelector<HTMLInputElement>(
+                            '[name="password"]',
+                          );
+                        if (el) el.value = "";
+                        show(false);
+                        next(false);
+                        setError("");
+                        requestAnimationFrame(() =>
+                          document
+                            .querySelector<HTMLInputElement>('.co-entry [name="email"]')
+                            ?.focus(),
+                        );
+                      }}
+                    >
+                      <Icon name="arrow-back-outline" />
+                    </button>
+                  )}
+                  <button
+                    key={keyFirst ? "passkey" : second ? "password" : "email"}
+                    type="submit"
+                    className="co-primary"
+                    disabled={loading}
+                  >
+                    {keyFirst && <Icon name="key-outline" />}
+                    {loading
+                      ? "Entrando…"
+                      : keyFirst
+                        ? "Usar chave de acesso"
+                        : second
+                          ? "Entrar"
+                          : "Continuar"}
+                    {!keyFirst && <Icon name="arrow-forward-outline" />}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className="co-quiet co-alternatives"
+                  onClick={() => (second ? setActivate(true) : switchPanel(true))}
+                  disabled={loading}
+                >
+                  {second ? "Esqueci minha senha" : "Outras formas de entrar"}
+                  <Icon name="chevron-forward-outline" size={15} />
+                </button>
+              </>
+            )}
           </form>
         )}
       </section>
@@ -282,7 +374,9 @@ function Activation({ close }: { close: (success: boolean) => void }) {
           form.reset();
           close(true);
         } catch {
-          setError("Não foi possível confirmar a alteração. Confira os dados antes de tentar de novo.");
+          setError(
+            "Não foi possível confirmar a alteração. Confira os dados antes de tentar de novo.",
+          );
         } finally {
           setBusy(false);
         }

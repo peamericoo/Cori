@@ -1,3 +1,4 @@
+import { Patterns } from "./Patterns.web";
 import { useSyncExternalStore } from "react";
 import { appearance, palettes } from "./appearance";
 import { Icon } from "./ui.web";
@@ -47,6 +48,7 @@ export function ThemeChoices({ compact = false }: { compact?: boolean } = {}) {
           </button>
         ))}
       </div>
+      <Patterns />
     </section>
   );
 }

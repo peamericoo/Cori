@@ -388,7 +388,7 @@ function Portal({ owner }: { owner: string }) {
             )}
             <div hidden={!!pending}>
               {!current ? (
-                <div className="pt-empty">
+                <div className={error ? "pt-empty" : "pt-empty co-wait-status"}>
                   <img src="/guide/cori9.png" alt="" />
                   <p role="status">
                     {error ? "Não foi possível abrir sua agenda." : "Buscando sua agenda…"}

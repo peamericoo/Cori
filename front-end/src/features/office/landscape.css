@@ -38,7 +38,7 @@
   background: linear-gradient(180deg, #fff1d3cd, #fff1d379 21%, transparent 49%);
 }
 .co-login .co-landscape .co-mark {
-  color: #123f39;
+  color: var(--brand);
   text-shadow: 0 1px 14px #fff5d5;
 }
 .co-greece.co-panorama {
@@ -102,7 +102,7 @@
     --co-vista-height: clamp(106px, 13.6svh, 138px);
   }
   .co-office #office:has(.co-home) {
-    padding: 0 0 calc(24px + env(safe-area-inset-bottom));
+    padding: 0 0 24px;
   }
   .co-office #office > .co-home {
     padding-inline: var(--co-edge);
@@ -392,7 +392,14 @@
   .co-office .co-home > header .co-depth,
   .co-office .co-vista .co-depth {
     mask-image: linear-gradient(90deg, transparent, #0001 16%, #000 52%, #000 85%, transparent);
-    -webkit-mask-image: linear-gradient(90deg, transparent, #0001 16%, #000 52%, #000 85%, transparent);
+    -webkit-mask-image: linear-gradient(
+      90deg,
+      transparent,
+      #0001 16%,
+      #000 52%,
+      #000 85%,
+      transparent
+    );
   }
   .co-office .co-home > header .co-depth img,
   .co-office .co-vista .co-depth img {

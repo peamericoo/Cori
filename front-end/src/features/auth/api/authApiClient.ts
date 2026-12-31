@@ -39,7 +39,10 @@ interface CreateAuthApiClientOptions {
   fetchImpl?: typeof fetch;
 }
 
-function mapTokens(payload: TokenPairResponse): AuthTokens {
+export function mapTokens(payload: TokenPairResponse): AuthTokens {
+  if (!payload?.access_token || !payload.refresh_token) {
+    throw new AuthApiError("Sessão indisponível.", 401);
+  }
   return {
     accessToken: payload.access_token,
     refreshToken: payload.refresh_token,
@@ -59,13 +62,14 @@ function mapProfile(payload: ProfileResponse): AuthProfile {
   };
 }
 
-async function requestJson<TResponse>(
+export async function requestJson<TResponse>(
   fetchImpl: typeof fetch,
   baseUrl: string,
   path: string,
   init: RequestInit,
 ): Promise<TResponse> {
   const response = await fetchImpl(`${baseUrl}${path}`, {
+    credentials: "omit",
     ...init,
     cache: "no-store",
     redirect: "error",

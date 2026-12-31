@@ -42,13 +42,13 @@ def capture(page, name):
     page.screenshot(path=OUT / (name + ".png"))
 
 
-def recording(page, role):
+def recording(page, role, session=None):
     if not RECORD:
         return lambda: None
     # Only the synthetic signed-in area, never login, browser storage, network or headers.
     folder = OUT / ("motion-" + role)
     folder.mkdir(parents=True, exist_ok=True)
-    client = page.context.new_cdp_session(page)
+    client = session or page.context.new_cdp_session(page)
     frames = []
 
     def frame(event):
@@ -64,7 +64,8 @@ def recording(page, role):
 
     def stop():
         client.send("Page.stopScreencast")
-        client.detach()
+        if session is None:
+            client.detach()
         with (folder / "frames.txt").open("w") as stream:
             for i, (name, timestamp) in enumerate(frames):
                 duration = frames[i + 1][1] - timestamp if i + 1 < len(frames) else 0.7
@@ -77,7 +78,7 @@ def recording(page, role):
 def interaction(page, role):
     page.set_viewport_size({"width": 390, "height": 844})
     page.evaluate(
-        """()=>{localStorage.setItem('cori-theme','light');localStorage.setItem('cori-palette','mata');window.dispatchEvent(new StorageEvent('storage',{key:'cori-theme'}))}"""
+        """()=>{localStorage.setItem('cori-theme','light');localStorage.setItem('cori-palette','mar');window.dispatchEvent(new StorageEvent('storage',{key:'cori-theme'}))}"""
     )
     assert page.evaluate("tiles.enter.length + tiles.exit.length === 0")
     page.emulate_media(reduced_motion="no-preference")
@@ -330,6 +331,7 @@ def sign_in(browser, role, address):
     button(page, "Continuar").tap()
     page.locator("input[type=password]").fill(environ["CORI_SEED_PASSWORD"])
     button(page, "Entrar").tap()
+    button(page, "Só desta vez").tap()
     button(page, "Pular guia" if role == "profissional" else "Pular").tap()
     page.locator(
         '.co-metrics[aria-busy="false"]' if role == "profissional" else ".pt-hero"
@@ -353,7 +355,7 @@ def run():
             context = page.context
             for width, height in SIZES:
                 page.set_viewport_size({"width": width, "height": height})
-                for color in ("mata", "iris", "caju"):
+                for color in ("mar", "iris", "caju"):
                     for mode in ("light", "dark"):
                         page.evaluate(
                             """([color,mode])=>{localStorage.setItem('cori-theme',mode);

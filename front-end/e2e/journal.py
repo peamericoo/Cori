@@ -79,6 +79,7 @@ def run():
             os.environ["CORI_SEED_PASSWORD"]
         )
         tap("Entrar")
+        tap("Só desta vez")
         expect(page.get_by_text("Oi, eu sou a Cori.")).to_be_visible()
         tap("Pular")
         expect(page.get_by_role("button", name="Meu diário")).to_be_visible()

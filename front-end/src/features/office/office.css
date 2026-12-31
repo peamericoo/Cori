@@ -1,6 +1,9 @@
 html {
   /* One origin for screen titles, independent of imagery and action count. */
   --co-safe-top: env(safe-area-inset-top, 0px);
+  --co-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --co-safe-left: env(safe-area-inset-left, 0px);
+  --co-safe-right: env(safe-area-inset-right, 0px);
   --co-bar: calc(58px + var(--co-safe-top));
   --co-edge: 16px;
   --co-heading-inset: 24px;
@@ -23,13 +26,6 @@ html {
   --co-control-type: 0.875rem;
   --co-action-height: 48px;
   --co-focus: var(--green);
-  --paper: #f7f8f4;
-  --surface: #fff;
-  --ink: #183630;
-  --muted: #526863;
-  --stroke: #d7e2db;
-  --green: #0d675c;
-  --mint: #e1f1eb;
   --gold: #8a570a;
   --cream: #fbf1d9;
   --red: #a43129;
@@ -38,13 +34,6 @@ html {
   color-scheme: light;
 }
 html[data-theme="dark"] {
-  --paper: #102421;
-  --surface: #18302b;
-  --ink: #f4f5ed;
-  --muted: #b8cbc2;
-  --stroke: #32514a;
-  --green: #8ce0c1;
-  --mint: #1f493c;
   --gold: #f7cf86;
   --cream: #493b21;
   --red: #ffb3a7;
@@ -374,7 +363,7 @@ html[data-theme="dark"] {
 }
 .co-office nav a {
   justify-content: flex-start;
-  color: #d9ede6;
+  color: inherit;
   gap: 13px;
   border-radius: var(--co-radius);
   padding: 8px 14px;
@@ -386,8 +375,8 @@ html[data-theme="dark"] {
 }
 .co-office nav a:hover,
 .co-office nav a[aria-current] {
-  color: white;
-  background: #266055;
+  color: inherit;
+  background: var(--mint);
   text-decoration: none;
 }
 .co-office nav a[aria-current] {
@@ -443,10 +432,10 @@ html[data-theme="dark"] {
   z-index: 20;
 }
 .co-skip:focus {
-  top: 12px;
+  top: calc(12px + var(--co-safe-top));
 }
 .co dialog {
-  width: min(500px, 94vw);
+  width: min(500px, 94vw, calc(100vw - var(--co-safe-left) - var(--co-safe-right) - 20px));
   max-height: 90dvh;
   color: inherit;
   background: var(--surface);
@@ -455,7 +444,7 @@ html[data-theme="dark"] {
   border-radius: var(--co-frame-radius);
 }
 .co dialog::backdrop {
-  background: rgb(9 36 31/0.5);
+  background: rgb(20 19 35/0.5);
 }
 .co dialog form {
   display: grid;
@@ -571,7 +560,7 @@ html[data-theme="dark"] {
   font-size: 13px;
 }
 .co-name {
-  border-left: 3px solid #91c4b2;
+  border-left: 3px solid color-mix(in srgb, var(--green) 55%, var(--stroke));
   padding-left: 14px;
   flex: 1;
   min-width: 0;
@@ -747,7 +736,7 @@ html[data-theme="dark"] {
 }
 
 .co-login section {
-  padding-bottom: max(48px, env(safe-area-inset-bottom));
+  padding-bottom: max(48px, var(--co-safe-bottom));
 }
 .co-login form .co-access {
   margin-top: 0;
@@ -782,18 +771,21 @@ html[data-theme="dark"] {
   }
   .co-office aside.is-open {
     top: 59px;
-    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    padding-bottom: calc(16px + var(--co-safe-bottom));
   }
   .co-office main {
-    padding: 18px 16px calc(24px + env(safe-area-inset-bottom));
+    padding: 18px 16px 24px;
     overscroll-behavior-y: contain;
+  }
+  .co-office:not(:has(> .co-tabs)) main {
+    padding-bottom: calc(24px + var(--co-safe-bottom));
   }
   .co-office .co-sheet {
     min-width: 0;
   }
   .co-login section {
     align-items: start;
-    padding: 92px 24px calc(24px + env(safe-area-inset-bottom));
+    padding: 92px 24px calc(24px + var(--co-safe-bottom));
   }
   .co-login form {
     gap: 12px;
@@ -815,7 +807,7 @@ html[data-theme="dark"] {
     min-height: 44px;
   }
   .co dialog {
-    max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 32px - var(--co-safe-top) - var(--co-safe-bottom));
   }
 }
 @media (max-width: 370px) {

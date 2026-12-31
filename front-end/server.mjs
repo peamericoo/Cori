@@ -77,7 +77,9 @@ const server = createServer((req, res) => {
   }
   const immutable = path.startsWith("/_expo/static/") && file !== files.get("/index.html");
   const artwork =
-    /^\/(greece\/[a-z0-9]+\.webp|guide\/cori[0-9]+\.png|icons\/cori-[0-9]+\.png)$/.test(path);
+    /^\/((?:greece|patterns)\/[a-z0-9]+\.webp|guide\/cori[0-9]+\.png|icons\/cori-[0-9]+\.png)$/.test(
+      path,
+    );
   res.writeHead(200, {
     "Content-Type": types[extname(file)],
     "Content-Length": statSync(file).size,

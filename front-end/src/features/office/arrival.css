@@ -1,0 +1,36 @@
+.co-arrival {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(155deg, var(--mint), var(--paper) 65%);
+  z-index: 20;
+  overflow: hidden;
+  pointer-events: none;
+  transform-origin: 50% 0%;
+}
+.co-arrival .co-greece {
+  mask-image: linear-gradient(#000 72%, transparent);
+  -webkit-mask-image: linear-gradient(#000 72%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .co-arrival {
+    display: none;
+  }
+}
+
+/* Fast responses should replace the pending message before it flashes.
+   Slow requests still provide a status. Never delay an error or real data. */
+@keyframes co-wait-status {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .co-wait-status,
+  .co-home:has(.co-wait-status) :is(.co-aside, .co-full-calendar),
+  .co-metrics[aria-busy="true"] .mi-caption {
+    animation: co-wait-status 1ms step-end 300ms backwards;
+  }
+}

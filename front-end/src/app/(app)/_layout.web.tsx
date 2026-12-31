@@ -1,3 +1,4 @@
+import { SignInChoice } from "../../features/auth/screens/SignInChoice.web";
 import { useCascade } from "../../features/office/Cascade.web";
 import { ActionDock } from "../../features/office/ActionDock.web";
 import { OfficeGuide } from "../../features/office/OfficeGuide.web";
@@ -38,7 +39,12 @@ const tabs: [string, string, IconName][] = [
   ["sessao?aba=acessos", "Conta", "person-circle-outline"],
 ];
 
-export default function Workspace() {
+export default function SessionLayout() {
+  const choose = useAuthStore((state) => state.chooseSignIn);
+  return choose ? <SignInChoice /> : <Workspace />;
+}
+
+function Workspace() {
   const router = useRouter();
   const role = useAuthStore((s) => s.role);
   const profile = useAuthStore((s) => s.profile);

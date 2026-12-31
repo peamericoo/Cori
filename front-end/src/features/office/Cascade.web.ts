@@ -1,10 +1,14 @@
 import { useLayoutEffect } from "react";
+import { authStore } from "../auth/store/authStore";
+import "./arrival.css";
 
 // Animate meaningful units. Never split text, the days in a calendar, or a
 // control from its label. Persistent chrome is outside these scrolling panes.
 const groups = [
   // The patient landscape is positioned relative to the full scene. Moving
   // its header would change the containing block and crop the image.
+  ".da-choice h1",
+  ".da-choice button",
   ".co-vista:not(.pt-heading)",
   ".pt-heading > h1",
   ".pt-heading > .pt-zone",
@@ -95,7 +99,21 @@ export function useCascade(selector: string, screen: string) {
     if (!panel?.animate || document.hidden) return;
     const media = matchMedia("(prefers-reduced-motion: reduce)");
     if (media.matches) return;
-    const cancel = cascade(panel);
+    // A cold launch can mount the workspace before the office policy arrives.
+    // Animate the first actual content, once, rather than an empty loading pane.
+    let stop: (() => void) | undefined;
+    const observe = new MutationObserver(enter);
+    function enter() {
+      if (!panel?.querySelector(groups)) return;
+      observe.disconnect();
+      stop = cascade(panel);
+    }
+    observe.observe(panel, { subtree: true, childList: true });
+    enter();
+    const cancel = () => {
+      observe.disconnect();
+      stop?.();
+    };
     media.addEventListener("change", cancel);
     document.addEventListener("visibilitychange", cancel);
     return () => {
@@ -114,4 +132,62 @@ export function captureExit(panel: HTMLElement) {
     tile.style.viewTransitionName = "cori-tile-" + i;
   });
   return () => tiles.forEach((tile) => tile.style.removeProperty("view-transition-name"));
+}
+
+// Never capture a screenshot of an authentication form. The only reusable
+// layer is the public landscape. No fields, identifiers or app data leave
+// their React tree, even when the next screen takes time to mount.
+let endArrival: (() => void) | undefined;
+export function useAccessExit() {
+  useLayoutEffect(() => {
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const choice = document.querySelector<HTMLElement>(".da-choice");
+    const stop = choice?.animate && !reduced.matches ? cascade(choice) : undefined;
+    return () => {
+      stop?.();
+      if (
+        authStore.getState().status !== "authenticated" ||
+        document.hidden ||
+        reduced.matches ||
+        !document.body.animate
+      )
+        return;
+      endArrival?.();
+      const layer = document.createElement("div");
+      layer.className = "co-arrival";
+      layer.inert = true;
+      layer.setAttribute("aria-hidden", "true");
+      const art = document.querySelector<HTMLElement>(".co-login .co-landscape .co-greece");
+      if (art) {
+        const box = art.getBoundingClientRect();
+        const image = art.cloneNode(true) as HTMLElement;
+        Object.assign(image.style, {
+          width: box.width + "px",
+          height: box.height + "px",
+          left: box.left + "px",
+          top: box.top + "px",
+        });
+        layer.appendChild(image);
+      }
+      document.body.appendChild(layer);
+      const effect = layer.animate(
+        [
+          { opacity: 1, translate: "0 0", scale: "1" },
+          { opacity: 0.74, translate: "0 -2%", scale: "1.015", offset: 0.32 },
+          { opacity: 0, translate: "0 -9%", scale: "1.045" },
+        ],
+        { id: "cori-arrival", duration: 300, easing: "cubic-bezier(.25,.65,.32,1)", fill: "both" },
+      );
+      const finish = () => {
+        layer.remove();
+        reduced.removeEventListener("change", finish);
+        document.removeEventListener("visibilitychange", finish);
+        if (endArrival === finish) endArrival = undefined;
+      };
+      endArrival = finish;
+      effect.onfinish = effect.oncancel = finish;
+      reduced.addEventListener("change", finish);
+      document.addEventListener("visibilitychange", finish);
+    };
+  }, []);
 }

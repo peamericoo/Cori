@@ -2,7 +2,7 @@ import { resetSound } from "../features/sounds/cues";
 import { Lora_400Regular } from "@expo-google-fonts/lora/400Regular";
 import { useFonts } from "expo-font";
 import { useEffect } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Platform, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { clearPatientCache } from "../features/patients/screens/PsychologistPatientsScreen";
@@ -81,7 +81,10 @@ export function AppBootstrap({ children }: AppBootstrapProps) {
   if ((!fontsLoaded && !fontError) || !hydrated) {
     return (
       <View style={styles.container}>
-        <ActivityIndicator size="large" color="#0F4C5C" />
+        <ActivityIndicator
+          size="large"
+          color={Platform.OS === "web" ? "var(--green)" : "#554485"}
+        />
         <Text style={styles.label}>
           {fontsLoaded ? "Recuperando sessão..." : "Carregando fontes..."}
         </Text>
@@ -97,11 +100,11 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#F7F4EA",
+    backgroundColor: Platform.OS === "web" ? "var(--paper)" : "#F4F1FA",
     gap: 12,
   },
   label: {
-    color: "#1D3557",
+    color: Platform.OS === "web" ? "var(--ink)" : "#251F40",
     fontSize: 15,
     fontWeight: "600",
   },

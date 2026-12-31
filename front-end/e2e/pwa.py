@@ -85,6 +85,7 @@ def run():
         tap("Continuar")
         page.locator("input[type=password]:visible").fill(environ["CORI_SEED_PASSWORD"])
         tap("Entrar")
+        tap("Só desta vez")
         tap("Pular guia")
         page.get_by_role("button", name="Nova consulta", exact=True).wait_for()
         assert "/auth/identity" in api and "/auth/me" in api
@@ -208,7 +209,7 @@ def run():
         }""")
         assert public == sorted(
             BASE + x
-            for x in ["/offline.html", "/icons/cori-192.png", "/icons/cori-512.png"]
+            for x in ["/theme.js", "/offline.html", "/icons/cori-192.png", "/icons/cori-512.png"]
         )
         page.goto(BASE + "/psicologo/agenda")
         expect(page.get_by_role("heading", name="Não foi possível abrir o Cori")).to_be_visible()
@@ -218,7 +219,7 @@ def run():
         page.wait_for_url("**/entrar")
         expect(page.get_by_label("E-mail", exact=True)).to_have_value("")
         print(
-            "Cache Storage restricted to three public resources, offline fallback and recovery ok"
+            "Cache Storage restricted to four public resources, offline fallback and recovery ok"
         )
         browser.close()
 

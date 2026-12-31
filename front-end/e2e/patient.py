@@ -85,6 +85,7 @@ def run():
                 os.environ["CORI_SEED_PASSWORD"]
             )
             tap("Entrar")
+            tap("Só desta vez")
             page.wait_for_url("**/paciente/portal")
             expect(page.locator(".pt-hero")).to_be_visible()
             ready("Próxima consulta")
@@ -153,7 +154,7 @@ def run():
             "Web Audio verified, no autoplay, opt-in, volume zero, preview, mute and reset after logout"
         )
         page.locator("summary").filter(has_text="Aparência").tap()
-        for palette, value in (("Íris", "iris"), ("Caju", "caju"), ("Mata", "mata")):
+        for palette, value in (("Íris", "iris"), ("Caju", "caju"), ("Mar", "mar")):
             tap(palette)
             expect(page.locator("html")).to_have_attribute("data-palette", value)
             for mode, key in (("Escuro", "dark"), ("Claro", "light")):

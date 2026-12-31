@@ -1,5 +1,5 @@
 import { Icon, type IconName } from "./Icon";
-import { Pressable, StyleSheet, Text, type PressableProps, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, type PressableProps, View } from "react-native";
 
 import { appColors, bottomTabContract } from "./navigationTheme";
 import { typographyContract } from "./typography";
@@ -22,7 +22,11 @@ export function BottomTabButton(props: PressableProps) {
     <Pressable
       {...props}
       // Regra 9: ripple nativo no Android + resposta visual imediata no iOS/Android.
-      android_ripple={{ color: `${appColors.primary}1F`, borderless: false }}
+      android_ripple={
+        Platform?.OS === "android"
+          ? { color: `${appColors.primary}1F`, borderless: false }
+          : undefined
+      }
       style={(state) => [
         typeof providedStyle === "function" ? providedStyle(state) : providedStyle,
         state.pressed ? styles.buttonPressed : undefined,

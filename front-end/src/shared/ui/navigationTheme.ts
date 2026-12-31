@@ -1,14 +1,17 @@
-import { StyleSheet, type ViewStyle } from "react-native";
+import { Platform, StyleSheet, type ViewStyle } from "react-native";
 
 import { typographyContract } from "./typography";
 
+// The web stack shares the live palette with the PWA. Native styles still use
+// literal colors because their renderers cannot resolve CSS custom properties.
+const web = Platform?.OS === "web";
 export const appColors = {
-  background: "#F4F7FB",
-  surface: "#FFFFFF",
-  border: "#DCE6F2",
-  text: "#0F172A",
-  textMuted: "#64748B",
-  primary: "#0F766E",
+  background: web ? "var(--paper)" : "#F4F7FB",
+  surface: web ? "var(--surface)" : "#FFFFFF",
+  border: web ? "var(--stroke)" : "#DCE6F2",
+  text: web ? "var(--ink)" : "#0F172A",
+  textMuted: web ? "var(--muted)" : "#64748B",
+  primary: web ? "var(--green)" : "#0F766E",
   danger: "#B42318",
 } as const;
 

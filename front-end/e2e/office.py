@@ -77,6 +77,7 @@ def run():
         expect(button("Continuar")).to_be_visible()
         expect(page.get_by_label("E-mail", exact=True)).to_have_value("")
         capture("login")
+        button("Outras formas de entrar").click()
         button("Ativar acesso ou redefinir senha").click()
         expect(page.get_by_label("Código de acesso", exact=True)).to_be_visible()
         button("Voltar ao login").click()
@@ -85,6 +86,7 @@ def run():
         expect(page.locator("input[type=password]:visible")).to_have_value("")
         page.locator("input[type=password]:visible").fill(environ["CORI_SEED_PASSWORD"])
         button("Entrar").click()
+        button("Só desta vez").click()
         page.wait_for_url("**/psicologo/{onboarding,sessao}")
         page.locator("#office").wait_for()
         if urlsplit(page.url).path.endswith("onboarding"):
@@ -185,6 +187,7 @@ def run():
             environ["CORI_SEED_PASSWORD"]
         )
         other.get_by_role("button", name="Entrar", exact=True).click()
+        other.get_by_role("button", name="Só desta vez", exact=True).click()
         other.get_by_role("button", name="Pular guia", exact=True).click()
         expect(other.locator(".co-metrics")).to_be_visible()
         mirror = other.locator(".co-event").filter(has_text=name)

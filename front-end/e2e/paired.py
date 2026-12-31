@@ -57,6 +57,7 @@ def run():
             button(page, "Continuar").tap()
             page.locator("input[type=password]").fill(os.environ["CORI_SEED_PASSWORD"])
             button(page, "Entrar").tap()
+            button(page, "Só desta vez").tap()
             if professional:
                 button(page, "Pular guia").tap()
                 button(page, "Menu").tap()

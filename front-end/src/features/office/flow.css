@@ -17,7 +17,7 @@ button.co-owl-button {
   padding: 0;
   background: linear-gradient(165deg, var(--cream), var(--mint));
   color: var(--ink);
-  box-shadow: 0 3px 12px #23453912;
+  box-shadow: 0 3px 12px #312c4d12;
   cursor: pointer;
 }
 .co-owl-button img {
@@ -39,12 +39,12 @@ button.co-owl-button {
 }
 .co.co-help {
   z-index: 1210;
-  inset: auto 0 max(12px, env(safe-area-inset-bottom)) 0;
+  inset: auto var(--co-safe-right) max(12px, var(--co-safe-bottom)) var(--co-safe-left);
   display: grid;
   grid-template-columns: clamp(60px, 19vw, 92px) minmax(0, 1fr);
   align-items: center;
   gap: 6px 14px;
-  width: min(490px, calc(100% - 20px));
+  width: min(490px, calc(100% - var(--co-safe-left) - var(--co-safe-right) - 20px));
   margin: auto;
   max-height: 72dvh;
   height: auto;
@@ -52,7 +52,7 @@ button.co-owl-button {
   padding: 16px;
   border: 1px solid var(--stroke);
   border-radius: 20px;
-  box-shadow: 0 14px 56px #0a302431;
+  box-shadow: 0 14px 56px #19183331;
   background: color-mix(in srgb, var(--surface) 95%, transparent);
   backdrop-filter: blur(8px);
 }
@@ -80,8 +80,8 @@ button.co-owl-button {
   padding: 9px 15px;
 }
 .co.co-journey {
-  inset: var(--pan, 0) 0 auto;
-  width: 100%;
+  inset: var(--pan, 0) var(--co-safe-right) auto var(--co-safe-left);
+  width: auto;
   height: min(100dvh, var(--usable, 100dvh));
   overflow: hidden;
   grid-template-rows: minmax(0, 1fr);
@@ -193,7 +193,7 @@ button.co-owl-button {
   justify-content: flex-end;
   gap: 10px;
   margin: 0 calc(-1 * var(--edge));
-  padding: 12px var(--edge) max(16px, env(safe-area-inset-bottom));
+  padding: 12px var(--edge) max(16px, var(--co-safe-bottom));
   border-top: 1px solid color-mix(in srgb, var(--stroke) 65%, transparent);
   background: color-mix(in srgb, var(--surface) 73%, transparent);
   backdrop-filter: blur(8px);
@@ -251,7 +251,7 @@ button.co-owl-button {
     border-inline: 1px solid var(--stroke);
     border-radius: 0 0 24px 24px;
     background: var(--paper);
-    box-shadow: 0 20px 72px #213e3514;
+    box-shadow: 0 20px 72px #26223814;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -299,7 +299,7 @@ button.co-owl-button {
   font-size: 24px;
 }
 .co-journey.co-short .co-flow-actions {
-  padding-block: 7px;
+  padding-block: 7px max(7px, var(--co-safe-bottom));
 }
 .co-journey.co-short .co-flow-actions button {
   min-height: 44px;
@@ -338,6 +338,6 @@ button.co-owl-button {
 }
 @media (max-width: 600px) {
   .co dialog[open] {
-    margin: auto auto max(10px, env(safe-area-inset-bottom));
+    margin: auto auto max(10px, var(--co-safe-bottom));
   }
 }

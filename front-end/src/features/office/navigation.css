@@ -51,13 +51,13 @@
   display: grid;
   grid-template-columns: 1fr 1.14fr 1.22fr 1.24fr 1fr 46px;
   width: min(100%, 850px);
-  margin: 0 auto env(safe-area-inset-bottom, 0px);
+  margin: 0 auto var(--co-safe-bottom);
   order: 3;
   flex: none;
   background: var(--surface);
   box-shadow:
     var(--rim),
-    0 -6px 24px #13231f09;
+    0 -6px 24px #19162709;
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .co > nav.co-tabs {
@@ -98,7 +98,7 @@
   background: var(--green);
   box-shadow:
     var(--rim),
-    0 3px 8px #102f2a12;
+    0 3px 8px #201b3212;
 }
 .co > .co-tabs > .co-spot {
   box-shadow: inset 0 0 0 2px var(--green);
@@ -167,6 +167,8 @@
 }
 @media (min-width: 851px) {
   .co.co-office {
+    /* Wide standalone windows use a sidebar instead of the mobile bars. */
+    padding-block: var(--co-safe-top) var(--co-safe-bottom);
     grid-template-rows: minmax(0, 1fr) auto;
   }
   .co.co-office > aside {
@@ -217,7 +219,7 @@
 .co > .co-action-dock :is(.co-quiet, .co-primary, .co-secondary) {
   box-shadow:
     0 0 0 1px var(--paper),
-    0 4px 14px #12262423,
+    0 4px 14px #1b1a3023,
     var(--rim);
 }
 

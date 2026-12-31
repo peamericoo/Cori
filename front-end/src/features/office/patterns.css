@@ -1,0 +1,125 @@
+/* One transparent stencil, tinted by the active theme. Never place ink above text. */
+:root,
+[data-pattern="corujas"] {
+  --co-drawing: url("/patterns/corujas.webp");
+}
+[data-pattern="mar"] {
+  --co-drawing: url("/patterns/mar.webp");
+}
+[data-pattern="oliveiras"] {
+  --co-drawing: url("/patterns/oliveiras.webp");
+}
+[data-pattern="ilhas"] {
+  --co-drawing: url("/patterns/ilhas.webp");
+}
+[data-pattern="lua"] {
+  --co-drawing: url("/patterns/lua.webp");
+}
+[data-pattern="jardim"] {
+  --co-drawing: url("/patterns/jardim.webp");
+}
+[data-pattern="ceramica"] {
+  --co-drawing: url("/patterns/ceramica.webp");
+}
+[data-pattern="aconchego"] {
+  --co-drawing: url("/patterns/aconchego.webp");
+}
+[data-pattern="gatos"] {
+  --co-drawing: url("/patterns/gatos.webp");
+}
+[data-pattern="limoes"] {
+  --co-drawing: url("/patterns/limoes.webp");
+}
+
+.co:is(.co-office, .pt, .jr-shell, .co-journey, .da-choice),
+.co.co-login > section {
+  isolation: isolate;
+}
+@supports ((mask-image: none) or (-webkit-mask-image: none)) {
+  .co:is(.co-office, .pt, .jr-shell, .co-journey, .da-choice)::before,
+  .co.co-login > section::before,
+  .co-arrival::before,
+  .co-patterns button::before {
+    content: "";
+    position: fixed;
+    pointer-events: none;
+    z-index: -1;
+    inset: 0;
+    background-color: var(--green);
+    opacity: 0.1;
+    -webkit-mask: var(--co-drawing) center top / 620px repeat;
+    mask: var(--co-drawing) center top / 620px repeat;
+  }
+  .co-arrival::before,
+  .co.da-choice::before {
+    opacity: 0.14;
+  }
+  .co.co-login > section::before {
+    position: absolute;
+    opacity: 0.11;
+    inset: 0;
+    background: linear-gradient(transparent 1%, var(--green) 58%);
+  }
+  .co .co-patterns button::before {
+    position: absolute;
+    inset: 1px;
+    /* Center one complete illustration from the shared stencil on every swatch. */
+    --sample: var(--co-drawing) calc(50% - 51.75px) calc(50% + 137.25px) / 465px no-repeat;
+    -webkit-mask: var(--sample);
+    mask: var(--sample);
+    opacity: 0.89;
+  }
+}
+.co .co-patterns {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  min-width: 0;
+  font-size: 14px;
+}
+.co .co-patterns > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.co .co-patterns > div:first-child span {
+  color: var(--muted);
+}
+.co .co-patterns > div:last-child {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(5px, 1.65vw, 10px);
+}
+.co .co-patterns button {
+  display: grid;
+  place-items: end;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 48px;
+  height: clamp(48px, 14vw, 74px);
+  min-width: 0;
+  padding: 3px;
+  background: var(--paper);
+  border: 1px solid var(--stroke);
+  border-radius: var(--co-radius);
+}
+.co .co-patterns button[aria-pressed="true"] {
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 1.5px var(--green);
+}
+.co .co-patterns .co-icon {
+  color: var(--green);
+  background: var(--surface);
+  border-radius: 50%;
+}
+@media (forced-colors: active) {
+  .co:is(.co-office, .pt, .jr-shell, .co-journey, .da-choice)::before,
+  .co.co-login > section::before {
+    display: none;
+  }
+  .co .co-patterns button[aria-pressed="true"] {
+    outline: 3px solid Highlight;
+  }
+}
