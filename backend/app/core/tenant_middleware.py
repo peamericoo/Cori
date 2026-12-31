@@ -20,6 +20,16 @@ class TenantContextMiddleware(BaseHTTPMiddleware):
                 content={"detail": "Período de teste encerrado."},
                 headers={"Cache-Control": "private, no-store"},
             )
+        if request.url.path.startswith("/auth/passkeys/") and request.method == "POST":
+            size = request.headers.get("content-length", "")
+            if (
+                not size.isascii()
+                or not size.isdecimal()
+                or len(size) > 5
+                or int(size) > 65_536
+                or "transfer-encoding" in request.headers
+            ):
+                return JSONResponse(status_code=413, content={"detail": "Resposta inválida."})
         if request.url.path.startswith("/v1/patient/journal") and request.method == "PUT":
             # Reject unbounded or oversized payloads before JSON decoding.
             size = request.headers.get("content-length", "")

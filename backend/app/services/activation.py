@@ -111,6 +111,7 @@ def activate(db: Session, code: str, password: str) -> None:
         if not contact or contact.strip().lower() != user.email:
             raise HTTPException(400, "Código inválido ou expirado.")
     user.password_hash = hash_password(password)
+    user.passkey_handle = user.passkeys = None
     user.activation_digest = None
     user.activation_until = None
     user.is_active = True

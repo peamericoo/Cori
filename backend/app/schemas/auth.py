@@ -2,12 +2,13 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 
 class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    remember: StrictBool = False
     email: str = Field(min_length=5, max_length=255)
     password: str = Field(min_length=3, max_length=128)
 
@@ -24,12 +25,44 @@ class LogoutRequest(BaseModel):
     refresh_token: str = Field(min_length=20, max_length=4096)
 
 
-class TokenPairResponse(BaseModel):
+class RememberedResponse(BaseModel):
     access_token: str
-    refresh_token: str
     token_type: str = "bearer"
     access_expires_in: int
     refresh_expires_in: int
+
+
+class TokenPairResponse(RememberedResponse):
+    refresh_token: str
+
+
+class EmptyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class PasskeyChallenge(BaseModel):
+    challenge_id: UUID
+    publicKey: dict[str, object]
+
+
+class VerifyPasskey(EmptyRequest):
+    challenge_id: UUID
+    credential: dict[str, object]
+
+
+class VerifyLoginPasskey(VerifyPasskey):
+    remember: StrictBool = False
+
+
+class PasskeySummary(BaseModel):
+    id: UUID
+    created_at: datetime
+    last_used_at: datetime | None
+
+
+class PasskeyRevocation(BaseModel):
+    success: bool
+    current_revoked: bool
 
 
 class LogoutResponse(BaseModel):

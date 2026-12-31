@@ -1,25 +1,31 @@
-import hmac
 from datetime import UTC, datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from redis.exceptions import RedisError
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.api.browser_auth import (
+    cookie_name,
+    forget_cookie,
+    guard,
+    login_response,
+    remember_cookie,
+    trusted_origin,
+)
 from app.core.dependencies import AuthContext, get_account, get_auth_context, get_db, get_tenant_db
-from app.core.redis_client import redis_client
 from app.models import AuthRefreshToken
 from app.schemas.auth import (
     AccessSession,
     ActivationRequest,
+    EmptyRequest,
     Identity,
     LoginRequest,
     LogoutRequest,
     LogoutResponse,
     ProfileResponse,
     RefreshRequest,
+    RememberedResponse,
     TokenPairResponse,
 )
 from app.services.activation import activate
@@ -28,22 +34,76 @@ from app.services.auth_service import AuthServiceError, auth_service
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/login", response_model=TokenPairResponse)
+@router.post("/login")
 def login(
-    request: Request, payload: LoginRequest, db: Session = Depends(get_db)
-) -> TokenPairResponse:
-    _guard(request, payload.email.strip().lower())
+    request: Request, response: Response, payload: LoginRequest, db: Session = Depends(get_db)
+) -> TokenPairResponse | RememberedResponse:
+    origin = trusted_origin(request) if payload.remember else None
+    guard(request, payload.email.strip().lower())
     try:
-        bundle = auth_service.login(db, email=payload.email, password=payload.password)
+        bundle = auth_service.login(
+            db, email=payload.email, password=payload.password, remember_origin=origin
+        )
     except AuthServiceError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return login_response(response, bundle, origin)
 
-    return TokenPairResponse(
-        access_token=bundle.access_token,
-        refresh_token=bundle.refresh_token,
-        access_expires_in=bundle.access_expires_in,
-        refresh_expires_in=bundle.refresh_expires_in,
-    )
+
+@router.post("/remember")
+def remember(
+    request: Request,
+    response: Response,
+    payload: RefreshRequest,
+    origin: str = Depends(trusted_origin),
+    context: AuthContext = Depends(get_account),
+    db: Session = Depends(get_db),
+) -> RememberedResponse:
+    guard(request, str(context.user_id), scope="remember")
+    try:
+        bundle = auth_service.refresh(
+            db, refresh_token=payload.refresh_token, cookie_origin=origin, upgrade=context
+        )
+    except AuthServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return remember_cookie(response, origin, bundle)
+
+
+@router.post("/resume")
+def resume(
+    request: Request,
+    response: Response,
+    payload: EmptyRequest,
+    origin: str = Depends(trusted_origin),
+    db: Session = Depends(get_db),
+) -> RememberedResponse:
+    guard(request, scope="resume")
+    cookie = request.cookies.get(cookie_name(origin))
+    if not cookie:
+        raise HTTPException(401, "Sessão encerrada.")
+    try:
+        bundle = auth_service.refresh(db, refresh_token=cookie, cookie_origin=origin)
+    except AuthServiceError as exc:
+        raise HTTPException(status_code=401, detail="Sessão encerrada.") from exc
+    return remember_cookie(response, origin, bundle)
+
+
+@router.post("/forget")
+def forget(
+    request: Request,
+    response: Response,
+    payload: EmptyRequest,
+    origin: str = Depends(trusted_origin),
+    db: Session = Depends(get_db),
+) -> LogoutResponse:
+    cookie = request.cookies.get(cookie_name(origin))
+    if cookie:
+        try:
+            auth_service.logout(db, refresh_token=cookie, cookie_origin=origin)
+        except AuthServiceError:
+            # An expired or already revoked cookie can still be safely cleared.
+            pass
+    forget_cookie(response, origin)
+    return LogoutResponse(success=True)
 
 
 @router.post("/refresh", response_model=TokenPairResponse)
@@ -53,12 +113,7 @@ def refresh(payload: RefreshRequest, db: Session = Depends(get_db)) -> TokenPair
     except AuthServiceError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
-    return TokenPairResponse(
-        access_token=bundle.access_token,
-        refresh_token=bundle.refresh_token,
-        access_expires_in=bundle.access_expires_in,
-        refresh_expires_in=bundle.refresh_expires_in,
-    )
+    return TokenPairResponse.model_validate(bundle, from_attributes=True)
 
 
 @router.post("/logout", response_model=LogoutResponse)
@@ -130,35 +185,14 @@ def revoke(
         raise HTTPException(404, "Sessão não encontrada.")
     if row.revoked_at or row.expires_at <= datetime.now(UTC):
         raise HTTPException(409, "A sessão mudou. Atualize a lista antes de revogar.")
-    row.revoked_at = datetime.now(UTC)
-    row.web_push_subscription = None
-    row.device_token = row.device_platform = None
+    auth_service.revoke(row)
     return LogoutResponse(success=True)
-
-
-def _guard(request: Request, identity: str) -> None:
-    # Separate fixed windows for origin and account. Neither identifier is stored verbatim.
-    source = request.client.host if request.client else "unknown"
-    for scope, value, limit in (("source", source, 120), ("account", identity, 12)):
-        digest = hmac.digest(settings.jwt_secret_key.encode(), value.encode(), "sha256").hex()
-        key = f"cori:access:{scope}:{digest}"
-        try:
-            with redis_client.pipeline() as pipe:
-                pipe.incr(key)
-                pipe.expire(key, 60, nx=True)
-                count, _ = pipe.execute()
-        except RedisError as exc:
-            raise HTTPException(503, "Acesso temporariamente indisponível.") from exc
-        if count > limit:
-            raise HTTPException(
-                429, "Aguarde antes de tentar novamente.", headers={"Retry-After": "60"}
-            )
 
 
 @router.post("/activate")
 def activate_account(
     request: Request, payload: ActivationRequest, db: Session = Depends(get_db)
 ) -> LogoutResponse:
-    _guard(request, payload.token)
+    guard(request, payload.token)
     activate(db, payload.token, payload.password)
     return LogoutResponse(success=True)

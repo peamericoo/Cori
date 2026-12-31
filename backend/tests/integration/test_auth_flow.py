@@ -16,6 +16,7 @@ def test_login_refresh_logout_me_flow(client, seed_tenant) -> None:
         },
     )
     assert login_response.status_code == 200
+    assert "set-cookie" not in login_response.headers
 
     login_payload = login_response.json()
     assert login_payload["token_type"] == "bearer"

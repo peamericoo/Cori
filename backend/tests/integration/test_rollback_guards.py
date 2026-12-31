@@ -194,3 +194,25 @@ def test_journal_guard_preserves_data(config, db_session, account):
     with pytest.raises(DBAPIError, match="Journal data present"):
         _legacy_downgrade(config, db_session, "20260318_0014")
     assert db_session.scalar(text("SELECT count(*) FROM journal_entries")) == 1
+
+
+@pytest.mark.parametrize("field", ["passkeys", "remember_id", "passkey_id"])
+def test_browser_auth_guard_preserves_active_access(config, account, db_session, field):
+    if field == "passkeys":
+        row = db_session.get(User, account.user_id)
+        row.passkeys = {"synthetic": {"id": str(uuid4())}}
+    else:
+        row = AuthRefreshToken(
+            user_id=account.user_id,
+            tenant_id=account.tenant_id,
+            expires_at=datetime.now(UTC) + timedelta(minutes=10),
+            remember_origin="https://app.example.test" if field == "remember_id" else None,
+        )
+        setattr(row, field, uuid4())
+        db_session.add(row)
+    db_session.commit()
+    expected = getattr(row, field)
+    with pytest.raises(DBAPIError, match="Revoke passkeys and persistent sessions"):
+        command.downgrade(config, "20260318_0017")
+    db_session.refresh(row)
+    assert getattr(row, field) == expected

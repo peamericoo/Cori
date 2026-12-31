@@ -555,6 +555,8 @@ class PatientService:
                 .where(User.id == uid)
                 .values(
                     is_active=False,
+                    passkey_handle=None,
+                    passkeys=None,
                     push_enabled=False,
                     activation_digest=None,
                     activation_until=None,
