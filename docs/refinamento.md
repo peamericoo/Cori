@@ -1,5 +1,7 @@
 # Cori no celular · 31 de dezembro de 2026
 
+> Esta é a primeira etapa da revisão. [Acesso e aparência](acesso-aparencia.md) registra a versão seguinte com a migração 0018, os novos temas e os testes atualizados.
+
 ## Quem controla cada alteração
 
 Só a psicóloga pode criar, alterar e cancelar horários. O paciente responde à proposta pelo aviso ou pela próxima consulta. **Recusar mantém o horário reservado** e interrompe os lembretes pendentes. A profissional confere a mensagem em particular e decide se libera o horário ou oferece outro. Uma nova proposta exige outra resposta.
