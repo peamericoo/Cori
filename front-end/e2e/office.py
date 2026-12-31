@@ -118,7 +118,7 @@ def run():
             button("Salvar e abrir painel").click()
         button("Pular guia").click()
         expect(button("Nova consulta")).to_be_visible(timeout=9000)
-        expect(page.get_by_text("Conectado", exact=True)).to_be_visible()
+        expect(page.locator(".co-metrics")).to_be_visible()
         assert page.evaluate("!localStorage.getItem('@cori:v2:auth-session')")
         print("login, profile and WebSocket ok")
 
@@ -186,7 +186,7 @@ def run():
         )
         other.get_by_role("button", name="Entrar", exact=True).click()
         other.get_by_role("button", name="Pular guia", exact=True).click()
-        expect(other.get_by_text("Conectado", exact=True)).to_be_visible()
+        expect(other.locator(".co-metrics")).to_be_visible()
         mirror = other.locator(".co-event").filter(has_text=name)
         nav("Visão geral")
         button("Próximo").click()

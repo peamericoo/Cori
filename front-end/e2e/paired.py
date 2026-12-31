@@ -60,9 +60,8 @@ def run():
             if professional:
                 button(page, "Pular guia").tap()
                 button(page, "Menu").tap()
-            expect(page.get_by_text("Conectado", exact=True)).to_be_visible(
-                timeout=WAIT
-            )
+            expect(page.locator(".co-app-bar")).to_be_visible(timeout=WAIT)
+            expect(page.get_by_text("Conectado", exact=True)).to_have_count(0)
             if professional:
                 page.get_by_role("navigation", name="Principal").get_by_role(
                     "link", name="Agenda", exact=True
@@ -137,7 +136,7 @@ def run():
         on(pro, "Reagendar")
         expect(received).to_contain_text("10:00", timeout=WAIT)
         expect(received).not_to_contain_text(text)
-        patient.locator(".pt>nav button").nth(2).tap()
+        patient.locator(".pt>nav button").nth(3).tap()
         notice = patient.locator(".pt-item").filter(has_text="Novo").first
         expect(notice).to_be_visible()
         capture(patient, "avisos")

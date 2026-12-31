@@ -79,6 +79,7 @@ def interaction(page, role):
     page.evaluate(
         """()=>{localStorage.setItem('cori-theme','light');localStorage.setItem('cori-palette','mata');window.dispatchEvent(new StorageEvent('storage',{key:'cori-theme'}))}"""
     )
+    assert page.evaluate("tiles.enter.length + tiles.exit.length === 0")
     page.emulate_media(reduced_motion="no-preference")
     page.wait_for_timeout(400)
     stop = recording(page, role)
@@ -138,6 +139,15 @@ def interaction(page, role):
         button(page, "Voltar").tap()
         page.wait_for_timeout(440)
     stop()
+    tiles = page.evaluate("window.tiles")
+    assert len(set(tiles["exit"])) > 1, tiles
+    assert (
+        len({delay for delay, position in tiles["enter"] if position == "0 18px"}) > 1
+    ), tiles
+    assert page.locator('[style*="view-transition-name"]').count() == 0
+    print(
+        role, "staggered screen entry and exit", len(tiles["enter"]), len(tiles["exit"])
+    )
     animations = page.evaluate("window.motionLog")
     assert "path" in animations, set(animations)
     if role == "profissional":
@@ -217,6 +227,116 @@ def directory(page):
     )
 
 
+def landscapes(page, role):
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.evaluate(
+        """()=>{localStorage.setItem('cori-theme','light');localStorage.setItem('cori-palette','iris');window.dispatchEvent(new StorageEvent('storage',{key:'cori-theme'}))}"""
+    )
+    professional = role == "profissional"
+    targets = (
+        [
+            ("Agenda", "agenda"),
+            ("Financeiro", "ledger"),
+            ("Triagens", "triage"),
+            ("Disponibilidade", "hours"),
+            ("Consultório", "practice"),
+            ("Acessos", "access"),
+            ("Notificações", "notifications"),
+            ("Pacientes", "directory"),
+        ]
+        if professional
+        else [
+            ("Consultas", "visits"),
+            ("Avisos", "notices"),
+            ("Conta", "account"),
+            ("Início", "welcome"),
+        ]
+    )
+    for label, scene in targets:
+        if professional:
+            button(page, "Menu").tap()
+            page.get_by_role("navigation", name="Principal").get_by_role(
+                "link", name=label, exact=True
+            ).tap()
+        else:
+            page.get_by_role("navigation", name="Área do paciente").get_by_role(
+                "button", name=label, exact=label != "Avisos"
+            ).tap()
+        node = page.locator(f'main [data-scene="{scene}"]')
+        expect(node).to_be_visible()
+        page.wait_for_timeout(280)
+        assert node.evaluate("""async el=>{
+            const img=el.querySelector("img");
+            await img.decode();
+            return img.naturalWidth>=750 && getComputedStyle(el).pointerEvents==="none" &&
+              getComputedStyle(el).maskImage.includes("gradient") &&
+              getComputedStyle(el.firstElementChild).maskImage.includes("gradient");
+        }"""), scene
+        capture(page, f"vista-{scene}")
+        page.set_viewport_size({"width": 320, "height": 568})
+        audit(page)
+        page.set_viewport_size({"width": 390, "height": 844})
+    if professional:
+        page.get_by_role("navigation", name="Atalhos").get_by_role(
+            "link", name="Início", exact=True
+        ).tap()
+        page.locator('.co-metrics[aria-busy="false"]').wait_for()
+    else:
+        assert page.evaluate("""async()=>{for(let n=1;n<=30;n++) {
+          const im=new Image(); im.src='/greece/'+n+'.webp'; await im.decode();
+          if(im.naturalWidth<750||im.naturalHeight<320)return false;
+        }return true}""")
+        before = node.get_attribute("data-view")
+        page.emulate_media(reduced_motion="no-preference")
+        expect(node).not_to_have_attribute("data-view", before, timeout=8200)
+        page.emulate_media(reduced_motion="reduce")
+    print(role, len(targets), "blended landscapes checked at 320 and 390")
+
+
+def sign_in(browser, role, address):
+    context = browser.new_context(
+        viewport={"width": 390, "height": 844},
+        locale="pt-BR",
+        timezone_id="America/Sao_Paulo",
+        is_mobile=True,
+        has_touch=True,
+        reduced_motion="reduce",
+        service_workers="block",
+    )
+    page = context.new_page()
+    page.set_default_timeout(8500)
+    page.route(
+        "**/*",
+        lambda r: r.continue_()
+        if r.request.url.startswith((BASE + "/", API + "/", "data:", "blob:"))
+        else r.abort(),
+    )
+    errors = []
+    page.on("pageerror", lambda e: errors.append(e.name))
+    page.add_init_script("""window.motionLog=[];window.tiles={enter:[],exit:[]};
+    const animate=Element.prototype.animate;
+    Element.prototype.animate=function(...args){
+      window.motionLog.push(this.localName);
+      if(args[1]?.id==="cori-enter" && this.closest("main")) {
+        window.tiles.enter.push([args[1].delay,args[0][0].translate]);
+      }
+      return animate.apply(this,args)
+    };
+    document.addEventListener('animationstart', e=>{
+      if(e.animationName==='co-tile-out')window.tiles.exit.push(e.pseudoElement);
+    });""")
+    page.goto(BASE + "/entrar")
+    page.get_by_label("E-mail", exact=True).fill(address)
+    button(page, "Continuar").tap()
+    page.locator("input[type=password]").fill(environ["CORI_SEED_PASSWORD"])
+    button(page, "Entrar").tap()
+    button(page, "Pular guia" if role == "profissional" else "Pular").tap()
+    page.locator(
+        '.co-metrics[aria-busy="false"]' if role == "profissional" else ".pt-hero"
+    ).wait_for()
+    return page, errors
+
+
 def run():
     if environ.get("CORI_SYNTHETIC_TEST") != "1" or not environ.get(
         "CORI_SEED_PASSWORD"
@@ -229,38 +349,8 @@ def run():
             ("profissional", "dr.aurora@example.test"),
             ("paciente", "paciente1@example.test"),
         ]:
-            context = browser.new_context(
-                viewport={"width": 390, "height": 844},
-                locale="pt-BR",
-                timezone_id="America/Sao_Paulo",
-                is_mobile=True,
-                has_touch=True,
-                reduced_motion="reduce",
-                service_workers="block",
-            )
-            page = context.new_page()
-            page.set_default_timeout(8500)
-            page.route(
-                "**/*",
-                lambda r: r.continue_()
-                if r.request.url.startswith((BASE + "/", API + "/", "data:", "blob:"))
-                else r.abort(),
-            )
-            errors = []
-            page.on("pageerror", lambda e: errors.append(e.name))
-            page.add_init_script("""window.motionLog=[];const animate=Element.prototype.animate;
-            Element.prototype.animate=function(...args){window.motionLog.push(this.localName);return animate.apply(this,args)}""")
-            page.goto(BASE + "/entrar")
-            page.get_by_label("E-mail", exact=True).fill(address)
-            button(page, "Continuar").tap()
-            page.locator("input[type=password]").fill(environ["CORI_SEED_PASSWORD"])
-            button(page, "Entrar").tap()
-            button(page, "Pular guia" if role == "profissional" else "Pular").tap()
-            page.locator(
-                '.co-metrics[aria-busy="false"]'
-                if role == "profissional"
-                else ".pt-hero"
-            ).wait_for()
+            page, errors = sign_in(browser, role, address)
+            context = page.context
             for width, height in SIZES:
                 page.set_viewport_size({"width": width, "height": height})
                 for color in ("mata", "iris", "caju"):
@@ -279,6 +369,7 @@ def run():
                         capture(page, f"{role}-{width}-{color}-{mode}")
                 print(role, width, "×", height, "6 variants ok")
             assert not page.evaluate('motionLog.includes("path")')
+            landscapes(page, role)
             interaction(page, role)
             if role == "profissional":
                 directory(page)

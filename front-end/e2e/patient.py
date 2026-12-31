@@ -46,7 +46,7 @@ def run():
             button(text).tap()
 
         def tab(i):
-            page.locator(".pt>nav button").nth(i).tap()
+            page.locator(".pt>nav button").nth([0, 1, 3, 4][i]).tap()
 
         def ready(text):
             expect(page.get_by_text(text, exact=True).first).to_be_visible()
@@ -86,7 +86,7 @@ def run():
             )
             tap("Entrar")
             page.wait_for_url("**/paciente/portal")
-            ready("Conectado")
+            expect(page.locator(".pt-hero")).to_be_visible()
             ready("Próxima consulta")
 
         page.goto(BASE + "/psicologo/agenda")
@@ -284,9 +284,9 @@ def run():
         page.set_viewport_size({"width": 768, "height": 1024})
         capture("consultas-768")
         context.set_offline(True)
-        expect(page.get_by_text("Sem conexão.", exact=False).first).to_be_visible()
+        expect(page.get_by_text("Envio indisponível.", exact=False).first).to_be_visible()
         context.set_offline(False)
-        ready("Conectado")
+        expect(page.get_by_text("Envio indisponível.", exact=False)).to_have_count(0)
         assert page.evaluate(
             """!Object.values(localStorage).some(value=>/example.test|Exemplo sintético|access_token|refresh_token/.test(value))"""
         )

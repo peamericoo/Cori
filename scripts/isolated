@@ -55,6 +55,7 @@ case "${1:-test}" in
     done
     kill -0 "$api" "$web"
     if [[ "${2:-}" == matrix || -z "${2:-}" ]]; then
+        CORI_WEB_EVIDENCE="$output/headings" "$browser_python" -u front-end/e2e/headings.py
         CORI_WEB_EVIDENCE="$output/matrix" "$browser_python" -u front-end/e2e/matrix.py
         if [[ "${2:-}" == matrix ]]; then exit 0; fi
     fi

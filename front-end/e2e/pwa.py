@@ -211,7 +211,7 @@ def run():
             for x in ["/offline.html", "/icons/cori-192.png", "/icons/cori-512.png"]
         )
         page.goto(BASE + "/psicologo/agenda")
-        expect(page.get_by_role("heading", name="Sem conexão")).to_be_visible()
+        expect(page.get_by_role("heading", name="Não foi possível abrir o Cori")).to_be_visible()
         capture("offline")
         context.set_offline(False)
         link("Tentar de novo")
