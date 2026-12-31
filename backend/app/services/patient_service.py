@@ -5,18 +5,20 @@ from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import status
-from sqlalchemy import Select, asc, desc, func, or_, select, update
+from sqlalchemy import Select, and_, asc, desc, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.models import (
     AuthRefreshToken,
     Patient,
     PatientProfileChange,
+    Psychologist,
     TimelineEvent,
     User,
 )
 from app.models import Session as ClinicalSession
 from app.schemas.patient import (
+    NextSession,
     PatientContactChannel,
     PatientCreateRequest,
     PatientOverviewBaselineItem,
@@ -608,19 +610,87 @@ class PatientService:
         )
         return list(db.scalars(query).all())
 
+    def next_sessions(
+        self, db: Session, *, tenant_id: UUID, actor_user_id: UUID, patient_ids: list[UUID]
+    ) -> dict[UUID, NextSession]:
+        """One ordered PostgreSQL query for the page, without loading visit notes."""
+        if not patient_ids:
+            return {}
+        visit = ClinicalSession
+        upcoming = (
+            select(
+                visit.patient_id,
+                visit.id,
+                visit.scheduled_start_at,
+                visit.status,
+                visit.patient_response,
+            )
+            .where(
+                visit.tenant_id == tenant_id,
+                visit.psychologist.has(Psychologist.user_id == actor_user_id),
+                visit.patient_id.in_(patient_ids),
+                visit.status.in_(UPCOMING_SESSION_STATUSES),
+                visit.scheduled_start_at > _utcnow(),
+            )
+            .distinct(visit.patient_id)
+            .order_by(visit.patient_id, visit.scheduled_start_at, visit.id)
+        )
+        return {
+            row.patient_id: NextSession.model_validate(row, from_attributes=True)
+            for row in db.execute(upcoming)
+        }
+
     def list_timeline_events(
         self,
         db: Session,
         *,
         tenant_id: UUID,
+        actor_user_id: UUID,
         patient_id: UUID,
         limit: int = 120,
+        offset: int = 0,
     ) -> list[TimelineEvent]:
-        query: Select[tuple[TimelineEvent]] = select(TimelineEvent).where(
-            TimelineEvent.tenant_id == tenant_id,
-            TimelineEvent.patient_id == patient_id,
+        # Older payments identify the patient through the appointment only.
+        owned = select(ClinicalSession.id).where(
+            ClinicalSession.tenant_id == tenant_id,
+            ClinicalSession.patient_id == patient_id,
+            ClinicalSession.psychologist.has(Psychologist.user_id == actor_user_id),
         )
-        query = query.order_by(TimelineEvent.created_at.desc()).limit(max(1, min(limit, 500)))
+        profiles = (
+            "patient_profile_created",
+            "patient_profile_updated",
+            "patient_profile_overwritten",
+            "patient_profile_archived",
+            "patient_activated",
+            "intake_approved",
+        )
+        visits = (
+            "session_created",
+            "session_confirmed_by_patient",
+            "session_confirmed_by_psychologist",
+            "session_declined_by_patient",
+            "session_observation_added",
+            "session_absence_justified",
+            "session_rescheduled",
+            "session_canceled",
+            "session_completed",
+            "session_no_show",
+            "payment_updated",
+        )
+        query = select(TimelineEvent).where(
+            TimelineEvent.tenant_id == tenant_id,
+            or_(
+                and_(
+                    TimelineEvent.patient_id == patient_id, TimelineEvent.event_type.in_(profiles)
+                ),
+                and_(TimelineEvent.session_id.in_(owned), TimelineEvent.event_type.in_(visits)),
+            ),
+        )
+        query = (
+            query.order_by(TimelineEvent.created_at.desc(), TimelineEvent.id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
         return list(db.scalars(query).all())
 
     def _count_patient_sessions(

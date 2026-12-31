@@ -35,7 +35,11 @@ _EVENT_TITLE_BY_TYPE: dict[str, str] = {
     "form_assigned": "Formulario atribuido",
     "form_submitted": "Formulario enviado",
     "form_reviewed": "Formulario revisado",
-    "session_created": "Sessao agendada",
+    "session_created": "Consulta agendada",
+    "session_declined_by_patient": "Paciente recusou o horário",
+    "session_observation_added": "Observação do paciente",
+    "session_absence_justified": "Justificativa de falta recebida",
+    "payment_updated": "Pagamento atualizado",
     "session_confirmed_by_patient": "Sessao confirmada pelo paciente",
     "session_confirmed_by_psychologist": "Sessao confirmada pelo psicologo",
     "session_rescheduled": "Sessao remarcada",
@@ -322,6 +326,8 @@ def _resolve_event_detail(
 ) -> str:
     normalized_type = event_type.strip().lower()
 
+    if category == "payments":
+        return "Pagamento recebido." if payload.get("paid") else "Pagamento em aberto."
     if category == "sessions":
         return _session_detail(normalized_type, payload, fallback_title)
     if category == "forms":
@@ -340,6 +346,10 @@ def _resolve_event_detail(
 
 
 def _session_detail(event_type: str, payload: Mapping[str, object], fallback_title: str) -> str:
+    if event_type == "session_declined_by_patient":
+        return "O horário continua reservado até a profissional alterar a consulta."
+    if event_type in {"session_observation_added", "session_absence_justified"}:
+        return "Consulte a mensagem nos detalhes da consulta."
     if event_type == "session_created":
         start = _format_datetime(payload.get("scheduled_start_at"))
         end = _format_datetime(payload.get("scheduled_end_at"))

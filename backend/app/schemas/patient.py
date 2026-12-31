@@ -1,5 +1,6 @@
 from datetime import date, datetime
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -37,7 +38,15 @@ class PatientUpdateRequest(PatientCreateRequest):
     overwrite_reason: str | None = Field(default=None, max_length=500)
 
 
+class NextSession(BaseModel):
+    id: UUID
+    scheduled_start_at: datetime
+    status: str
+    patient_response: Literal["confirmed", "declined"] | None
+
+
 class PatientListItemResponse(BaseModel):
+    next_session: NextSession | None
     id: str
     full_name: str
     preferred_name: str | None
@@ -50,6 +59,7 @@ class PatientListItemResponse(BaseModel):
 
 
 class PatientDetailResponse(BaseModel):
+    next_session: NextSession | None
     id: str
     tenant_id: str
     full_name: str
@@ -81,6 +91,7 @@ class PatientChangeResponse(BaseModel):
 
 
 class PatientTimelineEventResponse(BaseModel):
+    session_id: str | None
     id: str
     event_type: str
     category_label: str

@@ -1,6 +1,6 @@
 """Authenticated, self-only projection. Never accept a patient or tenant id from the client."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from hashlib import sha256
 from typing import Annotated, Literal
 from uuid import UUID
@@ -10,7 +10,6 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy import Select, select, update
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.dependencies import AuthContext, get_db, get_patient
 from app.models import (
     AssignmentIdempotencyKey,
@@ -23,8 +22,8 @@ from app.models import (
     User,
 )
 from app.models import Session as Visit
-from app.schemas.session import SessionActionRequest, SessionCreateRequest, SessionLocationMode
-from app.services.availability import Availability, professional, slots
+from app.schemas.session import PatientSessionAction, SessionLocationMode
+from app.services.availability import patient_timezone
 from app.services.material_scope import active_forms, pending_forms
 from app.services.notification_outbox import enqueue_realtime
 from app.services.notification_service import notification_service, resolve_entity_reference
@@ -51,23 +50,19 @@ class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class Slot(Strict):
+class Appointment(Strict):
     scheduled_start_at: AwareDatetime
     scheduled_end_at: AwareDatetime
-
-
-class Appointment(Slot):
     id: UUID
     location_mode: str
     status: str
     updated_at: AwareDatetime
 
-
-class Change(Strict):
-    action: Literal["confirm", "cancel", "reschedule"]
-    scheduled_start_at: AwareDatetime | None = None
-    scheduled_end_at: AwareDatetime | None = None
-    expected_updated_at: AwareDatetime | None = None
+    patient_response: Literal["confirmed", "declined"] | None
+    patient_responded_at: datetime | None
+    patient_observation: str | None
+    absence_justification: str | None
+    absence_justified_at: datetime | None
 
 
 class Notice(Strict):
@@ -89,9 +84,7 @@ class Home(Strict):
     practice_name: str
     timezone: str
     service_modality: SessionLocationMode
-    notice_hours: int
     sessions: list[Appointment]
-    slots: list[Slot]
     notifications: list[Notice]
     push_enabled: bool
 
@@ -160,7 +153,6 @@ def project_notices(context: AuthContext, db: Session, visits: list[Appointment]
 
 @router.get("/home")
 def home(context: Self, db: DB) -> Home:
-    owner = professional(db, context.tenant_id)
     patient = db.scalars(select(Patient).where(Patient.id == context.patient_id)).one()
     profile = db.scalar(
         select(PracticeProfile).where(PracticeProfile.tenant_id == context.tenant_id)
@@ -176,48 +168,50 @@ def home(context: Self, db: DB) -> Home:
         .order_by(Visit.scheduled_start_at)
     )
     appointments = [appointment(v) for v in visits]
-    rule = Availability.model_validate(owner.availability or {})
     return Home(
         pending_materials=PendingMaterials(forms=pending_forms(context, db)),
         patient_id=patient.id,
         patient_name=patient.preferred_name or patient.full_name,
         practice_name=practice,
         service_modality=checked_mode(profile.service_modality if profile else "online"),
-        notice_hours=rule.notice_hours,
-        timezone=rule.timezone,
+        timezone=patient_timezone(db, context.tenant_id, patient.id),
         sessions=appointments,
-        slots=[
-            Slot(scheduled_start_at=b.start_at, scheduled_end_at=b.end_at) for b in slots(db, owner)
-        ],
         notifications=project_notices(context, db, appointments),
         push_enabled=bool(db.scalar(select(User.push_enabled).where(User.id == context.user_id))),
     )
 
 
-def visit_by_id(db: Session, context: AuthContext, identifier: UUID | None) -> Visit:
+@router.post("/sessions/{session_id}/actions")
+def change(
+    session_id: UUID, payload: PatientSessionAction, key: Key, context: Self, db: DB
+) -> Appointment:
+    # Serialize retries across appointments for this patient. Recheck the active link
+    # under lock before claiming a key or reading a private reply.
+    patient_id = db.scalar(
+        select(Patient.id)
+        .where(
+            Patient.id == context.patient_id,
+            Patient.tenant_id == context.tenant_id,
+            Patient.archived_at.is_(None),
+        )
+        # FOR NO KEY UPDATE allows the professional's simultaneous audit inserts
+        # to take their FK locks while still serializing patient operations.
+        .with_for_update(key_share=True)
+    )
+    if patient_id is None:
+        raise HTTPException(404, "Paciente não encontrado.")
     visit = db.scalar(
         select(Visit)
         .where(
-            Visit.id == identifier,
-            Visit.patient_id == context.patient_id,
+            Visit.id == session_id,
+            Visit.patient_id == patient_id,
             Visit.tenant_id == context.tenant_id,
         )
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if visit is None:
         raise HTTPException(404, "Consulta não encontrada.")
-    return visit
-
-
-def book(
-    db: Session,
-    context: AuthContext,
-    key: UUID,
-    payload: Slot | Change,
-    session_id: UUID | None = None,
-) -> Appointment:
-    # Lock in the same order as professional booking, then check idempotency under lock.
-    owner = professional(db, context.tenant_id, lock=True)
     operation = f"portal:{context.user_id}"
     fingerprint = sha256(f"{session_id}|{payload.model_dump_json()}".encode()).hexdigest()
     previous = db.scalar(
@@ -230,62 +224,11 @@ def book(
     if previous:
         if previous.request_fingerprint != fingerprint:
             raise HTTPException(409, "Identificador já utilizado para outra operação.")
-        return appointment(visit_by_id(db, context, previous.resource_id))
-    rule = Availability.model_validate(owner.availability or {})
-    if isinstance(payload, Change):
-        visit = visit_by_id(db, context, session_id)
-        remaining = visit.scheduled_start_at - datetime.now(UTC)
-        if remaining <= timedelta() or (
-            payload.action != "confirm" and remaining < timedelta(hours=rule.notice_hours)
-        ):
-            raise HTTPException(409, "Prazo encerrado. Entre em contato com o consultório.")
-    if isinstance(payload, Slot) or payload.action == "reschedule":
-        if not any(
-            b.start_at == payload.scheduled_start_at and b.end_at == payload.scheduled_end_at
-            for b in slots(db, owner)
-        ):
-            raise HTTPException(409, "Horário indisponível. Atualize a agenda.")
+        if visit.rescheduled_at and previous.created_at < visit.rescheduled_at:
+            raise HTTPException(409, "O horário foi alterado. Atualize a agenda.")
+        return appointment(visit)
     try:
-        if isinstance(payload, Slot):
-            modality = (
-                db.scalar(
-                    select(PracticeProfile.service_modality).where(
-                        PracticeProfile.tenant_id == context.tenant_id
-                    )
-                )
-                or "online"
-            )
-            visit = session_service.create_session(
-                db,
-                tenant_id=context.tenant_id,
-                actor_user_id=owner.user_id,
-                actor_patient_id=context.patient_id,
-                payload=SessionCreateRequest(
-                    patient_id=str(context.patient_id),
-                    location_mode=checked_mode(modality),
-                    **payload.model_dump(),
-                ),
-                patient_sessions_base_url=settings.patient_sessions_base_url,
-            ).session
-            event = "session_created"
-        else:
-            assert session_id is not None
-            visit = session_service.apply_action(
-                db,
-                tenant_id=context.tenant_id,
-                actor_user_id=owner.user_id,
-                actor_patient_id=context.patient_id,
-                session_id=session_id,
-                payload=SessionActionRequest(
-                    **payload.model_dump(),
-                    reason="Solicitação do paciente" if payload.action == "cancel" else None,
-                ),
-            )
-            event = {
-                "cancel": "session_canceled",
-                "confirm": "session_confirmed_by_patient",
-                "reschedule": "session_rescheduled",
-            }[payload.action]
+        event = session_service.reply_to_session(db, visit=visit, payload=payload)
     except SessionServiceError as exc:
         raise HTTPException(exc.status_code, exc.detail) from exc
     db.add(
@@ -305,25 +248,15 @@ def book(
         patient_id=visit.patient_id,
         event_type=event,
         title={
-            "session_created": "Consulta agendada",
-            "session_canceled": "Consulta cancelada",
-            "session_confirmed_by_patient": "Presença confirmada",
-            "session_rescheduled": "Horário alterado",
+            "session_confirmed_by_patient": "Consulta confirmada",
+            "session_declined_by_patient": "Recusa registrada",
+            "session_observation_added": "Observação recebida",
+            "session_absence_justified": "Justificativa de falta recebida",
         }[event],
         body="Você tem uma atualização no Cori.",
         metadata={"session_id": str(visit.id)},
     )
     return appointment(visit)
-
-
-@router.post("/sessions")
-def reserve(payload: Slot, key: Key, context: Self, db: DB) -> Appointment:
-    return book(db, context, key, payload)
-
-
-@router.post("/sessions/{session_id}/actions")
-def change(session_id: UUID, payload: Change, key: Key, context: Self, db: DB) -> Appointment:
-    return book(db, context, key, payload, session_id)
 
 
 @router.put("/preferences")

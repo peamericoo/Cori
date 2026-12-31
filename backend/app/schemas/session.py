@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 SessionStatus = Literal["scheduled", "confirmed", "rescheduled", "canceled", "completed", "no_show"]
 SessionLocationMode = Literal["online", "presential", "hybrid"]
@@ -30,7 +30,24 @@ class SessionActionRequest(BaseModel):
     reason: str | None = Field(default=None, max_length=500)
 
 
-class SessionAgendaItemResponse(BaseModel):
+class PatientSessionAction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["confirm", "decline", "observe", "justify_absence"]
+    expected_updated_at: AwareDatetime
+    text: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("text")
+    @classmethod
+    def validate_text(cls, value: str | None) -> str | None:
+        if value is not None:
+            value = value.strip()
+            if not value or "\x00" in value:
+                raise ValueError("Texto inválido.")
+        return value
+
+
+class SessionPublicItem(BaseModel):
     id: str
     patient_id: str
     patient_name: str
@@ -43,16 +60,21 @@ class SessionAgendaItemResponse(BaseModel):
     updated_at: datetime
 
 
-class SessionDetailResponse(BaseModel):
-    id: str
+class ReplySummary(BaseModel):
+    patient_response: Literal["confirmed", "declined"] | None
+    patient_responded_at: datetime | None
+    has_patient_observation: bool
+    absence_justified_at: datetime | None
+
+
+class SessionAgendaItemResponse(SessionPublicItem, ReplySummary):
+    pass
+
+
+class SessionDetailResponse(SessionAgendaItemResponse):
     tenant_id: str
-    patient_id: str
-    patient_name: str
-    psychologist_id: str
-    status: SessionStatus
-    location_mode: SessionLocationMode
-    scheduled_start_at: datetime
-    scheduled_end_at: datetime
+    patient_observation: str | None
+    absence_justification: str | None
     meeting_link: str | None
     notes: str | None
     cancellation_reason: str | None
@@ -60,9 +82,7 @@ class SessionDetailResponse(BaseModel):
     confirmed_at: datetime | None
     confirmed_by: str | None
     rescheduled_at: datetime | None
-    confirmation_token_expires_at: datetime
     created_at: datetime
-    updated_at: datetime
 
 
 class SessionCreateResponse(SessionDetailResponse):
@@ -73,7 +93,7 @@ class SessionCreateResponse(SessionDetailResponse):
 class SessionPublicListResponse(BaseModel):
     patient_id: str
     patient_name: str
-    sessions: list[SessionAgendaItemResponse]
+    sessions: list[SessionPublicItem]
 
 
 class SessionPublicConfirmResponse(BaseModel):

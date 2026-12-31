@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.routes_patient_portal import Appointment, appointment
@@ -20,7 +20,7 @@ from app.models import AssignmentIdempotencyKey, Psychologist
 from app.models import Session as Visit
 from app.schemas.session import SessionCreateRequest
 from app.services.availability import Availability
-from app.services.notification_outbox import invalidate_availability
+from app.services.notification_outbox import invalidate_availability, invalidate_finance
 from app.services.notification_service import notification_service
 from app.services.session_service import SessionServiceError, session_service
 from app.services.timeline_service import append_timeline_event
@@ -110,8 +110,16 @@ def pay(session_id: UUID, payload: Payment, context: Admin, db: DB) -> Invoice:
     if not row:
         raise HTTPException(404, "Consulta não encontrada.")
     if (row.amount_cents, row.paid) != (payload.amount_cents, payload.paid):
-        row.amount_cents = payload.amount_cents
-        row.paid = payload.paid
+        # A payment does not change the proposal seen in the patient portal.
+        # Its own timestamp is recorded in the ledger event below.
+        db.execute(
+            update(Visit)
+            .where(Visit.id == row.id, Visit.tenant_id == context.tenant_id)
+            .values(
+                amount_cents=payload.amount_cents, paid=payload.paid, updated_at=Visit.updated_at
+            )
+        )
+        invalidate_finance(db, context.tenant_id, context.user_id)
         append_timeline_event(
             db,
             tenant_id=context.tenant_id,
@@ -119,7 +127,10 @@ def pay(session_id: UUID, payload: Payment, context: Admin, db: DB) -> Invoice:
             actor_type="psychologist",
             actor_id=context.user_id,
             event_type="payment_updated",
-            payload=payload.model_dump(),
+            payload={
+                **payload.model_dump(),
+                "scheduled_start_at": row.scheduled_start_at.isoformat(),
+            },
         )
     return invoice(row)
 
