@@ -1,17 +1,9 @@
 import { useState } from "react";
 import { dateLabel, move } from "../office/dates";
 import { Icon } from "../office/ui.web";
-import { monthGrid, clinicDate, clock, type Visit } from "./model";
+import { visitLabel, monthGrid, clinicDate, clock, type Visit } from "./model";
 
-export function Month({
-  visits,
-  zone,
-  states,
-}: {
-  visits: Visit[];
-  zone: string;
-  states: Record<string, string>;
-}) {
+export function Month({ visits, zone }: { visits: Visit[]; zone: string }) {
   const today = clinicDate(new Date(), zone);
   const [day, setDay] = useState(today);
   const month = monthGrid(day.slice(0, 7), 0);
@@ -89,7 +81,7 @@ export function Month({
         {selected.length ? (
           selected.map((v) => (
             <p key={v.id}>
-              {clock(v.scheduled_start_at, zone)} · {states[v.status]}
+              {clock(v.scheduled_start_at, zone)} · {visitLabel(v)}
             </p>
           ))
         ) : (

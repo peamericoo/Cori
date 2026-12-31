@@ -7,8 +7,7 @@ import { guideIndex } from "./model";
 
 export const destinations: [string, IconName][] = [
   ["Início", "home-outline"],
-  ["Horários", "time-outline"],
-  ["Materiais", "albums-outline"],
+  ["Consultas", "calendar-outline"],
   ["Avisos", "notifications-outline"],
   ["Conta", "person-outline"],
 ];
@@ -17,13 +16,17 @@ const steps: [number, string, string, number][] = [
   [
     0,
     "Sua próxima consulta",
-    "Confirme ou reagende aqui. Para registrar seu humor, toque em uma das corujinhas.",
+    "A psicóloga propõe um horário. Você pode confirmar ou recusar. As corujinhas abrem seu diário privado.",
     2,
   ],
-  [1, "Horários livres", "Escolha o dia e depois a hora. Confira antes de reservar.", 3],
-  [2, "Materiais", "Abra uma atividade para começar, pausar ou concluir no seu tempo.", 1],
-  [3, "Avisos", "Toque em um aviso para abrir a pendência.", 7],
-  [4, "Sua conta", "Ajuste os avisos, o som e as cores. Para me chamar, toque na coruja.", 8],
+  [
+    1,
+    "Consultas",
+    "Veja suas datas e envie uma observação. Se faltou, abra a consulta em Anteriores para justificar.",
+    3,
+  ],
+  [2, "Avisos", "Toque no aviso para abrir a consulta. Só a psicóloga pode mudar o horário.", 7],
+  [3, "Sua conta", "Ajuste os avisos, o som e as cores. Para me chamar, toque na coruja.", 8],
 ];
 async function guideKey(owner: string) {
   const hash = await crypto.subtle.digest(

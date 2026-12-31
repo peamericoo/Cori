@@ -72,7 +72,7 @@
 }
 .pt > nav {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--stroke);
   background: var(--surface);
@@ -163,39 +163,6 @@
   color: var(--red);
   background: var(--rose);
   border-color: var(--red);
-}
-.pt-days {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 5px 4px 10px;
-  scroll-snap-type: x proximity;
-}
-.pt-days button {
-  flex: none;
-  scroll-snap-align: center;
-  flex-direction: column;
-  gap: 2px;
-  padding-inline: 16px;
-  text-transform: capitalize;
-  font-weight: 500;
-}
-.pt-days strong {
-  font: 24px var(--serif);
-}
-.pt .pt-days button[aria-pressed="true"] {
-  background: var(--green);
-  color: var(--surface);
-}
-.pt-times {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(auto-fit, minmax(74px, 1fr));
-}
-.pt-times button {
-  min-height: 48px;
-  font-size: 16px;
-  font-variant-numeric: tabular-nums;
 }
 .pt-note {
   padding: 15px 0;
@@ -343,9 +310,7 @@
   letter-spacing: -0.025em;
   font-weight: 450;
 }
-.pt .pt-list,
-.pt .pt-question,
-.pt .pt-schedule {
+.pt .pt-list {
   display: grid;
   gap: 12px;
   grid-template-columns: minmax(0, 1fr);
@@ -406,46 +371,6 @@
   padding: 8px 0;
   border: 0;
 }
-.pt .pt-question progress {
-  accent-color: var(--green);
-  width: 100%;
-  height: 6px;
-}
-.pt .pt-question input,
-.pt .pt-question textarea,
-.pt .pt-question select {
-  min-height: 52px;
-  max-width: 100%;
-}
-.pt .pt-question input[type="checkbox"] {
-  min-height: 20px;
-}
-.pt .pt-question label {
-  gap: 12px;
-  cursor: pointer;
-  min-height: 48px;
-  font-size: 16px;
-  overflow-wrap: anywhere;
-}
-.pt-check .co-recap dd,
-.pt-instructions {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.co.pt .pt-days {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
-  overflow-x: visible;
-  padding-inline: 0;
-}
-.co.pt .pt-days button {
-  padding-inline: 6px;
-}
-.co.pt .pt-days button[aria-pressed="true"],
-.co.pt .pt-times button[aria-pressed="true"] {
-  background: var(--green);
-  color: var(--surface);
-}
 @media (max-width: 365px) {
   .co.pt > header {
     padding-inline: 10px;
@@ -466,7 +391,7 @@
   }
 }
 .co.pt > nav:has(.pt-call) {
-  grid-template-columns: 1fr 1.2fr 1.27fr 1fr 1fr 46px;
+  grid-template-columns: 1fr 1.2fr 1fr 1fr 46px;
 }
 .co.pt > nav button.pt-call {
   padding: 0;
@@ -480,4 +405,183 @@
     letter-spacing: -0.03em;
     font-size: 10.8px;
   }
+}
+.co.pt .pt-link {
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 14px 16px;
+  border: none;
+  border-radius: 16px;
+  text-align: left;
+}
+.pt-link span:nth-child(2) {
+  flex: 1;
+}
+.co.pt .pt-link small {
+  display: block;
+  color: var(--muted);
+  font-weight: 450;
+  margin-top: 3px;
+  font-size: 14px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.pt-filter {
+  display: flex;
+  background: var(--mint);
+  padding: 4px;
+  border-radius: 16px;
+}
+.co.pt .pt-filter button {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  font-size: 15px;
+  color: var(--ink);
+}
+.co.pt .pt-filter button[aria-pressed="true"] {
+  color: var(--green);
+  background: var(--surface);
+  box-shadow: 0 2px 4px #0120150d;
+}
+.pt-timeline,
+.pt .pt-list {
+  border-radius: 18px;
+  padding: 4px 16px;
+  background: var(--surface);
+  gap: 0;
+}
+.pt-timeline {
+  animation: arrive var(--co-expand) var(--co-ease);
+}
+.pt-timeline .pt-visit:last-child {
+  border-bottom: none;
+}
+.co.pt .pt-item {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: 15px 0;
+  gap: 12px;
+}
+.co.pt .pt-item + .pt-item {
+  border-block-start: 1px solid var(--stroke);
+}
+.co.pt .pt-item[data-unread="false"] .co-icon:first-child {
+  background: transparent;
+  color: var(--muted);
+}
+.co.pt .pt-item[data-unread="false"] span:nth-child(2) {
+  font-weight: 450;
+}
+.co.pt .pt-item[data-unread="true"] small {
+  color: var(--green);
+  font-weight: 650;
+}
+.pt-message,
+.pt-proposal {
+  display: grid;
+  gap: 6px;
+}
+.pt-message textarea {
+  font: inherit;
+  width: 100%;
+  padding: 12px;
+  resize: vertical;
+  border: 1px solid var(--muted);
+  background: var(--surface);
+  border-radius: 12px;
+  color: var(--ink);
+}
+.pt-proposal strong {
+  font: 500 22px/1.3 var(--serif);
+}
+.pt-proposal p {
+  font-size: 15px;
+  margin: 8px 0;
+}
+.pt-message small,
+.pt-shared small {
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.pt .pt-shared {
+  padding: 0 14px;
+}
+.pt .pt-shared p,
+.pt-review {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  margin-block: 0 12px;
+}
+.pt-review,
+.pt-proposal {
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--surface);
+}
+.pt .pt-shared small {
+  display: block;
+  margin-bottom: 16px;
+}
+.co.pt .pt-actions .co-quiet {
+  color: var(--green);
+}
+.co.pt .pt-actions button {
+  flex: 1 1 auto;
+  font-size: 14px;
+}
+.co.pt .pt-actions:has(.co-primary) .co-icon {
+  display: none;
+}
+.co.pt .pt-visit .pt-actions:has(.co-quiet) {
+  margin-top: 0;
+}
+.co.pt .pt-visit .pt-actions .co-quiet {
+  justify-content: flex-start;
+  padding-inline: 0;
+}
+.pt-visit[data-visit="canceled"] .pt-tag {
+  background: var(--rose);
+  color: var(--red);
+}
+.pt-visit[data-visit="no_show"] .pt-tag,
+.pt-visit:is([data-visit="scheduled"], [data-visit="rescheduled"])[data-response="declined"]
+  .pt-tag {
+  background: var(--cream);
+  color: var(--ink);
+}
+@media (max-width: 374px) {
+  .pt-heading h1 {
+    flex: 1 0 100%;
+    margin-bottom: 0;
+  }
+  .pt .pt-heading .pt-zone {
+    margin-bottom: 10px;
+  }
+  .co.pt .pt-actions:has(.co-primary) button {
+    flex-basis: 100%;
+  }
+}
+
+.pt-review strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  color: var(--green);
+}
+.pt-review p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pt-message label {
+  font-size: 15px;
+  font-weight: 600;
+}
+.pt .pt-timeline .pt-visit {
+  border-radius: 0;
 }

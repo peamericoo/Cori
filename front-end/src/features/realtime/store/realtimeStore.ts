@@ -17,6 +17,7 @@ export interface RealtimeState {
   channel: string | null;
   lastConnectedAt: string | null;
   availabilityRevision: number;
+  financeRevision: number;
   revoked: boolean;
   lastEventType: string | null;
   lastError: string | null;
@@ -28,6 +29,7 @@ const initialRealtimeState: RealtimeState = {
   channel: null,
   lastConnectedAt: null,
   availabilityRevision: 0,
+  financeRevision: 0,
   revoked: false,
   lastEventType: null,
   lastError: null,
@@ -74,6 +76,7 @@ realtimeClient.on("message", (payload) => {
   baseStore.setState((previous) => ({
     ...previous,
     lastEventType: payload.type,
+    financeRevision: previous.financeRevision + Number(payload.type === "finance_changed"),
     availabilityRevision:
       previous.availabilityRevision + Number(payload.type === "availability_changed"),
   }));
@@ -137,10 +140,6 @@ export const realtimeStore = {
     clear(): void {
       realtimeClient.disconnect();
       baseStore.setState(initialRealtimeState);
-    },
-
-    watchSlots(enabled: boolean): void {
-      realtimeClient.send({ type: "watch_slots", enabled });
     },
 
     sendPing(): void {

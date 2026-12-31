@@ -18,7 +18,9 @@ interface PatientSessionsScreenProps {
   apiClient?: SessionsApiClient;
 }
 
-export function PatientSessionsScreen({ apiClient = sessionsApiClient }: PatientSessionsScreenProps) {
+export function PatientSessionsScreen({
+  apiClient = sessionsApiClient,
+}: PatientSessionsScreenProps) {
   const params = useLocalSearchParams<{ token?: string | string[] }>();
   const tokenFromQuery = useLinkCode("/paciente/sessoes", params.token);
 
@@ -139,7 +141,8 @@ export function PatientSessionsScreen({ apiClient = sessionsApiClient }: Patient
         ) : (
           sessions.map((session) => {
             const canConfirm =
-              session.status === "scheduled" || session.status === "rescheduled";
+              (session.status === "scheduled" || session.status === "rescheduled") &&
+              Date.parse(session.scheduledStartAt) > Date.now();
             return (
               <View key={session.id} style={styles.sessionBox}>
                 <Text style={styles.sessionTitle}>{session.patientName}</Text>
@@ -163,9 +166,7 @@ export function PatientSessionsScreen({ apiClient = sessionsApiClient }: Patient
                     ]}
                   >
                     <Text style={styles.confirmButtonText}>
-                      {confirmingSessionId === session.id
-                        ? "Confirmando..."
-                        : "Confirmar presenca"}
+                      {confirmingSessionId === session.id ? "Confirmando..." : "Confirmar presenca"}
                     </Text>
                   </Pressable>
                 ) : null}

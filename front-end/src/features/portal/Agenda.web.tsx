@@ -1,19 +1,20 @@
+import { useEffect, useState, type ReactNode } from "react";
 import { DiaryCard } from "../journal/Mood.web";
 import { Landscape } from "../office/Landscape.web";
+import { Presence } from "../office/Motion.web";
+import { Icon, type IconName } from "../office/ui.web";
 import { Month } from "./Month.web";
-import { useMemo, useState, type ReactNode } from "react";
-import { Review } from "../office/Flow.web";
-import { Icon } from "../office/ui.web";
-import { clock, format, groupSlots, partition, type Home, type Slot, type Visit } from "./model";
+import {
+  clock,
+  format,
+  partition,
+  patientOptions,
+  visitLabel,
+  type Home,
+  type PatientAction,
+  type Visit,
+} from "./model";
 
-const states: Record<string, string> = {
-  scheduled: "Agendada",
-  confirmed: "Confirmada",
-  canceled: "Cancelada",
-  rescheduled: "Reagendada",
-  completed: "Realizada",
-  no_show: "Ausência",
-};
 const modes: Record<string, string> = {
   online: "Online",
   presential: "Presencial",
@@ -26,138 +27,245 @@ export type Intent = {
   label: string;
   success: string;
   path: string;
-  payload?: unknown;
+  payload?: Record<string, unknown>;
   method?: string;
   key?: string;
   danger?: boolean;
   after?: () => void;
-  onConflict?: () => void;
+  message?: { label: string; required: boolean };
 };
-type Props = { data: Home; ask: (i: Intent) => void; change: (v?: Visit) => void };
-export function summary(slot: Slot, zone: string) {
-  return (
-    format(slot.scheduled_start_at, zone) +
-    " · " +
-    clock(slot.scheduled_start_at, zone) +
-    " às " +
-    clock(slot.scheduled_end_at, zone)
-  );
-}
+type Props = { data: Home; ask: (i: Intent) => void };
 export function zoneLabel(zone: string) {
   return zone.replaceAll("_", " ").split("/").slice(-1)[0].replace("Sao Paulo", "São Paulo");
+}
+const reply: Record<
+  PatientAction,
+  { title: string; label: string; success: string; note: string; icon: IconName }
+> = {
+  confirm: {
+    title: "Confirmar presença?",
+    label: "Confirmar presença",
+    success: "Presença confirmada.",
+    note: "Sua psicóloga receberá a confirmação.",
+    icon: "checkmark-outline",
+  },
+  decline: {
+    title: "Recusar este horário?",
+    label: "Recusar horário",
+    success: "Recusa enviada à psicóloga.",
+    note: "A psicóloga recebe sua resposta e decide se propõe outra data. O horário continua reservado.",
+    icon: "close-circle-outline",
+  },
+  observe: {
+    title: "Enviar observação",
+    label: "Enviar observação",
+    success: "Observação enviada.",
+    note: "Sua psicóloga vai receber a mensagem. O horário segue o mesmo.",
+    icon: "chatbubble-outline",
+  },
+  justify_absence: {
+    title: "Justificar falta",
+    label: "Justificar falta",
+    success: "Justificativa enviada à psicóloga.",
+    note: "Só envie se você faltou. A justificativa fica registrada na consulta e não altera a presença ou o pagamento.",
+    icon: "pencil-outline",
+  },
+};
+function VisitItem({
+  v,
+  zone,
+  ask,
+  now,
+  hero = false,
+}: {
+  v: Visit;
+  zone: string;
+  ask: Props["ask"];
+  now: number;
+  hero?: boolean;
+}) {
+  const options = patientOptions(v, now);
+  const time = clock(v.scheduled_start_at, zone);
+  const end = clock(v.scheduled_end_at, zone);
+  const mode = modes[v.location_mode];
+  const label = visitLabel(v);
+  const upcoming = Date.parse(v.scheduled_start_at) > now;
+  const symbol: IconName =
+    v.status === "canceled"
+      ? "close-circle"
+      : v.status === "no_show" || (v.patient_response === "declined" && options.includes("observe"))
+        ? "alert-circle"
+        : v.status === "completed" || v.status === "confirmed"
+          ? "checkmark-circle"
+          : "calendar-outline";
+  const tag = (
+    <span className="pt-tag">
+      <Icon name={symbol} size={16} />
+      {label}
+    </span>
+  );
+  function choose(action: PatientAction) {
+    const message = reply[action];
+    ask({
+      visit: v,
+      title: message.title,
+      label: message.label,
+      success: message.success,
+      detail: (
+        <div className="pt-proposal">
+          <strong>{format(v.scheduled_start_at, zone, { dateStyle: "long" })}</strong>
+          <span>
+            {time} – {end} · {mode} · {zoneLabel(zone)}
+          </span>
+          <p>{message.note}</p>
+        </div>
+      ),
+      message: {
+        label:
+          action === "justify_absence"
+            ? "Justificativa"
+            : action === "observe"
+              ? "Observação"
+              : "Observação (opcional)",
+        required: action === "justify_absence" || action === "observe",
+      },
+      path: "/v1/patient/sessions/" + v.id + "/actions",
+      key: crypto.randomUUID(),
+      payload: { action, expected_updated_at: v.updated_at },
+    });
+  }
+  return (
+    <article
+      className={hero ? "pt-hero" : "pt-visit"}
+      aria-label={format(v.scheduled_start_at, zone, { dateStyle: "long" }) + " · " + time}
+      data-visit={v.status}
+      data-response={v.patient_response}
+    >
+      {hero ? (
+        <div className="pt-scene">
+          <Landscape tilt />
+          <small>Próxima consulta</small>
+          <time dateTime={v.scheduled_start_at}>
+            {time} <span>– {end}</span>
+          </time>
+          <p>
+            {format(v.scheduled_start_at, zone, {
+              weekday: "short",
+              day: "numeric",
+              month: "short",
+            }).replaceAll(".", "")}{" "}
+            · {mode}
+          </p>
+          {tag}
+        </div>
+      ) : (
+        <>
+          <div className="pt-row">
+            <strong>{format(v.scheduled_start_at, zone, { dateStyle: "medium" })}</strong>
+            {tag}
+          </div>
+          <div className="pt-time">
+            <Icon name="time-outline" size={17} />
+            {time} – {end} · {mode}
+          </div>
+        </>
+      )}
+      {!!options.length && (
+        <div className="pt-actions">
+          {options.map((action) => (
+            <button
+              key={action}
+              className={
+                action === "confirm"
+                  ? "co-primary"
+                  : action === "decline"
+                    ? "co-secondary"
+                    : "co-quiet"
+              }
+              onClick={() => choose(action)}
+            >
+              <Icon name={reply[action].icon} size={18} />
+              {reply[action].label}
+            </button>
+          ))}
+        </div>
+      )}
+      {(v.patient_observation || v.absence_justification) && (
+        <details className="pt-shared">
+          <summary>
+            {v.absence_justification ? "Justificativa enviada" : "Observações enviadas"}
+          </summary>
+          {v.patient_observation && <p>{v.patient_observation}</p>}
+          {v.absence_justification && <p>{v.absence_justification}</p>}
+          {v.absence_justified_at && (
+            <small>
+              {format(v.absence_justified_at, zone, { dateStyle: "medium", timeStyle: "short" })} ·{" "}
+              {zoneLabel(zone)}
+            </small>
+          )}
+        </details>
+      )}
+      {!upcoming &&
+        v.status === "no_show" &&
+        v.absence_justified_at &&
+        !v.absence_justification && <p>Justificativa enviada</p>}
+    </article>
+  );
+}
+
+// Re-evaluate eligibility at the actual appointment boundary, including after sleep.
+function useVisitClock(sessions: Visit[]) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    function update() {
+      clearTimeout(timer);
+      if (document.hidden) return;
+      const stamp = Date.now();
+      setNow(stamp);
+      const next = sessions
+        .flatMap((v) => [Date.parse(v.scheduled_start_at), Date.parse(v.scheduled_end_at)])
+        .reduce((min, t) => (t > stamp && t < min ? t : min), Infinity);
+      if (Number.isFinite(next)) timer = setTimeout(update, Math.min(2147483647, next - stamp + 1));
+    }
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [sessions]);
+  return now;
 }
 export function Agenda({
   data,
   ask,
-  change,
-  materials,
-  journal,
   focus,
   back,
+  journal,
+  all,
+  openVisits,
 }: Props & {
   journal: (mood?: number) => void;
-  materials: () => void;
   focus?: string;
   back: () => void;
+  all: boolean;
+  openVisits: () => void;
 }) {
-  const count = data.pending_materials?.activities ?? 0;
-  const pending = count === 0 ? "" : count === 1 ? "1 atividade" : count + " atividades";
-  const now = Date.now();
+  const now = useVisitClock(data.sessions);
   const { future, history } = partition(data.sessions, now);
-  const zone = data.timezone;
-  const [showHistory, toggle] = useState(false);
-  function appointment(v: Visit, first: boolean, upcoming: boolean) {
-    const allowed = Date.parse(v.scheduled_start_at) - now >= data.notice_hours * 3600000;
-    function action(cancel: boolean) {
-      ask({
-        visit: v,
-        title: cancel ? "Cancelar consulta?" : "Confirmar presença?",
-        detail:
-          summary(v, zone) +
-          " · Horário de " +
-          zoneLabel(zone) +
-          (cancel ? ". O horário ficará livre para outra pessoa." : ""),
-        label: cancel ? "Sim, cancelar" : "Sim, confirmar",
-        success: cancel ? "Consulta cancelada." : "Presença confirmada.",
-        path: "/v1/patient/sessions/" + v.id + "/actions",
-        payload: { action: cancel ? "cancel" : "confirm", expected_updated_at: v.updated_at },
-        key: crypto.randomUUID(),
-        danger: cancel,
-      });
-    }
-    return (
-      <article key={v.id} className={first ? "pt-hero" : "pt-visit"} data-visit={v.status}>
-        {first ? (
-          <div className="pt-scene">
-            <Landscape tilt />
-            <small>Próxima consulta</small>
-            <time dateTime={v.scheduled_start_at}>
-              {clock(v.scheduled_start_at, zone)} <span>– {clock(v.scheduled_end_at, zone)}</span>
-            </time>
-            <p>
-              {format(v.scheduled_start_at, zone, {
-                weekday: "short",
-                day: "numeric",
-                month: "short",
-              }).replaceAll(".", "")}{" "}
-              · {modes[v.location_mode]}
-            </p>
-            <span className="pt-tag">
-              <Icon
-                name={v.status === "confirmed" ? "checkmark-circle" : "calendar-outline"}
-                size={16}
-              />
-              {states[v.status]}
-            </span>
-          </div>
-        ) : (
-          <>
-            <div className="pt-row">
-              <strong>{format(v.scheduled_start_at, zone, { dateStyle: "medium" })}</strong>
-              <span className="pt-tag">{states[v.status]}</span>
-            </div>
-            <div className="pt-time">
-              <Icon name="time-outline" />
-              {clock(v.scheduled_start_at, zone)} – {clock(v.scheduled_end_at, zone)} ·{" "}
-              {modes[v.location_mode]}
-            </div>
-          </>
-        )}
-        {upcoming && (
-          <div className="pt-actions">
-            {v.status !== "confirmed" && (
-              <button className="co-primary" onClick={() => action(false)}>
-                <Icon name="checkmark-outline" />
-                Confirmar presença
-              </button>
-            )}
-            {allowed ? (
-              <>
-                <button onClick={() => change(v)}>
-                  <Icon name="swap-horizontal-outline" />
-                  Reagendar
-                </button>
-                <button className="co-quiet" onClick={() => action(true)}>
-                  Cancelar
-                </button>
-              </>
-            ) : (
-              <p>Faltam menos de {data.notice_hours} h. Para mudar, fale com o consultório.</p>
-            )}
-          </div>
-        )}
-      </article>
-    );
-  }
+  const [limit, setLimit] = useState(6);
+  const [previous, setPrevious] = useState(false);
+  const list = previous ? history : future;
+  const upcoming = future.filter((v) => patientOptions(v, now).includes("confirm"));
+  const item = (v: Visit, hero = false) => (
+    <VisitItem key={v.id} v={v} zone={data.timezone} ask={ask} now={now} hero={hero} />
+  );
   if (focus) {
-    const item = data.sessions.find((v) => v.id === focus);
+    const selected = data.sessions.find((v) => v.id === focus);
     return (
       <>
-        {item ? (
-          appointment(item, false, future.includes(item))
-        ) : (
-          <p role="status">Esta consulta já não está disponível.</p>
-        )}
+        {selected ? item(selected) : <p role="status">Esta consulta já não está disponível.</p>}
         <button onClick={back}>
           <Icon name="arrow-back-outline" />
           Voltar aos avisos
@@ -165,192 +273,69 @@ export function Agenda({
       </>
     );
   }
-  return (
-    <>
-      {future.length ? (
-        appointment(future[0], true, true)
-      ) : (
-        <div className="pt-empty">
-          <img alt="" src="/guide/cori9.png" />
-          <p>Agenda livre</p>
-        </div>
-      )}
-      <DiaryCard show={journal} />
-      {pending && (
-        <button className="pt-between" onClick={materials}>
-          <span className="pt-tile">
-            <Icon name="albums-outline" size={24} />
-          </span>
+  if (!all)
+    return (
+      <>
+        {future.length ? (
+          item(future[0], true)
+        ) : (
+          <div className="pt-empty">
+            <img alt="" src="/guide/cori9.png" />
+            <p>Sem consultas marcadas</p>
+          </div>
+        )}
+        <DiaryCard show={journal} />
+        <button className="pt-link" onClick={openVisits}>
+          <Icon name="calendar-outline" />
           <span>
-            <strong>Entre consultas</strong>
-            <span>{pending}</span>
+            Minhas consultas
+            <small>
+              {upcoming.length
+                ? upcoming.length === 1
+                  ? "1 horário a confirmar"
+                  : upcoming.length + " horários a confirmar"
+                : "Datas, histórico e justificativas"}
+            </small>
           </span>
           <Icon name="chevron-forward-outline" />
         </button>
-      )}
-      <button className="pt-book" onClick={() => change()}>
-        <Icon name="add-outline" size={23} />
-        Agendar consulta
-      </button>
-      <Month visits={data.sessions} zone={zone} states={states} />
-      {future.length > 1 && (
-        <section>
-          <span className="muted">Próximas consultas</span>
-          {future.slice(1).map((v) => appointment(v, false, true))}
-        </section>
-      )}
-      <section>
-        <button
-          className="co-quiet pt-history"
-          aria-expanded={showHistory}
-          onClick={() => toggle(!showHistory)}
-        >
-          <Icon name="time-outline" />
-          Histórico de consultas
-          <Icon name={showHistory ? "chevron-up-outline" : "chevron-down-outline"} />
-        </button>
-        {showHistory &&
-          (history.length ? (
-            history.map((v) => appointment(v, false, false))
-          ) : (
-            <p>Você ainda não tem consultas no histórico.</p>
-          ))}
-      </section>
-    </>
-  );
-}
-export function Schedule({
-  data,
-  ask,
-  original,
-  back,
-  interact,
-}: {
-  data: Home;
-  ask: Props["ask"];
-  original?: Visit;
-  back: () => void;
-  interact: () => void;
-}) {
-  const zone = data.timezone;
-  const days = useMemo(() => groupSlots(data.slots, zone), [data.slots, zone]);
-  const key = (slot: Slot) => format(slot.scheduled_start_at, zone, { dateStyle: "short" });
-  const [choice, choose] = useState<Slot>();
-  const [choosingTime, setChoosingTime] = useState(false);
-  const [last, remember] = useState<string>();
-  const selected = choice ? days.find((day) => key(day[0]) === key(choice)) : days[0];
-  const mode = modes[original?.location_mode ?? data.service_modality];
-  function select(slot: Slot) {
-    remember(slot.scheduled_start_at);
-    const path = "/v1/patient/sessions";
-    ask({
-      visit: original,
-      title: original ? "Revisar troca" : "Revisar reserva",
-      detail: (
-        <>
-          <Review
-            rows={[
-              ...(original ? [["Horário atual", summary(original, zone)] as [string, string]] : []),
-              [original ? "Novo horário" : "Consulta", summary(slot, zone)],
-              ["Fuso horário", zoneLabel(zone)],
-              ["Modalidade", mode],
-            ]}
-          />
-          {!!data.notice_hours && (
-            <p>
-              Para alterar ou cancelar, avise com pelo menos {data.notice_hours} h de antecedência.
-            </p>
-          )}
-        </>
-      ),
-      label: original ? "Confirmar troca" : "Confirmar reserva",
-      success: original ? "Consulta reagendada." : "Consulta agendada.",
-      path: original ? path + "/" + original.id + "/actions" : path,
-      payload: original
-        ? { ...slot, action: "reschedule", expected_updated_at: original.updated_at }
-        : slot,
-      key: crypto.randomUUID(),
-      after: back,
-    });
-  }
+        <Month visits={data.sessions} zone={data.timezone} />
+      </>
+    );
   return (
-    <section className="pt-stack pt-schedule">
-      <h1 tabIndex={-1} aria-live="polite">
-        {choosingTime && choice
-          ? format(choice.scheduled_start_at, zone)
-          : original
-            ? "Para qual dia?"
-            : "Qual é o melhor dia?"}
-      </h1>
-      {original && <p>Horário atual · {summary(original, zone)}</p>}
-      {!choosingTime || !choice ? (
-        <>
-          {!days.length ? (
-            <p>
-              Nenhum horário livre nos próximos 31 dias. Fale com o consultório para combinar outra
-              data.
-            </p>
-          ) : (
-            <div className="pt-days" role="group" aria-label="Dias disponíveis">
-              {days.map((day) => {
-                const iso = day[0].scheduled_start_at;
-                return (
-                  <button
-                    key={iso}
-                    aria-label={format(iso, zone)}
-                    aria-pressed={day === selected}
-                    onClick={() => {
-                      if (!choice || key(day[0]) !== key(choice)) remember(undefined);
-                      choose(day[0]);
-                      setChoosingTime(true);
-                      interact();
-                    }}
-                  >
-                    {format(iso, zone, { weekday: "short" }).replace(".", "")}
-                    <strong>{format(iso, zone, { day: "2-digit" })}</strong>
-                    {format(iso, zone, { month: "short" }).replace(".", "")}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          <button className="co-quiet" onClick={back}>
-            <Icon name="arrow-back-outline" />
-            {original ? "Manter horário atual" : "Voltar ao início"}
-          </button>
-        </>
-      ) : (
-        <>
-          <p className="pt-zone">
-            <Icon name="globe-outline" size={16} />
-            Horário de {zoneLabel(zone)}
-          </p>
-          {selected ? (
-            <div className="pt-times" role="group" aria-label="Horários disponíveis">
-              {selected.map((slot) => (
-                <button
-                  key={slot.scheduled_start_at}
-                  aria-pressed={last === slot.scheduled_start_at}
-                  onClick={() => select(slot)}
-                >
-                  {clock(slot.scheduled_start_at, zone)}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p role="status">Não há mais vagas em {key(choice)}. Escolha outro dia.</p>
-          )}
+    <>
+      <div className="pt-filter" role="group" aria-label="Período das consultas">
+        {["Próximas", "Anteriores"].map((title, i) => (
           <button
+            key={title}
+            aria-pressed={Number(previous) === i}
             onClick={() => {
-              setChoosingTime(false);
-              interact();
+              setPrevious(i === 1);
+              setLimit(6);
             }}
           >
-            <Icon name="arrow-back-outline" />
-            Escolher outro dia
+            {title}
           </button>
-        </>
-      )}
-    </section>
+        ))}
+      </div>
+      <section key={String(previous)} className="pt-timeline">
+        {list.length ? (
+          list.slice(0, 6).map((v) => item(v))
+        ) : (
+          <p role="status">
+            {previous ? "Nenhuma consulta anterior." : "Nenhuma consulta marcada."}
+          </p>
+        )}
+        <Presence show={limit > 6} mode="expand">
+          {limit > 6 && <div>{list.slice(6, limit).map((v) => item(v))}</div>}
+        </Presence>
+        {list.length > limit && (
+          <button className="co-quiet" onClick={() => setLimit((n) => n + 6)}>
+            Ver mais consultas
+          </button>
+        )}
+      </section>
+      <Month visits={data.sessions} zone={data.timezone} />
+    </>
   );
 }

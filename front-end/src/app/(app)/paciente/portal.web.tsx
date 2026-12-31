@@ -1,8 +1,8 @@
+import { transitionContent } from "../../../features/office/Motion.web";
 import { cue } from "../../../features/sounds/cues";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuthStore } from "../../../features/auth/hooks/useAuthStore";
 import { authStore } from "../../../features/auth/store/authStore";
-import { realtimeStore } from "../../../features/realtime/store/realtimeStore";
 import { useRealtimeStore } from "../../../features/realtime/hooks/useRealtimeStore";
 import {
   Failure,
@@ -15,14 +15,13 @@ import {
 } from "../../../features/office/ui.web";
 import { Journal } from "../../../features/journal/Journal.web";
 import { Account } from "../../../features/portal/Account.web";
-import { Agenda, Schedule, zoneLabel, type Intent } from "../../../features/portal/Agenda.web";
-import { Materials, type MaterialLink } from "../../../features/portal/Materials.web";
+import { Agenda, zoneLabel, type Intent } from "../../../features/portal/Agenda.web";
 import { destinations, useGuide } from "../../../features/portal/Guide.web";
 import { request } from "../../../features/portal/api";
 import type { Home, Visit } from "../../../features/portal/model";
 import "../../../features/portal/portal.css";
 
-type Target = MaterialLink | { kind: "session"; id: string };
+type Target = { kind: "session"; id: string };
 type Notice = Home["notifications"][number];
 
 export default function Patient() {
@@ -50,10 +49,12 @@ function Portal({ owner }: { owner: string }) {
     setJournal(undefined);
     focusPage();
   }, []);
-  const [tab, select] = useState(inbox ? 3 : 0);
+  const [tab, select] = useState(inbox ? 2 : 0);
   const [success, tell] = useState("");
   const [revisionNotice, showRevisionNotice] = useState(false);
-  const [original, setOriginal] = useState<Visit>();
+  const [note, writeNote] = useState("");
+  const [review, reviewNote] = useState(false);
+  const [saved, setSaved] = useState<Visit>();
   const [pending, confirm] = useState<Intent>();
   const [busy, setBusy] = useState(false);
   const [problem, warn] = useState("");
@@ -71,18 +72,18 @@ function Portal({ owner }: { owner: string }) {
       body.current?.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true }),
     );
   }
-  function navigate(n: number, v?: Visit, item?: Target) {
+  function navigate(n: number, item?: Target) {
     select(n);
     showRevisionNotice(false);
     tell("");
     report("");
-    setOriginal(v);
+
     setTarget(item);
     focusPage();
   }
-  function choose(n: number, v?: Visit, item?: Target) {
+  function choose(n: number, item?: Target) {
     guide.pause();
-    navigate(n, v, item);
+    navigate(n, item);
   }
   useEffect(() => {
     const update = () => connect(navigator.onLine);
@@ -93,26 +94,30 @@ function Portal({ owner }: { owner: string }) {
       window.removeEventListener("offline", update);
     };
   }, []);
-  useEffect(() => {
-    if (tab !== 1 || !live) return;
-    const watch = () => realtimeStore.actions.watchSlots(!document.hidden);
-    watch();
-    document.addEventListener("visibilitychange", watch);
-    return () => {
-      document.removeEventListener("visibilitychange", watch);
-      realtimeStore.actions.watchSlots(false);
-    };
-  }, [tab, live]);
-  const editing = original ?? pending?.visit;
+  const editing = pending?.visit;
+  // An accepted reply must not briefly reopen the old proposal during a slow reload.
+  const current =
+    data && saved
+      ? {
+          ...data,
+          sessions: data.sessions.map((v) =>
+            v.id === saved.id && Date.parse(v.updated_at) < Date.parse(saved.updated_at)
+              ? saved
+              : v,
+          ),
+        }
+      : data;
   const changed = Boolean(
     editing &&
-    data &&
-    !data.sessions.some((item) => item.id === editing.id && item.updated_at === editing.updated_at),
+    current &&
+    !current.sessions.some(
+      (item) => item.id === editing.id && item.updated_at === editing.updated_at,
+    ),
   );
   useEffect(() => {
     if (!changed || busy || sending.current) return;
     confirm(undefined);
-    setOriginal(undefined);
+    writeNote("");
     setTarget(undefined);
     select(0);
     tell("");
@@ -128,11 +133,14 @@ function Portal({ owner }: { owner: string }) {
     showRevisionNotice(false);
     warn("");
     tell("");
+    writeNote("");
+    reviewNote(false);
     confirm(action);
     focusPage();
   }
   function returnToEdit() {
     if (sending.current) return;
+    writeNote("");
     confirm(undefined);
     requestAnimationFrame(() => {
       body.current?.scrollTo(0, savedFocus.current?.top ?? 0);
@@ -145,7 +153,20 @@ function Portal({ owner }: { owner: string }) {
     setBusy(true);
     warn("");
     try {
-      await request(token, pending.path, pending.method ?? "POST", pending.payload, pending.key);
+      const payload =
+        note.trim() && pending.message
+          ? { ...pending.payload, text: note.trim() }
+          : pending.payload;
+      const result = await request<Visit>(
+        token,
+        pending.path,
+        pending.method ?? "POST",
+        payload,
+        pending.key,
+      );
+      if (token !== authStore.getState().tokens?.accessToken) return;
+      if (pending.visit && result?.id === pending.visit.id) setSaved(result);
+      writeNote("");
       retry();
       pending.after?.();
       confirm(undefined);
@@ -156,11 +177,10 @@ function Portal({ owner }: { owner: string }) {
       const code = (e as { statusCode?: number }).statusCode;
       if (code === 409) {
         retry();
-        pending.onConflict?.();
       }
       warn(
         code === 409
-          ? "A opção mudou ou o prazo terminou. Volte e confira os dados atualizados."
+          ? "A consulta mudou ou o prazo terminou. Confira os dados atualizados."
           : code === 422
             ? "Confira o preenchimento dos campos e tente novamente."
             : feedback(e, token),
@@ -182,7 +202,7 @@ function Portal({ owner }: { owner: string }) {
   const followAuthorized = useRef<(item?: Notice) => void>(() => {});
   useEffect(() => {
     followAuthorized.current = (item) => {
-      choose(3);
+      choose(2);
       if (item) void openNotice(item);
       else retry();
     };
@@ -219,8 +239,7 @@ function Portal({ owner }: { owner: string }) {
       }
       const kind = item.entity_type;
       const id = item.entity_id;
-      if (kind === "session" && id) choose(0, undefined, { kind, id });
-      else if (kind === "activity" && id) choose(2, undefined, { kind, id, fromNotice: true });
+      if (kind === "session" && id) choose(0, { kind, id });
       else tell("Aviso lido. Não há uma pendência para abrir.");
     } catch (e) {
       report(feedback(e, token));
@@ -236,16 +255,10 @@ function Portal({ owner }: { owner: string }) {
     .sort((a, b) => Number(!!a.opened_at) - Number(!!b.opened_at));
   const count = notices.filter((n) => !n.opened_at).length;
   const guided = !!data && !pending && guide.active >= 0;
-  const title =
-    tab === 0
-      ? target
-        ? "Consulta"
-        : "Meu espaço"
-      : tab === 3
-        ? "Avisos"
-        : tab === 4
-          ? "Minha conta"
-          : null;
+  const title = target
+    ? "Consulta"
+    : ["Meu espaço", "Minhas consultas", "Avisos", "Minha conta"][tab];
+  const writing = !!pending?.message && !review;
   return (
     <div className={"co pt" + (guided ? " with-guide" : "")}>
       <header className="pt-row">
@@ -283,22 +296,70 @@ function Portal({ owner }: { owner: string }) {
               ) : (
                 pending.detail
               )}
+              {pending.message &&
+                (writing ? (
+                  <div className="pt-message">
+                    <label htmlFor="visit-note">{pending.message.label}</label>
+                    <textarea
+                      id="visit-note"
+                      maxLength={1000}
+                      rows={4}
+                      value={note}
+                      onChange={(e) => {
+                        writeNote(e.target.value);
+                        warn("");
+                      }}
+                      required={pending.message.required}
+                      aria-describedby="pt-shared-with"
+                      autoComplete="off"
+                    />
+                    <small id="pt-shared-with">
+                      Visível para sua psicóloga · {note.length}/1000
+                    </small>
+                  </div>
+                ) : (
+                  <div className="pt-review">
+                    <strong>Mensagem para a psicóloga</strong>
+                    <p>{note.trim()}</p>
+                  </div>
+                ))}
               {problem && <Failure message={problem} />}
               <button
                 className={pending.danger ? "pt-danger" : "co-primary"}
-                disabled={busy || !online}
-                onClick={() => void execute()}
+                aria-busy={busy}
+                disabled={busy || !online || (pending.message?.required && !note.trim())}
+                onClick={() => {
+                  if (writing && (pending.message?.required || note.trim())) {
+                    reviewNote(true);
+                    focusPage();
+                    return;
+                  }
+                  void execute();
+                }}
               >
-                {busy ? "Aguarde…" : pending.label}
+                {writing && (pending.message?.required || note.trim())
+                  ? "Revisar mensagem"
+                  : pending.label}
               </button>
-              <button disabled={busy} onClick={returnToEdit}>
+              <button
+                disabled={busy}
+                onClick={
+                  review
+                    ? () => {
+                        reviewNote(false);
+                        warn("");
+                        focusPage();
+                      }
+                    : returnToEdit
+                }
+              >
                 <Icon name="arrow-back-outline" />
                 Voltar
               </button>
             </section>
           )}
           <div hidden={!!pending}>
-            {!data ? (
+            {!current ? (
               <div className="pt-empty">
                 <img src="/guide/cori9.png" alt="" />
                 <p role="status">
@@ -313,11 +374,11 @@ function Portal({ owner }: { owner: string }) {
                     <h1 tabIndex={-1} aria-live="polite">
                       {title}
                     </h1>
-                    {tab === 0 &&
-                      Intl.DateTimeFormat().resolvedOptions().timeZone !== data.timezone && (
+                    {tab <= 1 &&
+                      Intl.DateTimeFormat().resolvedOptions().timeZone !== current.timezone && (
                         <span className="pt-zone">
                           <Icon name="globe-outline" size={16} />
-                          Horário de {zoneLabel(data.timezone)}
+                          Horário de {zoneLabel(current.timezone)}
                         </span>
                       )}
                   </div>
@@ -334,41 +395,20 @@ function Portal({ owner }: { owner: string }) {
                   </div>
                 )}
                 <div key={tab} className="pt-page">
-                  {tab === 0 ? (
+                  {tab <= 1 ? (
                     <Agenda
                       journal={(mood) => {
                         guide.pause();
                         setJournal({ mood });
                       }}
-                      materials={() => choose(2)}
-                      data={data}
+                      data={current}
                       ask={ask}
                       focus={target?.id}
-                      back={() => choose(3)}
-                      change={(v) => choose(1, v)}
-                    />
-                  ) : tab === 1 ? (
-                    <Schedule
-                      key={original?.id ?? "new"}
-                      data={data}
-                      ask={ask}
-                      original={original}
-                      back={() => choose(0)}
-                      interact={() => {
-                        guide.pause();
-                        focusPage();
-                      }}
+                      back={() => choose(2)}
+                      all={tab === 1}
+                      openVisits={() => choose(1)}
                     />
                   ) : tab === 2 ? (
-                    <Materials
-                      token={token}
-                      zone={data.timezone}
-                      ask={ask}
-                      target={target?.kind === "session" ? undefined : target}
-                      open={(item) => choose(2, undefined, item)}
-                      notices={() => choose(3)}
-                    />
-                  ) : tab === 3 ? (
                     <section className="pt-list">
                       {!notices.length && (
                         <div className="pt-empty">
@@ -381,6 +421,7 @@ function Portal({ owner }: { owner: string }) {
                         <button
                           key={n.id}
                           className="pt-item"
+                          data-unread={!n.opened_at}
                           disabled={!!opening}
                           onClick={() => void openNotice(n)}
                         >
@@ -397,7 +438,7 @@ function Portal({ owner }: { owner: string }) {
                     </section>
                   ) : (
                     <Account
-                      data={data}
+                      data={current}
                       token={token}
                       ask={ask}
                       refresh={retry}
@@ -419,12 +460,15 @@ function Portal({ owner }: { owner: string }) {
               aria-current={tab === i ? "page" : undefined}
               className={guide.active === i ? "pt-spot" : ""}
               disabled={!!opening}
-              onClick={() => choose(i)}
+              onClick={() => transitionContent(() => choose(i), body.current)}
             >
-              <Icon name={icon} size={22} />
+              <Icon name={icon} size={22} active={tab === i} />
               {title}
-              {i === 3 && count > 0 && (
-                <span className="pt-dot" aria-label={count + " avisos por ler"} />
+              {i === 2 && count > 0 && (
+                <span
+                  className="pt-dot"
+                  aria-label={count === 1 ? "1 aviso por ler" : count + " avisos por ler"}
+                />
               )}
             </button>
           ))}
