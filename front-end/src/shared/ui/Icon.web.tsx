@@ -40,22 +40,33 @@ export const Icon = memo(function Icon({
   const parts = iconParts(name);
   const handle = useMemo<IconHandle>(() => {
     const playing = new Set<Animation>();
+    let preference: MediaQueryList | undefined;
+    function release() {
+      preference?.removeEventListener?.("change", stopAnimation);
+      preference = undefined;
+    }
     function stopAnimation() {
       playing.forEach((animation) => animation.cancel());
       playing.clear();
+      release();
     }
     function startAnimation() {
       const svg = node.current;
+      const media =
+        typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
       if (
         !svg?.animate ||
         duration <= 0 ||
         document.hidden ||
-        matchMedia("(prefers-reduced-motion: reduce)").matches ||
+        !media ||
+        media.matches ||
         svg.closest(":disabled,[aria-disabled=true],[inert]") ||
         !svg.getClientRects().length
       )
         return;
       stopAnimation();
+      preference = media;
+      preference.addEventListener?.("change", stopAnimation);
       const length = (active ? 300 : 205) * duration;
       let delay = 0;
       parts.forEach(([, motion], index) => {
@@ -66,7 +77,10 @@ export const Icon = memo(function Icon({
           easing: "cubic-bezier(.24,.68,.35,1)",
         });
         playing.add(play);
-        play.onfinish = () => playing.delete(play);
+        play.onfinish = play.oncancel = () => {
+          playing.delete(play);
+          if (!playing.size) release();
+        };
         delay += length * 0.09;
       });
     }

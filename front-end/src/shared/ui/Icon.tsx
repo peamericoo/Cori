@@ -7,7 +7,10 @@ export type { IconName } from "./animateIcons";
 
 // A single preference observer for all native icons. Avoid a native bridge call per list row.
 const players = new Set<IconHandle>();
-let reduce = true;
+// A selected tab can mount before AccessibilityInfo resolves. Defer that first
+// playback until the user's preference is known, and forget it on unmount.
+const pending = new Set<IconHandle>();
+let reduce: boolean | undefined;
 let listener: ReturnType<typeof AccessibilityInfo.addEventListener> | undefined;
 function subscribe(player: IconHandle) {
   players.add(player);
@@ -15,12 +18,15 @@ function subscribe(player: IconHandle) {
     const change = (enabled: boolean) => {
       reduce = enabled;
       if (reduce) players.forEach((icon) => icon.stopAnimation());
+      else pending.forEach((icon) => icon.startAnimation());
+      pending.clear();
     };
     const current = AccessibilityInfo.addEventListener("reduceMotionChanged", change);
     listener = current;
-    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
-      if (current === listener) change(enabled);
-    });
+    const resolve = (enabled: boolean) => {
+      if (current === listener && reduce === undefined) change(enabled);
+    };
+    void AccessibilityInfo.isReduceMotionEnabled().then(resolve, () => resolve(true));
   }
   return () => {
     player.stopAnimation();
@@ -28,7 +34,7 @@ function subscribe(player: IconHandle) {
     if (players.size === 0) {
       listener?.remove();
       listener = undefined;
-      reduce = true;
+      reduce = undefined;
     }
   };
 }
@@ -51,12 +57,17 @@ export const Icon = memo(function Icon({
   const handle = useMemo<IconHandle>(() => {
     let animation: Animated.CompositeAnimation | undefined;
     const stopAnimation = () => {
+      pending.delete(player);
       animation?.stop();
       progress.setValue(0);
     };
-    return {
+    const player: IconHandle = {
       startAnimation() {
         if (reduce || duration <= 0) return;
+        if (reduce === undefined) {
+          pending.add(player);
+          return;
+        }
         stopAnimation();
         animation = Animated.timing(progress, {
           toValue: 1,
@@ -69,6 +80,7 @@ export const Icon = memo(function Icon({
       },
       stopAnimation,
     };
+    return player;
   }, [progress, duration, active]);
   useImperativeHandle(ref, () => handle, [handle]);
   useEffect(() => subscribe(handle), [handle]);

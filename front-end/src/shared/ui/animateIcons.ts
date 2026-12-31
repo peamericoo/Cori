@@ -13,8 +13,6 @@ export const symbols = {
   archive: "archive",
   "arrow-back": "arrow-left",
   "arrow-forward": "arrow-right",
-  "arrow-down": "arrow-down",
-  "arrow-up": "arrow-up",
   bookmark: "bookmark",
   calendar: "calendar-days",
   "calendar-clear": "calendar",
@@ -39,7 +37,6 @@ export const symbols = {
   "document-text": "file-text",
   download: "download",
   ellipse: "circle",
-  "ellipsis-horizontal": "ellipsis",
   eye: "eye",
   "eye-off": "eye-off",
   "file-tray": "inbox",
@@ -154,14 +151,12 @@ const glyphs: Record<Glyph, readonly Shape[]> = {
       "2px 8px",
     ],
   ],
-  "arrow-down": [["M12 5v14M19 12l-7 7-7-7", "down"]],
   "arrow-left": [["M12 19l-7-7 7-7M19 12H5", "left"]],
   "arrow-left-right": [
     ["M8 3 4 7l4 4M4 7h16", "left"],
     ["M16 21l4-4-4-4M20 17H4", "right"],
   ],
   "arrow-right": [["M5 12h14M12 5l7 7-7 7", "right"]],
-  "arrow-up": [["M5 12l7-7 7 7M12 19V5", "up"]],
   "arrow-up-down": [
     ["M21 16l-4 4-4-4M17 20V4", "down"],
     ["M3 8l4-4 4 4M7 4v16", "up"],
@@ -257,11 +252,6 @@ const glyphs: Record<Glyph, readonly Shape[]> = {
     ],
   ],
   download: [["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"], ["M12 15V3M7 10l5 5 5-5", "down"]],
-  ellipsis: [
-    ["M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z", "up"],
-    ["M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z", "up"],
-    ["M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z", "up"],
-  ],
   eye: [
     [
       "M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z",
