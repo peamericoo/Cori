@@ -1,5 +1,5 @@
 import { resetSound } from "../features/sounds/cues";
-import { Lora_400Regular } from "@expo-google-fonts/lora";
+import { Lora_400Regular } from "@expo-google-fonts/lora/400Regular";
 import { useFonts } from "expo-font";
 import { useEffect } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";

@@ -1,6 +1,7 @@
 import { Landscape } from "../office/Landscape.web";
 import { cue } from "../sounds/cues";
-import { Ionicons } from "@expo/vector-icons";
+import { Icon } from "../../shared/ui/Icon.web";
+import { Presence, transitionContent } from "./Motion.web";
 import { useRouter } from "expo-router";
 import {
   useSyncExternalStore,
@@ -8,7 +9,10 @@ import {
   useEffect,
   useRef,
   useState,
-  type ComponentProps,
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  type Ref,
   type ReactNode,
 } from "react";
 import { useAuthStore } from "../auth/hooks/useAuthStore";
@@ -19,14 +23,8 @@ import { appearance } from "./appearance";
 import "./office.css";
 import "./surface.css";
 
-export type IconName = ComponentProps<typeof Ionicons>["name"];
-export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
-  return (
-    <span aria-hidden="true" className="co-icon">
-      <Ionicons name={name} size={size} color="currentColor" />
-    </span>
-  );
-}
+export { Icon };
+export type { IconName } from "../../shared/ui/animateIcons";
 export function Mark() {
   return (
     <span className="co-mark">
@@ -77,35 +75,49 @@ export function Dialog({
   close,
   children,
   busy,
+  ref,
+  ...state
 }: {
+  ref?: Ref<HTMLDialogElement>;
+  inert?: boolean;
+  "data-closing"?: boolean;
   title: string;
   close: () => void;
   children: ReactNode;
   busy?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  const titleId = useId();
+  const [visible, setVisible] = useState(true);
+  useImperativeHandle(ref, () => dialog.current!, []);
+  useLayoutEffect(() => {
     const element = dialog.current!;
     element.showModal();
     return () => element.close();
   }, []);
-  return (
+  function dismiss() {
+    if (busy || state.inert || !visible) return;
+    if (ref) close();
+    else setVisible(false);
+  }
+  const content = (
     <dialog
+      {...state}
       ref={dialog}
       onCancel={(e) => {
         e.preventDefault();
-        if (!busy) close();
+        dismiss();
       }}
-      aria-labelledby="co-dialog-title"
+      aria-labelledby={titleId}
     >
       <Landscape compact />
       <header>
-        <h1 id="co-dialog-title">{title}</h1>
+        <h1 id={titleId}>{title}</h1>
         <button
           type="button"
           className="co-quiet"
           disabled={busy}
-          onClick={close}
+          onClick={dismiss}
           aria-label="Fechar"
         >
           <Icon name="close-outline" size={26} />
@@ -113,6 +125,14 @@ export function Dialog({
       </header>
       {children}
     </dialog>
+  );
+  // An outer Presence can also dismiss a dialog in response to a successful save.
+  return ref ? (
+    content
+  ) : (
+    <Presence mode="panel" show={visible} onExit={close}>
+      {content}
+    </Presence>
   );
 }
 export function Go({
@@ -135,7 +155,8 @@ export function Go({
       onClick={(e) => {
         if (e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return;
         e.preventDefault();
-        router.push(path);
+        if (current) return;
+        transitionContent(() => router.push(path));
       }}
     >
       {children}
@@ -176,7 +197,7 @@ export function useToken() {
 }
 
 // Only complete, unfiltered lists are eligible. No credentials or patient records go to disk.
-type ResourceName = "directory" | "finance" | "activities" | "triage" | "materials";
+type ResourceName = "directory" | "finance" | "triage";
 const snapshots = new Map<ResourceName, { at: number; data: unknown }>();
 let session = authStore.getState().tokens;
 authStore.subscribe(() => {
@@ -193,26 +214,60 @@ export function useResource<T>(load: () => Promise<T>, live = true, name?: Resou
     if (snapshot && session && Date.now() - snapshot.at < 60000) return snapshot.data as T;
     return undefined;
   });
+  const owner = session;
+  const latest = useRef(data);
+  const version = useRef(0);
+  const update = useCallback(
+    (edit: (previous: T | undefined) => T | undefined) => {
+      if (!owner || session !== owner) return;
+      const next = edit(latest.current);
+      if (next === latest.current) return;
+      version.current++;
+      latest.current = next;
+      if (name) {
+        if (session && next !== undefined) snapshots.set(name, { at: Date.now(), data: next });
+        else snapshots.delete(name);
+      }
+      setData(next);
+    },
+    [name, owner],
+  );
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const retry = useCallback(() => setRevision((n) => n + 1), []);
   const liveEvent = useNotificationsStore((s) => (live ? s.items[0]?.id : undefined));
   const availabilityRevision = useRealtimeStore((s) => (live ? s.availabilityRevision : 0));
+  const financeRevision = useRealtimeStore((s) =>
+    live && (name === "finance" || !name) ? s.financeRevision : 0,
+  );
   const connection = useRealtimeStore((s) => (live ? s.lastConnectedAt : null));
   useEffect(() => {
     let obsolete = false;
+    const generation = version.current;
     const token = authStore.getState().tokens?.accessToken;
     setError("");
     load().then(
       (result) => {
-        if (obsolete || token !== authStore.getState().tokens?.accessToken) return;
+        if (
+          obsolete ||
+          generation !== version.current ||
+          token !== authStore.getState().tokens?.accessToken
+        )
+          return;
         if (name && token) snapshots.set(name, { at: Date.now(), data: result });
+        latest.current = result;
         setData(result);
       },
       (failure) => {
-        if (obsolete) return;
+        if (
+          obsolete ||
+          generation !== version.current ||
+          token !== authStore.getState().tokens?.accessToken
+        )
+          return;
         if (name) {
           snapshots.delete(name);
+          latest.current = undefined;
           setData(undefined);
         }
         setError(feedback(failure, token));
@@ -221,7 +276,7 @@ export function useResource<T>(load: () => Promise<T>, live = true, name?: Resou
     return () => {
       obsolete = true;
     };
-  }, [load, revision, liveEvent, connection, availabilityRevision, name]);
+  }, [load, revision, liveEvent, connection, availabilityRevision, financeRevision, name]);
   useEffect(() => {
     if (!live) return;
     const refresh = () => {
@@ -229,14 +284,25 @@ export function useResource<T>(load: () => Promise<T>, live = true, name?: Resou
     };
     window.addEventListener("online", refresh);
     document.addEventListener("visibilitychange", refresh);
-    const timer = setInterval(refresh, 60000);
+    let timer: ReturnType<typeof setInterval> | undefined;
+    function schedule() {
+      clearInterval(timer);
+      if (!document.hidden && navigator.onLine) timer = setInterval(refresh, 60000);
+    }
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    window.addEventListener("online", schedule);
+    window.addEventListener("offline", schedule);
     return () => {
       window.removeEventListener("online", refresh);
       document.removeEventListener("visibilitychange", refresh);
+      document.removeEventListener("visibilitychange", schedule);
+      window.removeEventListener("online", schedule);
+      window.removeEventListener("offline", schedule);
       clearInterval(timer);
     };
   }, [live, retry]);
-  return { data, error, retry };
+  return { data, error, retry, update };
 }
 export function useSubmit() {
   const [busy, setBusy] = useState(false);
@@ -268,13 +334,19 @@ export function useSubmit() {
       setError("");
       setSuccess("");
     },
-    notice: error ? (
-      <Failure message={error} />
-    ) : success ? (
-      <p role="status" className="co-success">
-        <Icon name="checkmark-circle-outline" />
-        {success}
-      </p>
-    ) : null,
+    notice: (
+      <Presence mode="expand" show={!!(error || success)}>
+        {error ? (
+          <div role="alert" className="co-error">
+            {error}
+          </div>
+        ) : success ? (
+          <p role="status" className="co-success">
+            <Icon name="checkmark-circle-outline" />
+            {success}
+          </p>
+        ) : null}
+      </Presence>
+    ),
   };
 }

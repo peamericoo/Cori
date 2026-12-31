@@ -1,22 +1,12 @@
-import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useRef } from "react";
-import {
-  Animated,
-  Easing,
-  Pressable,
-  StyleSheet,
-  Text,
-  type PressableProps,
-  View,
-} from "react-native";
+import { Icon, type IconName } from "./Icon";
+import { Pressable, StyleSheet, Text, type PressableProps, View } from "react-native";
 
 import { appColors, bottomTabContract } from "./navigationTheme";
-import { screenMotionContract } from "./screenMotionContract";
 import { typographyContract } from "./typography";
 
 export interface BottomTabIconNamePair {
-  outline: keyof typeof Ionicons.glyphMap;
-  filled: keyof typeof Ionicons.glyphMap;
+  outline: IconName;
+  filled: IconName;
 }
 
 interface BottomTabIconProps {
@@ -42,67 +32,17 @@ export function BottomTabButton(props: PressableProps) {
 }
 
 export function BottomTabIcon({ focused, icons, badgeCount }: BottomTabIconProps) {
-  // Regra 9: transicao suave ao alternar entre abas (outline -> filled com escala/opacity).
-  const progress = useRef(new Animated.Value(focused ? 1 : 0)).current;
-
-  useEffect(() => {
-    const animation = Animated.timing(progress, {
-      toValue: focused ? 1 : 0,
-      duration: focused
-        ? screenMotionContract.tabIconFocusDurationMs
-        : screenMotionContract.tabIconBlurDurationMs,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    });
-
-    animation.start();
-
-    return () => {
-      animation.stop();
-    };
-  }, [focused, progress]);
-
-  const outlineOpacity = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.72, 0],
-  });
-  const filledOpacity = progress;
-  const iconScale = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 1.08],
-  });
-
   const showBadge = Number.isFinite(badgeCount) && (badgeCount ?? 0) > 0;
   const badgeText = (badgeCount ?? 0) > 99 ? "99+" : `${badgeCount ?? 0}`;
 
   return (
     <View style={styles.iconContainer}>
-      <Animated.View
-        style={[
-          styles.iconLayer,
-          {
-            // Regra 4: inativo usa outline com menor opacidade.
-            opacity: outlineOpacity,
-            transform: [{ scale: iconScale }],
-          },
-        ]}
-      >
-        <Ionicons name={icons.outline} size={bottomTabContract.iconSize} color={appColors.text} />
-      </Animated.View>
-
-      <Animated.View
-        style={[
-          styles.iconLayer,
-          styles.iconLayerAbsolute,
-          {
-            // Regra 4: ativo usa ícone filled com cor da marca.
-            opacity: filledOpacity,
-            transform: [{ scale: iconScale }],
-          },
-        ]}
-      >
-        <Ionicons name={icons.filled} size={bottomTabContract.iconSize} color={appColors.primary} />
-      </Animated.View>
+      <Icon
+        name={focused ? icons.filled : icons.outline}
+        active={focused}
+        size={bottomTabContract.iconSize}
+        color={focused ? appColors.primary : appColors.text}
+      />
 
       {showBadge ? (
         // Regra 7: badge pequeno no canto superior direito com contorno sutil.
@@ -141,17 +81,6 @@ const styles = StyleSheet.create({
   },
   buttonPressed: {
     opacity: 0.72,
-  },
-  iconLayer: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  iconLayerAbsolute: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    left: 0,
-    bottom: 0,
   },
   labelBase: {
     fontSize: bottomTabContract.labelFontSize,

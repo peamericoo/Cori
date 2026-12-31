@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flight } from "./flight";
+import { Presence, reducedMotion } from "./Motion.web";
 import { Mark } from "./ui.web";
 import "./welcome.css";
 
 function shouldPlay() {
-  if (typeof window === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches)
-    return false;
+  if (typeof window === "undefined" || reducedMotion()) return false;
   try {
     return !sessionStorage.getItem("cori.pending");
   } catch {
@@ -31,12 +31,20 @@ export function Launch() {
     const restore = (event: PageTransitionEvent) => {
       if (event.persisted && shouldPlay()) play(true);
     };
-    const replay = () => play(true);
+    const replay = () => {
+      if (!reducedMotion()) play(true);
+    };
+    const preference = matchMedia("(prefers-reduced-motion: reduce)");
+    const stop = () => {
+      if (preference.matches) close();
+    };
+    preference.addEventListener("change", stop);
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("pageshow", restore);
     window.addEventListener("cori:pending", close);
     window.addEventListener("cori:replay", replay);
     return () => {
+      preference.removeEventListener("change", stop);
       document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("pageshow", restore);
       window.removeEventListener("cori:pending", close);
@@ -47,6 +55,7 @@ export function Launch() {
 }
 
 function Welcome({ close }: { close: () => void }) {
+  const [visible, setVisible] = useState(true);
   const canvas = useRef<HTMLCanvasElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -55,6 +64,7 @@ function Welcome({ close }: { close: () => void }) {
     return () => el.close();
   }, []);
   useEffect(() => {
+    if (!visible) return;
     const render = canvas.current && flight(canvas.current);
     if (!render) {
       close();
@@ -64,8 +74,8 @@ function Welcome({ close }: { close: () => void }) {
     let id = 0,
       last = -100;
     const paint = (t: number) => {
-      if (t - start >= 2750) {
-        close();
+      if (t - start >= 2510) {
+        setVisible(false);
         return;
       }
       if (t - last > 28) {
@@ -76,22 +86,32 @@ function Welcome({ close }: { close: () => void }) {
     };
     paint(start);
     return () => cancelAnimationFrame(id);
-  }, [close]);
+  }, [close, visible]);
   return (
-    <dialog ref={dialog} className="co co-welcome" aria-label="Abertura da Cori" onCancel={close}>
-      <div className="co-sunrise">
-        <Mark />
-        <canvas
-          width="572"
-          height="572"
-          ref={canvas}
-          aria-label="A Cori chega e acena"
-          role="img"
-        />
-      </div>
-      <button type="button" onClick={close}>
-        Pular
-      </button>
-    </dialog>
+    <Presence show={visible} mode="fade" onExit={close}>
+      <dialog
+        ref={dialog}
+        className="co co-welcome"
+        aria-label="Abertura da Cori"
+        onCancel={(event) => {
+          event.preventDefault();
+          setVisible(false);
+        }}
+      >
+        <div className="co-sunrise">
+          <Mark />
+          <canvas
+            width="572"
+            height="572"
+            ref={canvas}
+            aria-label="A Cori chega e acena"
+            role="img"
+          />
+        </div>
+        <button type="button" onClick={() => setVisible(false)}>
+          Pular
+        </button>
+      </dialog>
+    </Presence>
   );
 }

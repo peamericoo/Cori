@@ -25,7 +25,7 @@ button.co-owl-button {
   width: 44px;
   height: 44px;
   object-fit: contain;
-  transition: transform 0.23s ease;
+  transition: transform var(--co-expand) var(--co-ease);
 }
 .co-owl-button:is(:hover, :focus-visible, [aria-expanded="true"]) img {
   transform: translateY(-2px) rotate(6deg) scale(1.06);
@@ -51,11 +51,10 @@ button.co-owl-button {
   overflow: auto;
   padding: 16px;
   border: 1px solid var(--stroke);
-  border-radius: 28px;
+  border-radius: 20px;
   box-shadow: 0 14px 56px #0a302431;
   background: color-mix(in srgb, var(--surface) 95%, transparent);
-  backdrop-filter: blur(18px);
-  animation: co-rise 0.28s cubic-bezier(0.16, 0.8, 0.25, 1);
+  backdrop-filter: blur(8px);
 }
 .co-help > img {
   width: 100%;
@@ -79,7 +78,6 @@ button.co-owl-button {
 }
 .co-help-actions button.co-primary {
   padding: 9px 15px;
-  border-radius: 99px;
 }
 .co.co-journey {
   inset: var(--pan, 0) 0 auto;
@@ -92,7 +90,6 @@ button.co-owl-button {
   background:
     radial-gradient(ellipse at 10% 0, var(--cream), transparent 53%),
     radial-gradient(ellipse at 99% 80%, var(--mint), transparent 64%), var(--paper);
-  animation: co-rise 0.22s ease-out;
 }
 .co-journey > form {
   --edge: clamp(18px, 5vw, 32px);
@@ -133,7 +130,7 @@ button.co-owl-button {
   height: 5px;
   background: color-mix(in srgb, var(--ink) 12%, transparent);
   border-radius: 8px;
-  transition: background 0.2s;
+  transition: background-color var(--co-expand);
 }
 .co-progress i[data-done="true"] {
   background: var(--green);
@@ -161,9 +158,15 @@ button.co-owl-button {
 .co-answer[hidden] {
   display: none !important;
 }
-.co-answer,
-.co-question-title {
-  animation: co-enter 0.23s ease-out;
+.co-says > span {
+  display: block;
+  animation: co-enter var(--co-expand) var(--co-ease);
+}
+@supports not (view-transition-name: cori-content) {
+  .co-answer,
+  .co-question-title {
+    animation: co-enter var(--co-expand) var(--co-ease);
+  }
 }
 .co-answer {
   display: grid;
@@ -172,7 +175,7 @@ button.co-owl-button {
 .co-answer :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
   min-height: 56px;
   padding: 14px;
-  border-radius: 16px;
+  border-radius: var(--co-radius);
 }
 .co-answer :is(input, select, textarea):focus {
   outline: 2px solid var(--green);
@@ -192,11 +195,11 @@ button.co-owl-button {
   padding: 12px var(--edge) max(16px, env(safe-area-inset-bottom));
   border-top: 1px solid color-mix(in srgb, var(--stroke) 65%, transparent);
   background: color-mix(in srgb, var(--surface) 73%, transparent);
-  backdrop-filter: blur(20px);
+  backdrop-filter: blur(8px);
 }
 .co-flow-actions button {
   min-height: 52px;
-  border-radius: 18px;
+  border-radius: var(--co-radius);
 }
 .co-flow-actions button.co-primary {
   flex: 1;
@@ -235,12 +238,6 @@ button.co-owl-button {
   margin: 0;
   font-weight: 600;
 }
-@keyframes co-rise {
-  from {
-    opacity: 0;
-    transform: translateY(24px);
-  }
-}
 @keyframes co-enter {
   from {
     opacity: 0;
@@ -251,7 +248,7 @@ button.co-owl-button {
   .co-journey > form {
     margin: 4vh 0;
     border: 1px solid var(--stroke);
-    border-radius: 36px;
+    border-radius: 24px;
     background: var(--paper);
     box-shadow: 0 20px 72px #213e3514;
   }
@@ -330,26 +327,15 @@ button.co-owl-button {
   }
 }
 .co dialog[open] {
-  border: 1px solid color-mix(in srgb, var(--surface) 60%, transparent);
-  background: linear-gradient(
-    146deg,
-    var(--surface),
-    color-mix(in srgb, var(--paper) 83%, transparent)
-  );
+  background: var(--surface);
   color: var(--ink);
-  backdrop-filter: blur(26px) saturate(1.2);
-  -webkit-backdrop-filter: blur(26px) saturate(1.2);
-  box-shadow:
-    0 14px 62px #08273222,
-    var(--rim);
-  border-radius: 28px;
+  box-shadow: 0 14px 44px #08273220;
+  border-radius: 20px;
+  overscroll-behavior: contain;
   overflow-x: hidden;
-  animation: co-rise 0.28s cubic-bezier(0.18, 0.7, 0.25, 1);
 }
 .co dialog[open]::backdrop {
-  background: #102b3444;
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
+  background: #102b3466;
 }
 @media (max-width: 600px) {
   .co dialog[open] {

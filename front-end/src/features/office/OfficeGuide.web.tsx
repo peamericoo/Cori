@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "expo-router";
 import { OwlVoice, OwlButton } from "./Flow.web";
+import { Presence, transitionContent } from "./Motion.web";
 import { Icon } from "./ui.web";
 import { owlCall } from "../sounds/owl";
 import "./tools.css";
@@ -13,7 +14,7 @@ const tour = [
   ],
   [
     "sessao",
-    "Aqui você vê como está o dia. Toque em Nova consulta para escolher quem vai atender.",
+    "Toque numa consulta para ajustar o horário ou ver a resposta. Só você agenda e faz alterações.",
     2,
   ],
   [
@@ -36,11 +37,6 @@ const tour = [
     "timeline",
     "Toque em um aviso para abrir a pendência. No histórico, acompanhe o que já aconteceu.",
     7,
-  ],
-  [
-    "atividades",
-    "Escolha um paciente e prepare uma atividade. Depois, acompanhe como ele está indo.",
-    2,
   ],
   [
     "triagens",
@@ -109,14 +105,14 @@ export function OfficeGuide({
   function move(i: number) {
     if (i === tour.length) {
       finish();
-      router.navigate("/psicologo/sessao");
+      transitionContent(() => router.navigate("/psicologo/sessao"));
       return;
     }
     void owlCall();
     const to = tour[i][0];
     if (section !== to) {
       active.current = to;
-      router.navigate("/psicologo/" + to);
+      transitionContent(() => router.navigate("/psicologo/" + to));
     }
     update(i);
   }
@@ -126,7 +122,7 @@ export function OfficeGuide({
       hideMenu();
       update(0);
       active.current = "sessao";
-      router.navigate("/psicologo/sessao");
+      transitionContent(() => router.navigate("/psicologo/sessao"));
       void owlCall();
     }
     window.addEventListener("cori:guide", start);
@@ -156,7 +152,7 @@ export function OfficeGuide({
           />
         </div>
       )}
-      {open && !menu && (
+      <Presence show={open && !menu} mode="panel">
         <section className="co-pro-talk" aria-label="Guia da Cori">
           <img src={"/guide/cori" + tour[i][2] + ".png"} alt="" />
           <div aria-live="polite" aria-atomic="true" key={i}>
@@ -177,7 +173,7 @@ export function OfficeGuide({
             </button>
           </span>
         </section>
-      )}
+      </Presence>
     </>
   );
 }

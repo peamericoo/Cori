@@ -9,6 +9,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { Presence, transitionContent } from "./Motion.web";
 import { Icon, Mark } from "./ui.web";
 import { owlCall } from "../sounds/owl";
 import { readSound, switchSound, subscribeSound } from "../sounds/cues";
@@ -110,45 +111,49 @@ export function Info({ label, children }: { label: string; children: ReactNode }
           }
         }}
       />
-      {open &&
+      {typeof document !== "undefined" &&
         createPortal(
-          <div
-            className="co co-help"
-            role="region"
-            aria-label={"Cori · " + label}
-            ref={speech}
-            tabIndex={-1}
-          >
-            <img alt="" src={"/guide/cori" + [0, 2, 1, 6][index % 4] + ".png"} />
-            <div aria-live="polite" aria-atomic="true" className="co-says">
-              {lines[index]}
-            </div>
-            <div className="co-help-actions">
-              <OwlVoice />
-              {index > 0 && (
-                <button
-                  type="button"
-                  aria-label="Voltar na explicação"
-                  className="co-quiet"
-                  onClick={() => move(index - 1)}
-                >
-                  <Icon name="arrow-back-outline" />
-                </button>
-              )}
-              {index < lines.length - 1 && (
-                <button className="co-quiet" type="button" onClick={close}>
-                  Pular
-                </button>
-              )}
-              <button
-                type="button"
-                className="co-primary"
-                onClick={() => (index === lines.length - 1 ? close() : move(index + 1))}
+          <Presence show={open} mode="panel">
+            {open && (
+              <div
+                className="co co-help"
+                role="region"
+                aria-label={"Cori · " + label}
+                ref={speech}
+                tabIndex={-1}
               >
-                {index < lines.length - 1 ? "Avançar" : "Entendi"}
-              </button>
-            </div>
-          </div>,
+                <img alt="" src={"/guide/cori" + [0, 2, 1, 6][index % 4] + ".png"} />
+                <div aria-live="polite" aria-atomic="true" className="co-says">
+                  <span key={index}>{lines[index]}</span>
+                </div>
+                <div className="co-help-actions">
+                  <OwlVoice />
+                  {index > 0 && (
+                    <button
+                      type="button"
+                      aria-label="Voltar na explicação"
+                      className="co-quiet"
+                      onClick={() => move(index - 1)}
+                    >
+                      <Icon name="arrow-back-outline" />
+                    </button>
+                  )}
+                  {index < lines.length - 1 && (
+                    <button className="co-quiet" type="button" onClick={close}>
+                      Pular
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="co-primary"
+                    onClick={() => (index === lines.length - 1 ? close() : move(index + 1))}
+                  >
+                    {index < lines.length - 1 ? "Avançar" : "Entendi"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </Presence>,
           control.current?.closest("dialog") ?? document.body,
         )}
     </span>
@@ -210,6 +215,7 @@ export function StepForm({ steps, onSubmit, submitLabel, busy, notice, onClose }
   const [values, save] = useState(() => new FormData());
   const [issue, warn] = useState("");
   const [discard, ask] = useState(false);
+  const [leaving, leaveForm] = useState(false);
   const edited = useRef(false);
   const current = Math.min(position, steps.length - 1);
   const final = current === steps.length - 1;
@@ -234,15 +240,18 @@ export function StepForm({ steps, onSubmit, submitLabel, busy, notice, onClose }
   }, [current, discard]);
   function leave() {
     if (!busy && onClose) {
-      if (edited.current) ask(true);
-      else onClose();
+      if (edited.current) transitionContent(() => ask(true), scroll.current);
+      else leaveForm(true);
     }
   }
   function move(to: number) {
     if (!form.current || busy) return;
     warn("");
-    save(new FormData(form.current));
-    setPosition(to);
+    const values = new FormData(form.current);
+    transitionContent(() => {
+      save(values);
+      setPosition(to);
+    }, scroll.current);
   }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -268,112 +277,128 @@ export function StepForm({ steps, onSubmit, submitLabel, busy, notice, onClose }
   }
   if (!step) return null;
   return createPortal(
-    <div
-      className="co co-journey"
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && !busy) {
-          e.preventDefault();
-          if (discard) ask(false);
-          else leave();
-        }
-      }}
-    >
-      <form
-        ref={form}
-        aria-labelledby={id}
-        noValidate
-        onChange={() => {
-          edited.current = true;
-          warn("");
+    <Presence show={!leaving} mode="panel" onExit={onClose}>
+      <div
+        className="co co-journey"
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && !busy) {
+            e.preventDefault();
+            if (discard) transitionContent(() => ask(false), scroll.current);
+            else leave();
+          }
         }}
-        onSubmit={submit}
       >
-        <div className="co-journey-top">
-          <Mark />
-          {!discard && (
-            <span aria-label={`Etapa ${current + 1} de ${steps.length}`}>
-              {current + 1} / {steps.length}
-            </span>
-          )}
-          {onClose && !discard && (
-            <button
-              type="button"
-              aria-label="Fechar"
-              className="co-quiet"
-              disabled={busy}
-              onClick={leave}
-            >
-              <Icon name="close-outline" size={26} />
-            </button>
-          )}
-        </div>
-        <Landscape compact />
-        <div className="co-progress" aria-hidden="true">
-          {steps.map((_, i) => (
-            <i key={i} data-done={current >= i} />
-          ))}
-        </div>
-        <div className="co-question" ref={scroll}>
-          <div className="co-question-title" key={discard ? "discard" : current}>
-            <h1 id={id} tabIndex={-1} ref={heading}>
-              {discard ? "Descartar as alterações?" : step.title}
-            </h1>
+        <form
+          ref={form}
+          aria-labelledby={id}
+          noValidate
+          onChange={() => {
+            edited.current = true;
+            warn("");
+          }}
+          onSubmit={submit}
+        >
+          <div className="co-journey-top">
+            <Mark />
+            {!discard && (
+              <span aria-label={`Etapa ${current + 1} de ${steps.length}`}>
+                {current + 1} / {steps.length}
+              </span>
+            )}
+            {onClose && !discard && (
+              <button
+                type="button"
+                aria-label="Fechar"
+                className="co-quiet"
+                disabled={busy}
+                onClick={leave}
+              >
+                <Icon name="close-outline" size={26} />
+              </button>
+            )}
           </div>
-          {steps.map(({ body }, i) => (
-            <div className="co-answer" data-step={i} key={i} hidden={discard || i !== current}>
-              {typeof body === "function" ? (i === current ? body(values) : null) : body}
+          <Landscape compact />
+          <div className="co-progress" aria-hidden="true">
+            {steps.map((_, i) => (
+              <i key={i} data-done={current >= i} />
+            ))}
+          </div>
+          <div className="co-question" ref={scroll}>
+            <div className="co-question-title" key={discard ? "discard" : current}>
+              <h1 id={id} tabIndex={-1} ref={heading}>
+                {discard ? "Descartar as alterações?" : step.title}
+              </h1>
             </div>
-          ))}
-          {!discard && issue && (
-            <div role="alert" className="co-error">
-              {issue}
-            </div>
-          )}
-          {!discard && notice}
-        </div>
-        <div className="co-flow-actions">
-          {!discard && (
-            <Info key={current} label={step.title}>
-              {step.help ??
-                (final
-                  ? "Confira os dados. Para mudar algo, volte uma etapa."
-                  : "Preencha esta etapa e toque em Continuar. Você pode voltar e ajustar os dados antes de enviar.")}
-            </Info>
-          )}
-          {discard ? (
-            <>
-              <button className="co-primary" type="button" onClick={() => ask(false)}>
-                Continuar edição
-              </button>
-              <button type="button" className="danger" onClick={onClose}>
-                Descartar
-              </button>
-            </>
-          ) : (
-            <>
-              {current > 0 && (
+            {steps.map(({ body }, i) => (
+              <div className="co-answer" data-step={i} key={i} hidden={discard || i !== current}>
+                {typeof body === "function" ? (i === current ? body(values) : null) : body}
+              </div>
+            ))}
+            <Presence show={!discard && !!issue} mode="expand">
+              <div role="alert" className="co-error">
+                {issue}
+              </div>
+            </Presence>
+            {!discard && notice}
+          </div>
+          <div className="co-flow-actions">
+            {!discard && (
+              <Info key={current} label={step.title}>
+                {step.help ??
+                  (final
+                    ? "Confira os dados. Para mudar algo, volte uma etapa."
+                    : "Preencha esta etapa e toque em Continuar. Você pode voltar e ajustar os dados antes de enviar.")}
+              </Info>
+            )}
+            {discard ? (
+              <>
                 <button
-                  disabled={busy}
-                  className="co-back"
-                  aria-label="Voltar"
+                  className="co-primary"
                   type="button"
-                  onClick={() => move(current - 1)}
+                  onClick={() => transitionContent(() => ask(false), scroll.current)}
                 >
-                  <Icon name="arrow-back-outline" size={17} />
-                  <span>Voltar</span>
+                  Continuar edição
                 </button>
-              )}
-              <button key={current} type="submit" disabled={busy} className="co-primary">
-                {busy ? "Aguarde…" : final ? submitLabel : "Continuar"}
-                {!busy && (
-                  <Icon name={final ? "checkmark-outline" : "arrow-forward-outline"} size={19} />
+                <button type="button" className="danger" onClick={() => leaveForm(true)}>
+                  <Icon name="trash-outline" size={17} />
+                  Descartar
+                </button>
+              </>
+            ) : (
+              <>
+                {current > 0 && (
+                  <button
+                    disabled={busy}
+                    className="co-back"
+                    aria-label="Voltar"
+                    type="button"
+                    onClick={() => move(current - 1)}
+                  >
+                    <Icon name="arrow-back-outline" size={17} />
+                    <span>Voltar</span>
+                  </button>
                 )}
-              </button>
-            </>
-          )}
-        </div>
-      </form>
-    </div>,
+                <button
+                  key={current}
+                  type="submit"
+                  disabled={busy}
+                  aria-busy={busy}
+                  className="co-primary"
+                >
+                  {final ? submitLabel : "Continuar"}
+                  <Icon
+                    name={
+                      busy ? "time-outline" : final ? "checkmark-outline" : "arrow-forward-outline"
+                    }
+                    size={19}
+                  />
+                </button>
+              </>
+            )}
+          </div>
+        </form>
+      </div>
+    </Presence>,
     document.body,
   );
 }

@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { NavigationContext } from "@react-navigation/native";
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -61,7 +62,7 @@ export const ui = StyleSheet.create({
   field: {
     backgroundColor: surface,
     minHeight: 50,
-    borderRadius: 15,
+    borderRadius: 12,
     borderColor: muted,
     borderWidth: 1,
     padding: 13,
@@ -76,7 +77,9 @@ export const ui = StyleSheet.create({
     borderWidth: 1,
     backgroundColor: surface,
     minHeight: 48,
-    borderRadius: 24,
+    borderRadius: 12,
+    flexDirection: "row",
+    gap: 8,
     paddingHorizontal: 17,
     paddingVertical: 11,
     alignItems: "center",
@@ -166,8 +169,8 @@ export function Button({
         { opacity: disabled ? 0.5 : pressed ? 0.75 : 1 },
       ]}
     >
+      {selected && <Icon name="checkmark" size={18} active color={primary ? surface : green} />}
       <Text style={[ui.buttonText, primary && ui.primaryText]}>
-        {selected ? "✓ " : ""}
         {label}
       </Text>
     </Pressable>

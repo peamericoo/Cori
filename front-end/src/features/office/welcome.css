@@ -12,7 +12,6 @@ dialog.co.co-welcome[open] {
     linear-gradient(180deg, #ffedcd 1%, #ffe5c167 54%, #162f22a8),
     url(/greece/milos.webp) center/cover;
   overflow: hidden;
-  animation: co-farewell 0.3s ease 2.45s forwards;
 }
 .co-welcome .co-sunrise {
   position: relative;
@@ -75,11 +74,6 @@ dialog.co.co-welcome[open] {
   }
   to {
     transform: translateY(-18px);
-  }
-}
-@keyframes co-farewell {
-  to {
-    opacity: 0;
   }
 }
 .co-login .co-landscape button.co-replay {

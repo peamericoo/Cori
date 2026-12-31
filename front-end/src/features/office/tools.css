@@ -23,7 +23,6 @@
   border-radius: 25px;
   border: 1px solid var(--stroke);
   box-shadow: 0 16px 54px #132d3029;
-  animation: co-guide-rise 0.35s ease-out;
 }
 .co-pro-talk > img {
   width: 100%;
@@ -32,7 +31,7 @@
 .co-pro-talk > div {
   font-weight: 500;
   font-size: 16px;
-  animation: co-enter 0.24s ease;
+  animation: co-enter var(--co-expand) var(--co-ease);
 }
 .co-talk-actions {
   grid-column: 1/-1;
@@ -45,16 +44,9 @@
 }
 .co-talk-actions button.co-primary {
   padding: 10px 14px;
-  border-radius: 27px;
 }
 .co-office .co-tile {
   display: flex;
-}
-@keyframes co-guide-rise {
-  from {
-    translate: 0 35px;
-    opacity: 0;
-  }
 }
 @media (max-width: 850px) {
   .co-guide-call {
@@ -89,14 +81,6 @@
   .co-office .co-tabs {
     order: 3;
   }
-  .co-office #menu.is-open {
-    background:
-      radial-gradient(ellipse at 10% 0%, var(--cream), transparent 64%),
-      radial-gradient(ellipse at 86% 94%, var(--mint), transparent 72%), var(--paper);
-    color: var(--ink);
-    padding: 12px max(14px, calc((100% - 520px) / 2)) max(20px, env(safe-area-inset-bottom));
-    gap: 16px;
-  }
   .co-office .co-guide-call {
     top: auto;
     right: 7px;
@@ -117,14 +101,14 @@
     inset: 0 0 auto;
     z-index: 20;
     background: linear-gradient(#fff4dbed, transparent);
-    padding: 10px 16px 35px;
+    padding: max(10px, env(safe-area-inset-top)) 16px 35px;
     pointer-events: none;
   }
   .co-office:has(#menu.is-open) .co-shortcuts {
     pointer-events: auto;
     background: #fffcf0d9;
     border-radius: 26px;
-    backdrop-filter: blur(18px);
+    backdrop-filter: blur(8px);
   }
   .co-office:has(#menu.is-open) .co-top :is(a, button, .co-mark) {
     color: #123f39;
@@ -132,6 +116,7 @@
   }
   .co-office #menu.is-open {
     top: 0;
+    color: var(--ink);
     gap: 0;
     padding: 0 0 max(10px, env(safe-area-inset-bottom));
     background: var(--paper);
@@ -183,74 +168,56 @@
     bottom: 29px;
   }
   #menu.is-open nav {
-    position: relative;
-    z-index: 1;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: clamp(8px, 1.85svh, 18px) 9px;
-    align-content: center;
-    flex: 1 0 auto;
-    width: 100%;
-    margin: -2px auto 0;
-    padding: 9px max(13px, calc((100% - 530px) / 2)) 14px;
-    background: transparent;
-    border-radius: 0;
+    gap: 4px 8px;
+    flex: none;
+    width: min(calc(100% - 32px), 510px);
+    margin: auto;
+    padding: 8px;
+    background: var(--surface);
+    border-radius: 20px;
+    box-shadow: var(--shade);
   }
   .co-office #menu.is-open nav :is(a, button.co-menu-guide) {
-    display: flex;
-    flex-direction: row;
     justify-content: flex-start;
-    gap: 9px;
-    padding: 8px;
+    gap: 10px;
+    padding: 8px 10px;
     margin: 0;
     text-align: left;
-    border-radius: 20px;
-    min-height: 56px;
-    font-size: clamp(12px, 3.25vw, 14px);
-    letter-spacing: -0.025em;
+    border-radius: var(--co-radius);
+    min-height: clamp(52px, 7.7svh, 68px);
+    font-size: clamp(13px, 3.4vw, 15px);
+    letter-spacing: -0.015em;
     line-height: 1.25;
     font-weight: 600;
     overflow-wrap: anywhere;
     color: var(--ink);
-    background: var(--glass);
-    border: 1px solid color-mix(in srgb, var(--stroke) 64%, transparent);
-    box-shadow: var(--rim);
+    background: transparent;
+    border: 0;
+    box-shadow: none;
   }
+  .co-office #menu.is-open nav a[aria-current],
   .co-office #menu.is-open nav :is(a, button.co-menu-guide):hover {
+    color: var(--green);
     background: var(--mint);
+  }
+  .co-office #menu.is-open nav a[aria-current] {
+    box-shadow: inset 3px 0 var(--green);
+    font-weight: 700;
   }
   #menu.is-open nav .co-tile {
     flex: none;
-    width: 38px;
-    height: 38px;
-    border-radius: 13px;
-    align-items: center;
-    justify-content: center;
-    background: linear-gradient(
-      138deg,
-      color-mix(in srgb, var(--mint) 60%, var(--surface)),
-      var(--mint)
-    );
     color: var(--green);
-    box-shadow:
-      var(--rim),
-      0 3px 9px #092c2510;
   }
-  #menu nav a:nth-child(3n + 2) .co-tile {
-    background: var(--cream);
-    color: var(--gold);
-  }
-  #menu nav a:nth-child(3n + 3) .co-tile {
-    background: var(--rose);
-    color: var(--red);
-  }
-  #menu.is-open nav a[aria-current] .co-tile {
-    background: var(--green);
-    color: var(--surface);
+  .co-menu-guide img {
+    width: 32px;
+    height: 32px;
+    margin: 0 -5px;
   }
   #menu.is-open .co-account {
     width: min(100% - 36px, 510px);
-    margin: 0 auto;
+    margin: 16px auto 0;
     color: var(--ink);
     border-top: 1px solid var(--stroke);
     display: grid;
@@ -271,8 +238,15 @@
     padding: 9px;
   }
   .co-office #menu.is-open nav :is(a, button.co-menu-guide) {
-    font-size: 11.7px;
-    letter-spacing: -0.035em;
+    font-size: 12px;
+    letter-spacing: -0.025em;
+    gap: 6px;
+    padding: 6px;
+  }
+  #menu.is-open nav {
+    width: calc(100% - 20px);
+    gap: 4px;
+    padding: 6px;
   }
   .co-tools-intro h1 {
     font-size: 27px;
@@ -291,49 +265,5 @@
   .co-office:has(.co-guide-call) .co-tabs a {
     font-size: 10.7px;
     letter-spacing: -0.04em;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .co-pro-talk,
-  .co-pro-talk > div {
-    animation: none;
-  }
-}
-
-@media (max-width: 850px) {
-  .co-office #menu.is-open nav button.co-menu-guide {
-    grid-column: 1/-1;
-    justify-content: center;
-    background: transparent;
-    border: none;
-    box-shadow: none;
-    padding: 0;
-    min-height: 46px;
-    color: var(--green);
-  }
-  .co-menu-guide img {
-    width: 44px;
-    height: 44px;
-  }
-  .co-office #menu.is-open nav a[aria-current] {
-    border-color: var(--green);
-    background: var(--mint);
-  }
-  .co-office #menu.is-open .co-account {
-    padding-top: 7px;
-  }
-}
-@media (max-width: 366px) {
-  .co-office #menu.is-open nav {
-    padding-inline: 8px;
-    gap: 6px;
-  }
-  .co-office #menu.is-open nav a {
-    padding: 6px;
-    gap: 5px;
-  }
-  #menu.is-open nav .co-tile {
-    width: 32px;
-    height: 35px;
   }
 }

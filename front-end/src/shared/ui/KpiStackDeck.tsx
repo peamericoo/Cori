@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Icon, type IconName } from "./Icon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
@@ -93,7 +93,7 @@ export function reorderKpiDeckComparisons(
   return nextOrder;
 }
 
-function trendIconName(trend: KpiDeckTrendDirection): keyof typeof Ionicons.glyphMap {
+function trendIconName(trend: KpiDeckTrendDirection): IconName {
   if (trend === "up") {
     return "trending-up-outline";
   }
@@ -364,7 +364,7 @@ export function KpiDeckCard<CardId extends string = string>({
       >
         <View style={styles.kpiTrendRow}>
           <TrendSparkline trend={visibleComparison.trend} color={visibleComparison.color} />
-          <Ionicons
+          <Icon
             name={trendIconName(visibleComparison.trend)}
             size={15}
             color={visibleComparison.color}
