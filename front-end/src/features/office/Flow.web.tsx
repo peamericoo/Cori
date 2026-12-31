@@ -317,15 +317,15 @@ export function StepForm({ steps, onSubmit, submitLabel, busy, notice, onClose }
               </button>
             )}
           </div>
-          <Landscape compact />
           <div className="co-progress" aria-hidden="true">
             {steps.map((_, i) => (
               <i key={i} data-done={current >= i} />
             ))}
           </div>
           <div className="co-question" ref={scroll}>
-            <div className="co-question-title" key={discard ? "discard" : current}>
-              <h1 id={id} tabIndex={-1} ref={heading}>
+            <div className="co-question-title co-vista">
+              <Landscape compact />
+              <h1 key={discard ? "discard" : current} id={id} tabIndex={-1} ref={heading}>
                 {discard ? "Descartar as alterações?" : step.title}
               </h1>
             </div>

@@ -1,3 +1,4 @@
+import { ScreenAction } from "./ActionDock.web";
 import "./calendar.css";
 import { Landscape } from "../office/Landscape.web";
 import {
@@ -667,29 +668,30 @@ function Agenda({
               : zoneName(tz)}
           </p>
         </div>
-        <span className="cal-tools">
-          {!overview && (
-            <button
-              className="co-quiet"
-              aria-pressed={privateNames}
-              aria-label={privateNames ? "Mostrar nomes" : "Ocultar nomes"}
-              onClick={toggleNames}
-            >
-              <Icon name={privateNames ? "eye-off-outline" : "eye-outline"} size={18} />
-            </button>
-          )}
-          <button
-            className="co-primary"
-            onClick={() => {
-              setEdit("new");
-              setSaved(false);
-            }}
-          >
-            <Icon name="add-outline" size={22} />
-            Nova consulta
-          </button>
-        </span>
       </header>
+      <ScreenAction>
+        {!overview && (
+          <button
+            className="co-quiet"
+            aria-pressed={privateNames}
+            aria-label={privateNames ? "Mostrar nomes" : "Ocultar nomes"}
+            onClick={toggleNames}
+          >
+            <Icon name={privateNames ? "eye-off-outline" : "eye-outline"} size={18} />
+          </button>
+        )}
+
+        <button
+          className="co-primary"
+          onClick={() => {
+            setEdit("new");
+            setSaved(false);
+          }}
+        >
+          <Icon name="add-outline" size={22} />
+          Nova consulta
+        </button>
+      </ScreenAction>
       {targetError && <Failure message={targetError} />}
       <Presence show={saved}>
         {saved && (
@@ -884,7 +886,7 @@ function Agenda({
             );
           })}
           {overview && (
-            <footer>
+            <footer className="co-full-calendar">
               <Go path="/psicologo/agenda">
                 Ver agenda completa
                 <Icon name="arrow-forward" />

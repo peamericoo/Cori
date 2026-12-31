@@ -1,3 +1,4 @@
+import { ScreenAction } from "./ActionDock.web";
 import { Landscape } from "./Landscape.web";
 import { useCallback, useMemo, useState } from "react";
 import { authStore } from "../auth/store/authStore";
@@ -152,14 +153,17 @@ export function Finance() {
             cancelamentos.
           </Info>
         </div>
+      </header>
+      <ScreenAction>
         <button
-          className="co-quiet"
+          className="co-secondary"
           aria-label={hidden ? "Mostrar valores" : "Ocultar valores"}
           onClick={() => hide(!hidden)}
         >
           <Icon name={hidden ? "eye-off-outline" : "eye-outline"} />
+          {hidden ? "Mostrar valores" : "Ocultar valores"}
         </button>
-      </header>
+      </ScreenAction>
       {error && <Failure message={error} again={retry} />}
       {!data && !error && <p role="status">Buscando lançamentos…</p>}
       {data && (

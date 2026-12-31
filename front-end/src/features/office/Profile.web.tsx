@@ -1,3 +1,4 @@
+import { ScreenAction } from "./ActionDock.web";
 import { Landscape } from "./Landscape.web";
 import { useCallback, useState } from "react";
 import { authStore } from "../auth/store/authStore";
@@ -106,6 +107,8 @@ function ProfileEditor({
         <header className="co-vista">
           <Landscape scene="practice" />
           <h1>Consultório</h1>
+        </header>
+        <ScreenAction>
           <button
             className="co-primary"
             onClick={() => {
@@ -118,7 +121,7 @@ function ProfileEditor({
             <Icon name="pencil-outline" />
             Editar consultório
           </button>
-        </header>
+        </ScreenAction>
         {notice}
         <div className="co-sheet">
           <Summary draft={saved} />

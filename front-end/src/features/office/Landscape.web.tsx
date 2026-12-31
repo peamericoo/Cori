@@ -20,6 +20,8 @@ const firstScene = {
   notices: 19,
   account: 12,
   response: 2,
+  diary: 24,
+  tools: 1,
 } as const;
 type Scene = keyof typeof firstScene;
 const url = (name: string) => "/greece/" + name + ".webp";
@@ -38,7 +40,8 @@ export function Landscape({
   priority?: boolean;
 }) {
   const node = useRef<HTMLSpanElement>(null);
-  const gallery = scene || (compact && !priority) ? views : covers;
+  // Tall scenes use portrait originals so the menu never enlarges a short banner.
+  const gallery = scene === "tools" || (!scene && (!compact || priority)) ? covers : views;
   const [view, change] = useState(() =>
     scene ? firstScene[scene] - 1 : gallery === covers ? 0 : (cursor++ * 7) % views.length,
   );

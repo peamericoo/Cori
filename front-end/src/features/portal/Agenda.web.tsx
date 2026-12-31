@@ -1,3 +1,4 @@
+import { ScreenAction } from "../office/ActionDock.web";
 import { useEffect, useState, type ReactNode } from "react";
 import { DiaryCard } from "../journal/Mood.web";
 import { Presence } from "../office/Motion.web";
@@ -133,6 +134,26 @@ function VisitItem({
       payload: { action, expected_updated_at: v.updated_at },
     });
   }
+  const actions = !!options.length && (
+    <div className="pt-actions co-action-group">
+      {(hero ? [...options].reverse() : options).map((action) => (
+        <button
+          key={action}
+          className={
+            action === "confirm" || (hero && options.length === 1)
+              ? "co-primary"
+              : action === "decline"
+                ? "co-secondary"
+                : "co-quiet"
+          }
+          onClick={() => choose(action)}
+        >
+          <Icon name={reply[action].icon} size={18} />
+          {reply[action].label}
+        </button>
+      ))}
+    </div>
+  );
   return (
     <article
       className={hero ? "pt-hero" : "pt-visit"}
@@ -168,26 +189,7 @@ function VisitItem({
           </div>
         </>
       )}
-      {!!options.length && (
-        <div className="pt-actions">
-          {options.map((action) => (
-            <button
-              key={action}
-              className={
-                action === "confirm"
-                  ? "co-primary"
-                  : action === "decline"
-                    ? "co-secondary"
-                    : "co-quiet"
-              }
-              onClick={() => choose(action)}
-            >
-              <Icon name={reply[action].icon} size={18} />
-              {reply[action].label}
-            </button>
-          ))}
-        </div>
-      )}
+      {hero ? <ScreenAction>{actions}</ScreenAction> : actions}
       {(v.patient_observation || v.absence_justification) && (
         <details className="pt-shared">
           <summary>

@@ -1,3 +1,4 @@
+import { ScreenAction } from "./ActionDock.web";
 import { Landscape } from "./Landscape.web";
 import { ThemeChoices } from "../office/ThemeChoices.web";
 import { SoundSettings } from "../sounds/SoundSettings.web";
@@ -63,6 +64,8 @@ function HoursEditor({ initial, token }: { initial: Availability; token: string 
         <header className="co-vista">
           <Landscape scene="hours" />
           <h1>Disponibilidade</h1>
+        </header>
+        <ScreenAction>
           <button
             className="co-primary"
             onClick={() => {
@@ -77,7 +80,7 @@ function HoursEditor({ initial, token }: { initial: Availability; token: string 
           >
             <Icon name="pencil-outline" /> Editar horários
           </button>
-        </header>
+        </ScreenAction>
         {notice}
         <div className="co-sheet">
           <HoursSummary rules={saved} />

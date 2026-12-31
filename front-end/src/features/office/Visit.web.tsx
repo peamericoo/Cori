@@ -157,7 +157,7 @@ function Update({
         <p>Este registro encerra a consulta.</p>
       )}
       {issue && <Failure message={issue} />}
-      <div className="vs-commands">
+      <div className="vs-commands co-action-group">
         <button type="button" disabled={busy} onClick={back}>
           Voltar
         </button>
@@ -231,7 +231,7 @@ export function Visit({
           {!panel && (
             <div>
               {!!actions.length && (
-                <div className="vs-actions">
+                <div className="vs-actions co-action-group">
                   {actions.map((action) => {
                     const [text, icon] = labels[action];
                     return (

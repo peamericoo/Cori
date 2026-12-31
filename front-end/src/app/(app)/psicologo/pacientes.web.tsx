@@ -1,3 +1,4 @@
+import { ScreenAction } from "../../../features/office/ActionDock.web";
 import { Landscape } from "../../../features/office/Landscape.web";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -555,13 +556,13 @@ function Directory() {
       <header className="co-vista">
         <Landscape scene="directory" />
         <h1>Pacientes</h1>
+      </header>
+      <ScreenAction>
         <button className="co-primary" onClick={create} aria-label="Novo paciente">
           <Icon name="person-add-outline" size={18} />
-          <span>
-            Novo<span> paciente</span>
-          </span>
+          Novo paciente
         </button>
-      </header>
+      </ScreenAction>
       <div role="search" className="pd-search">
         <div>
           <Icon name="search-outline" size={21} />

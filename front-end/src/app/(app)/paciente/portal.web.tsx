@@ -1,14 +1,15 @@
+import { useCascade } from "../../../features/office/Cascade.web";
+import { ActionDock } from "../../../features/office/ActionDock.web";
 import { Landscape } from "../../../features/office/Landscape.web";
 import { transitionContent } from "../../../features/office/Motion.web";
 import { cue } from "../../../features/sounds/cues";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuthStore } from "../../../features/auth/hooks/useAuthStore";
 import { authStore } from "../../../features/auth/store/authStore";
-import { useRealtimeStore } from "../../../features/realtime/hooks/useRealtimeStore";
+import { AppBar, BottomBar, type Tab } from "../../../features/office/Navigation.web";
 import {
   Failure,
   Icon,
-  Mark,
   ThemeSwitch,
   feedback,
   useResource,
@@ -40,7 +41,6 @@ function Portal({ owner }: { owner: string }) {
   const [inbox] = useState(() => storedNotice() !== null);
   const [pushTarget, setPushTarget] = useState<string | null>(storedNotice);
   const token = useToken();
-  const live = useRealtimeStore((s) => s.status === "connected");
   const { data, error, retry } = useResource(
     useCallback(() => request<Home>(token, "/v1/patient/home"), [token]),
   );
@@ -65,6 +65,7 @@ function Portal({ owner }: { owner: string }) {
   const sending = useRef(false);
   const openingNotice = useRef(false);
   const body = useRef<HTMLElement>(null);
+  const [dock, setDock] = useState<HTMLDivElement | null>(null);
   const savedFocus = useRef<{ top: number; element: HTMLElement | null } | undefined>(undefined);
   const guide = useGuide(data ? owner : "", navigate, !inbox);
   function focusPage() {
@@ -83,8 +84,12 @@ function Portal({ owner }: { owner: string }) {
     focusPage();
   }
   function choose(n: number, item?: Target) {
-    guide.pause();
-    navigate(n, item);
+    const change = () => {
+      guide.pause();
+      navigate(n, item);
+    };
+    if (n === tab && !target && !item) change();
+    else transitionContent(change, body.current);
   }
   useEffect(() => {
     const update = () => connect(navigator.onLine);
@@ -249,6 +254,7 @@ function Portal({ owner }: { owner: string }) {
       setOpening("");
     }
   }
+  useCascade(".pt > main", [!!data, tab, target?.id, !!pending, review, !!journal].join("/"));
   if (journal)
     return <Journal token={token} owner={owner} initialMood={journal.mood} leave={closeJournal} />;
   const notices = (data?.notifications ?? [])
@@ -260,235 +266,229 @@ function Portal({ owner }: { owner: string }) {
     ? "Consulta"
     : ["Meu espaço", "Minhas consultas", "Avisos", "Minha conta"][tab];
   const scene = target ? "visits" : (["welcome", "visits", "notices", "account"] as const)[tab];
+  function openJournal(mood?: number) {
+    transitionContent(() => {
+      guide.pause();
+      setJournal({ mood });
+    }, body.current);
+  }
+  const tabs = destinations.map<Tab>(([title, icon], i) => ({
+    title,
+    icon,
+    current: tab === i,
+    spotlight: guide.active === i,
+    disabled: !!opening,
+    select: () => choose(i),
+    unread: i === 2 ? count : 0,
+  }));
+  tabs.splice(2, 0, {
+    title: "Diário",
+    icon: "journal-outline",
+    disabled: !data || !!opening,
+    select: () => openJournal(),
+  });
   const writing = !!pending?.message && !review;
   return (
     <div className={"co pt" + (guided ? " with-guide" : "")}>
-      <header className="pt-row">
-        <Mark />
-        <div className="pt-row">
-          <span className={"pt-indicator" + (live && online ? " connected" : "")}>
-            {!online ? "Sem internet" : live ? "Conectado" : "Sincronizando"}
-          </span>
-          {data && !pending && (
-            <button className="co-quiet" onClick={retry} aria-label="Atualizar agenda e avisos">
-              <Icon name="refresh-outline" />
-            </button>
-          )}
-          <ThemeSwitch />
-        </div>
-      </header>
-      <main ref={body} tabIndex={-1}>
-        <div className="pt-content">
-          {!online && (
-            <div className="co-error" role="alert">
-              Sem conexão. Confira os dados ao voltar. Nenhuma ação será enviada automaticamente.
-            </div>
-          )}
-          {error && <Failure message={error} again={retry} />}
-          {pending && (
-            <section className="pt-stack pt-check" aria-labelledby="pt-confirm">
-              <div className={writing ? undefined : "co-vista"}>
-                {!writing && <Landscape scene="response" />}
-                <h1 tabIndex={-1} id="pt-confirm">
-                  {pending.title}
-                </h1>
+      <AppBar>
+        {data && !pending && (
+          <button className="co-quiet" onClick={retry} aria-label="Atualizar agenda e avisos">
+            <Icon name="refresh-outline" />
+          </button>
+        )}
+        <ThemeSwitch />
+      </AppBar>
+      <ActionDock.Provider value={dock}>
+        <main ref={body} tabIndex={-1}>
+          <div className="pt-content">
+            {!online && (
+              <div className="co-error" role="alert">
+                Envio indisponível. Confira os dados antes de tentar de novo. Nenhuma ação será
+                enviada automaticamente.
               </div>
-              {typeof pending.detail === "string" ? (
-                <div className="pt-note">
-                  <img src={pending.danger ? "/guide/cori4.png" : "/guide/cori5.png"} alt="" />
-                  <p>{pending.detail}</p>
+            )}
+            {error && <Failure message={error} again={retry} />}
+            {pending && (
+              <section className="pt-stack pt-check" aria-labelledby="pt-confirm">
+                <div className="co-vista">
+                  {!writing && <Landscape scene="response" />}
+                  <h1 tabIndex={-1} id="pt-confirm">
+                    {pending.title}
+                  </h1>
                 </div>
-              ) : (
-                pending.detail
-              )}
-              {pending.message &&
-                (writing ? (
-                  <div className="pt-message">
-                    <label htmlFor="visit-note">{pending.message.label}</label>
-                    <textarea
-                      id="visit-note"
-                      maxLength={1000}
-                      rows={4}
-                      value={note}
-                      onChange={(e) => {
-                        writeNote(e.target.value);
-                        warn("");
-                      }}
-                      required={pending.message.required}
-                      aria-describedby="pt-shared-with"
-                      autoComplete="off"
-                    />
-                    <small id="pt-shared-with">
-                      Visível para sua psicóloga · {note.length}/1000
-                    </small>
+                {typeof pending.detail === "string" ? (
+                  <div className="pt-note">
+                    <img src={pending.danger ? "/guide/cori4.png" : "/guide/cori5.png"} alt="" />
+                    <p>{pending.detail}</p>
                   </div>
                 ) : (
-                  <div className="pt-review">
-                    <strong>Mensagem para a psicóloga</strong>
-                    <p>{note.trim()}</p>
-                  </div>
-                ))}
-              {problem && <Failure message={problem} />}
-              <button
-                className={pending.danger ? "pt-danger" : "co-primary"}
-                aria-busy={busy}
-                disabled={busy || !online || (pending.message?.required && !note.trim())}
-                onClick={() => {
-                  if (writing && (pending.message?.required || note.trim())) {
-                    reviewNote(true);
-                    focusPage();
-                    return;
-                  }
-                  void execute();
-                }}
-              >
-                {writing && (pending.message?.required || note.trim())
-                  ? "Revisar mensagem"
-                  : pending.label}
-              </button>
-              <button
-                disabled={busy}
-                onClick={
-                  review
-                    ? () => {
-                        reviewNote(false);
-                        warn("");
-                        focusPage();
-                      }
-                    : returnToEdit
-                }
-              >
-                <Icon name="arrow-back-outline" />
-                Voltar
-              </button>
-            </section>
-          )}
-          <div hidden={!!pending}>
-            {!current ? (
-              <div className="pt-empty">
-                <img src="/guide/cori9.png" alt="" />
-                <p role="status">
-                  {error ? "Não foi possível abrir sua agenda." : "Buscando sua agenda…"}
-                </p>
-                <button onClick={() => void authStore.actions.logout()}>Sair da conta</button>
-              </div>
-            ) : (
-              <>
-                {title && (
-                  <div className="pt-heading co-vista">
-                    <Landscape scene={scene} key={scene} />
-                    <h1 tabIndex={-1} aria-live="polite">
-                      {title}
-                    </h1>
-                    {tab <= 1 &&
-                      Intl.DateTimeFormat().resolvedOptions().timeZone !== current.timezone && (
-                        <span className="pt-zone">
-                          <Icon name="globe-outline" size={16} />
-                          Horário de {zoneLabel(current.timezone)}
-                        </span>
-                      )}
-                  </div>
+                  pending.detail
                 )}
-                {revisionNotice && (
-                  <div role="alert" className="co-error">
-                    A consulta mudou. Confira a agenda antes de continuar.
-                  </div>
-                )}
-                {success && (
-                  <div role="status" className="co-success">
-                    <img alt="" src="/guide/cori6.png" />
-                    {success}
-                  </div>
-                )}
-                <div key={tab} className="pt-page">
-                  {tab <= 1 ? (
-                    <Agenda
-                      journal={(mood) => {
-                        guide.pause();
-                        setJournal({ mood });
-                      }}
-                      data={current}
-                      ask={ask}
-                      focus={target?.id}
-                      back={() => choose(2)}
-                      all={tab === 1}
-                      openVisits={() => choose(1)}
-                    />
-                  ) : tab === 2 ? (
-                    <section className="pt-list">
-                      {!notices.length && (
-                        <div className="pt-empty">
-                          <img alt="" src="/guide/cori9.png" />
-                          <p>Tudo em dia</p>
-                        </div>
-                      )}
-                      {noticeProblem && <Failure message={noticeProblem} />}
-                      {notices.map((n) => (
-                        <button
-                          key={n.id}
-                          className="pt-item"
-                          data-unread={!n.opened_at}
-                          disabled={!!opening}
-                          onClick={() => void openNotice(n)}
-                        >
-                          <Icon name={n.opened_at ? "mail-open-outline" : "mail-unread-outline"} />
-                          <span>
-                            {n.title}
-                            <small>
-                              {opening === n.id ? "Abrindo…" : n.opened_at ? "Lido" : "Novo"}
-                            </small>
-                          </span>
-                          <Icon name="chevron-forward-outline" />
-                        </button>
-                      ))}
-                    </section>
+                {pending.message &&
+                  (writing ? (
+                    <div className="pt-message">
+                      <label htmlFor="visit-note">{pending.message.label}</label>
+                      <textarea
+                        id="visit-note"
+                        maxLength={1000}
+                        rows={4}
+                        value={note}
+                        onChange={(e) => {
+                          writeNote(e.target.value);
+                          warn("");
+                        }}
+                        required={pending.message.required}
+                        aria-describedby="pt-shared-with"
+                        autoComplete="off"
+                      />
+                      <small id="pt-shared-with">
+                        Visível para sua psicóloga · {note.length}/1000
+                      </small>
+                    </div>
                   ) : (
-                    <Account
-                      data={current}
-                      token={token}
-                      ask={ask}
-                      refresh={retry}
-                      guide={guide.restart}
-                    />
-                  )}
-                </div>
-              </>
+                    <div className="pt-review">
+                      <strong>Mensagem para a psicóloga</strong>
+                      <p>{note.trim()}</p>
+                    </div>
+                  ))}
+                {problem && <Failure message={problem} />}
+                <button
+                  className={pending.danger ? "pt-danger" : "co-primary"}
+                  aria-busy={busy}
+                  disabled={busy || !online || (pending.message?.required && !note.trim())}
+                  onClick={() => {
+                    if (writing && (pending.message?.required || note.trim())) {
+                      reviewNote(true);
+                      focusPage();
+                      return;
+                    }
+                    void execute();
+                  }}
+                >
+                  {writing && (pending.message?.required || note.trim())
+                    ? "Revisar mensagem"
+                    : pending.label}
+                </button>
+                <button
+                  disabled={busy}
+                  onClick={
+                    review
+                      ? () => {
+                          reviewNote(false);
+                          warn("");
+                          focusPage();
+                        }
+                      : returnToEdit
+                  }
+                >
+                  <Icon name="arrow-back-outline" />
+                  Voltar
+                </button>
+              </section>
             )}
+            <div hidden={!!pending}>
+              {!current ? (
+                <div className="pt-empty">
+                  <img src="/guide/cori9.png" alt="" />
+                  <p role="status">
+                    {error ? "Não foi possível abrir sua agenda." : "Buscando sua agenda…"}
+                  </p>
+                  <button onClick={() => void authStore.actions.logout()}>Sair da conta</button>
+                </div>
+              ) : (
+                <>
+                  {title && (
+                    <div className="pt-heading co-vista">
+                      <Landscape scene={scene} key={scene} />
+                      <h1 tabIndex={-1} aria-live="polite">
+                        {title}
+                      </h1>
+                      {tab <= 1 &&
+                        Intl.DateTimeFormat().resolvedOptions().timeZone !== current.timezone && (
+                          <span className="pt-zone">
+                            <Icon name="globe-outline" size={16} />
+                            Horário de {zoneLabel(current.timezone)}
+                          </span>
+                        )}
+                    </div>
+                  )}
+                  {revisionNotice && (
+                    <div role="alert" className="co-error">
+                      A consulta mudou. Confira a agenda antes de continuar.
+                    </div>
+                  )}
+                  {success && (
+                    <div role="status" className="co-success">
+                      <img alt="" src="/guide/cori6.png" />
+                      {success}
+                    </div>
+                  )}
+                  <div key={tab} className="pt-page">
+                    {tab <= 1 ? (
+                      <Agenda
+                        journal={openJournal}
+                        data={current}
+                        ask={ask}
+                        focus={target?.id}
+                        back={() => choose(2)}
+                        all={tab === 1}
+                        openVisits={() => choose(1)}
+                      />
+                    ) : tab === 2 ? (
+                      <section className="pt-list">
+                        {!notices.length && (
+                          <div className="pt-empty">
+                            <img alt="" src="/guide/cori9.png" />
+                            <p>Tudo em dia</p>
+                          </div>
+                        )}
+                        {noticeProblem && <Failure message={noticeProblem} />}
+                        {notices.map((n) => (
+                          <button
+                            key={n.id}
+                            className="pt-item"
+                            data-unread={!n.opened_at}
+                            disabled={!!opening}
+                            onClick={() => void openNotice(n)}
+                          >
+                            <Icon
+                              name={n.opened_at ? "mail-open-outline" : "mail-unread-outline"}
+                            />
+                            <span>
+                              {n.title}
+                              <small>
+                                {opening === n.id ? "Abrindo…" : n.opened_at ? "Lido" : "Novo"}
+                              </small>
+                            </span>
+                            <Icon name="chevron-forward-outline" />
+                          </button>
+                        ))}
+                      </section>
+                    ) : (
+                      <Account
+                        data={current}
+                        token={token}
+                        ask={ask}
+                        refresh={retry}
+                        guide={guide.restart}
+                      />
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
-        </div>
-      </main>
+        </main>
+      </ActionDock.Provider>
+      <div ref={setDock} className="co-action-dock" hidden={!!pending || guided} />
       {!pending && data && guide.panel}
       {!pending && (
-        <nav aria-label="Área do paciente">
-          {destinations.map(([title, icon], i) => (
-            <button
-              key={title}
-              aria-current={tab === i ? "page" : undefined}
-              className={guide.active === i ? "pt-spot" : ""}
-              disabled={!!opening}
-              onClick={() => transitionContent(() => choose(i), body.current)}
-            >
-              <Icon name={icon} size={22} active={tab === i} />
-              {title}
-              {i === 2 && count > 0 && (
-                <span
-                  className="pt-dot"
-                  aria-label={count === 1 ? "1 aviso por ler" : count + " avisos por ler"}
-                />
-              )}
-            </button>
-          ))}
-          {data && !guided && (
-            <button
-              className="pt-call"
-              type="button"
-              aria-label={"Ajuda da Cori em " + destinations[tab][0]}
-              onClick={() => guide.explain(tab)}
-            >
-              <img alt="" src="/guide/cori0.png" width="42" height="42" />
-            </button>
-          )}
-        </nav>
+        <BottomBar
+          label="Área do paciente"
+          tabs={tabs}
+          helpLabel={"Ajuda da Cori em " + destinations[tab][0]}
+          help={data && !guided ? () => guide.explain(tab) : undefined}
+        />
       )}
     </div>
   );

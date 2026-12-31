@@ -1,0 +1,219 @@
+/* The logo, tap targets and safe areas share one coordinate system across roles. */
+.co:is(.pt, .co-office, .jr-shell) > .co-app-bar,
+.co.co-journey .co-journey-top {
+  height: var(--co-bar);
+  min-height: var(--co-bar);
+  flex: none;
+  margin: 0 auto;
+  padding-block: calc(7px + var(--co-safe-top)) 7px;
+  border: 0;
+  gap: 6px;
+  background: transparent;
+}
+.co:is(.pt, .co-office, .jr-shell) > .co-app-bar {
+  width: 100%;
+  padding-inline: var(--co-edge);
+}
+.co .co-app-bar .co-shortcuts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.co :is(.co-app-bar, .co-journey-top) > .co-mark {
+  height: 44px;
+  font-size: 28px;
+  flex: none;
+  line-height: 1;
+  gap: 6px;
+  padding: 0;
+}
+.co :is(.co-app-bar, .co-journey-top) > .co-mark .co-emblem {
+  width: 34px;
+  height: 34px;
+}
+@media (max-width: 850px) {
+  .co.co-journey > form {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    width: 100%;
+  }
+  .co:is(.pt, .jr-shell) :is(.pt-content, .jr-content) {
+    width: 100%;
+  }
+}
+@media (min-width: 851px) {
+  .co:is(.pt, .jr-shell) > .co-app-bar {
+    max-width: 680px;
+  }
+}
+.co > nav.co-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1.14fr 1.22fr 1.24fr 1fr 46px;
+  align-items: center;
+  width: min(100%, 850px);
+  margin: 0 auto;
+  gap: 2px;
+  order: 3;
+  flex: none;
+  padding: 6px 5px calc(6px + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  border-bottom: 0;
+  box-shadow:
+    var(--rim),
+    0 -6px 24px #13231f09;
+  border-radius: 24px 24px 0 0;
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .co > nav.co-tabs {
+    background: linear-gradient(
+      115deg,
+      var(--glass),
+      color-mix(in srgb, var(--mint) 80%, transparent)
+    );
+    backdrop-filter: blur(12px) saturate(1.2);
+    -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  }
+}
+.co > .co-tabs > :is(a, button):not(.co-owl-button) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  padding: 5px 0;
+  border: 0;
+  min-height: 52px;
+  min-width: 44px;
+  gap: 4px;
+  line-height: 1.35;
+  font-size: clamp(11px, 2.85vw, 13px);
+  letter-spacing: -0.025em;
+  background: transparent;
+  transition:
+    background-color var(--co-micro),
+    color var(--co-micro);
+  color: var(--muted);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.co > .co-tabs > :is(a, button)[aria-current]:not(.co-owl-button) {
+  color: var(--surface);
+  background: var(--green);
+  box-shadow:
+    var(--rim),
+    0 3px 8px #102f2a12;
+}
+.co > .co-tabs > .co-spot {
+  box-shadow: inset 0 0 0 2px var(--green);
+}
+.co-unread {
+  background: var(--red);
+  border-radius: 50%;
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  left: calc(50% + 9px);
+  top: 6px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+@media (max-width: 366px) {
+  .co > nav.co-tabs {
+    grid-template-columns: 44px 1.06fr 1.16fr 1.2fr 44px 44px;
+    gap: 0;
+    padding-inline: 3px;
+  }
+  .co > .co-tabs > :is(a, button):not(.co-owl-button) {
+    font-size: 10.7px;
+    letter-spacing: -0.04em;
+  }
+  .co > .co-tabs > .co-owl-button {
+    width: 44px;
+    height: 44px;
+  }
+}
+.co > .co-action-dock[hidden],
+.co > .co-action-dock:empty {
+  display: none;
+}
+.co > .co-action-dock {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  /* The dock is the zero-height boundary between the scroll pane and tabs.
+     Only the controls intercept touches. The safe area belongs to the tabs. */
+  height: 0;
+  min-height: 0;
+  align-items: flex-end;
+  padding-inline: var(--co-edge);
+  position: relative;
+  bottom: 10px;
+  z-index: 3;
+  pointer-events: none;
+}
+.co > .co-action-dock button {
+  pointer-events: auto;
+}
+.co > main:has(+ .co-action-dock:not(:empty):not([hidden])) {
+  scroll-padding-bottom: 76px;
+}
+.co.co-office #office:has(+ .co-action-dock:not(:empty)) {
+  padding-bottom: 76px;
+}
+.co.pt > main:has(+ .co-action-dock:not(:empty):not([hidden])) .pt-content {
+  padding-bottom: 76px;
+}
+@media (min-width: 851px) {
+  .co.co-office {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .co.co-office > aside {
+    grid-row: 1/-1;
+  }
+  .co.co-office > .co-action-dock {
+    grid-column: 2;
+    bottom: 18px;
+  }
+}
+@media (max-height: 540px) {
+  .co > .co-action-dock {
+    bottom: 6px;
+  }
+}
+
+.co.co-journey .co-journey-top {
+  margin-inline: 0;
+  width: 100%;
+}
+.co > .co-action-dock > .co-quiet {
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  height: var(--co-action-height);
+  width: var(--co-action-height);
+}
+.co.pt > .co-action-dock {
+  width: min(100%, 850px);
+  margin: 0 auto;
+}
+.co > .co-action-dock .co-secondary {
+  background: var(--surface);
+  color: var(--green);
+  border: 1px solid var(--stroke);
+}
+.co > .co-action-dock :is(.co-quiet, .co-primary, .co-secondary) {
+  box-shadow:
+    0 0 0 1px var(--paper),
+    0 4px 14px #12262423,
+    var(--rim);
+}
+
+@media (max-width: 850px) {
+  /* Agenda is already the second tab on a phone. */
+  .co .co-home .co-full-calendar {
+    display: none;
+  }
+}

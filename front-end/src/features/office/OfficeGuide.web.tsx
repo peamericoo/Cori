@@ -56,11 +56,13 @@ export function OfficeGuide({
   section,
   menu,
   hideMenu,
+  children,
 }: {
   owner: string;
   section: string;
   menu: boolean;
   hideMenu: () => void;
+  children: (help?: () => void) => React.ReactNode;
 }) {
   const router = useRouter();
   const [position, update] = useState<number>();
@@ -134,22 +136,12 @@ export function OfficeGuide({
     0,
     tour.findIndex(([route]) => route === section),
   );
+  const help = menu || open ? undefined : () => move(current);
   return (
     <>
-      {!menu && !open && (
+      {help && (
         <div className="co-guide-call">
-          <OwlButton
-            active={open}
-            label={open ? "Fechar guia da Cori" : "Guia da Cori"}
-            onClick={() => {
-              if (open) {
-                finish();
-                return;
-              }
-              hideMenu();
-              move(current);
-            }}
-          />
+          <OwlButton label="Guia da Cori" onClick={help} />
         </div>
       )}
       <Presence show={open && !menu} mode="panel">
@@ -174,6 +166,7 @@ export function OfficeGuide({
           </span>
         </section>
       </Presence>
+      {children(help)}
     </>
   );
 }

@@ -82,7 +82,7 @@ button.co-owl-button {
 .co.co-journey {
   inset: var(--pan, 0) 0 auto;
   width: 100%;
-  height: var(--usable, 100dvh);
+  height: min(100dvh, var(--usable, 100dvh));
   overflow: hidden;
   grid-template-rows: minmax(0, 1fr);
   display: grid;
@@ -92,7 +92,7 @@ button.co-owl-button {
     radial-gradient(ellipse at 99% 80%, var(--mint), transparent 64%), var(--paper);
 }
 .co-journey > form {
-  --edge: clamp(18px, 5vw, 32px);
+  --edge: var(--co-edge);
   align-self: stretch;
   display: flex;
   flex-direction: column;
@@ -101,7 +101,7 @@ button.co-owl-button {
   width: min(100%, 560px);
   min-width: 0;
   overflow: hidden;
-  padding: calc(10px + env(safe-area-inset-top)) var(--edge) 0;
+  padding: 0 var(--edge);
 }
 .co-journey-top,
 .co-question-title,
@@ -136,7 +136,7 @@ button.co-owl-button {
   background: var(--green);
 }
 .co-question {
-  padding: clamp(20px, 3.5svh, 36px) var(--edge) 32px;
+  padding: 0 var(--edge) 32px;
   margin-inline: calc(-1 * var(--edge));
   min-height: 0;
   overflow-y: auto;
@@ -188,6 +188,7 @@ button.co-owl-button {
 .co-flow-actions {
   position: relative;
   flex-wrap: nowrap;
+  align-items: stretch;
   z-index: 1;
   justify-content: flex-end;
   gap: 10px;
@@ -246,9 +247,9 @@ button.co-owl-button {
 }
 @media (min-width: 650px) and (min-height: 600px) {
   .co-journey > form {
-    margin: 4vh 0;
-    border: 1px solid var(--stroke);
-    border-radius: 24px;
+    margin: 0 0 4vh;
+    border-inline: 1px solid var(--stroke);
+    border-radius: 0 0 24px 24px;
     background: var(--paper);
     box-shadow: 0 20px 72px #213e3514;
   }
@@ -283,14 +284,13 @@ button.co-owl-button {
   padding-inline: 12px;
 }
 .co-journey.co-short > form {
-  padding-top: 3px;
   margin-block: 0;
 }
 .co-journey.co-short .co-panorama {
   display: none;
 }
 .co-journey.co-short .co-question {
-  padding-block: 15px;
+  padding-block: 0 15px;
 }
 .co-journey.co-short .co-question-title {
   margin-bottom: 14px;

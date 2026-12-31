@@ -69,7 +69,7 @@ export default function Login() {
                 show(false);
                 setError(
                   !navigator.onLine
-                    ? "Sem conexão. Tente de novo quando estiver online."
+                    ? "Não foi possível entrar. Tente de novo em instantes."
                     : (err as { statusCode?: number }).statusCode === 429
                       ? "Aguarde antes de tentar de novo."
                       : "Não foi possível entrar. Confira seu e-mail e senha.",
@@ -82,8 +82,7 @@ export default function Login() {
             </div>
             {logoutUnconfirmed ? (
               <p className="co-error" role="alert">
-                Você saiu deste aparelho, mas a sessão pode continuar ativa no servidor. Quando a
-                conexão voltar, entre novamente e encerre o acesso anterior em Conta. Revogue também
+                Você saiu deste aparelho, mas a sessão pode continuar ativa no servidor. Entre novamente e encerre o acesso anterior em Conta. Revogue também
                 a permissão de notificações do Cori nas configurações do navegador.
               </p>
             ) : null}
@@ -283,7 +282,7 @@ function Activation({ close }: { close: (success: boolean) => void }) {
           form.reset();
           close(true);
         } catch {
-          setError("Não foi possível confirmar a alteração. Verifique a conexão.");
+          setError("Não foi possível confirmar a alteração. Confira os dados antes de tentar de novo.");
         } finally {
           setBusy(false);
         }

@@ -254,8 +254,7 @@ html[data-palette="caju"][data-theme="dark"] {
   background: linear-gradient(165deg, var(--brand), #132627);
 }
 .co-office aside .co-mark,
-.co-office aside nav a,
-.co-account span[role="status"] {
+.co-office aside nav a {
   color: #fffaf2;
 }
 .co-office aside nav a:is(:hover, [aria-current]) {
@@ -388,52 +387,6 @@ html[data-palette="caju"][data-theme="dark"] {
     border-radius: 30px;
   }
 }
-.co.pt > nav,
-.co-office .co-tabs {
-  background: var(--surface);
-  border: 1px solid var(--stroke);
-  border-bottom: 0;
-  box-shadow:
-    var(--rim),
-    0 -6px 24px #13231f09;
-  border-radius: 24px 24px 0 0;
-}
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .co.pt > nav,
-  .co-office .co-tabs {
-    background: linear-gradient(
-      115deg,
-      var(--glass),
-      color-mix(in srgb, var(--mint) 80%, transparent)
-    );
-    backdrop-filter: blur(12px) saturate(1.2);
-    -webkit-backdrop-filter: blur(12px) saturate(1.2);
-  }
-}
-.co.pt > nav button,
-.co-office .co-tabs a {
-  border-radius: 19px;
-  background: transparent;
-  transition:
-    background-color var(--co-micro),
-    color var(--co-micro);
-  color: var(--muted);
-  font-weight: 600;
-}
-.co.pt > nav button[aria-current],
-.co-office .co-tabs a[aria-current] {
-  color: var(--surface);
-  background: var(--green);
-  box-shadow:
-    var(--rim),
-    0 3px 8px #102f2a12;
-}
-.co.pt > nav .pt-spot {
-  box-shadow: var(--rim);
-}
-.co.pt > header {
-  padding-block: 7px;
-}
 .co.pt .pt-heading h1 {
   font-size: clamp(28px, 8vw, 38px);
 }
@@ -477,18 +430,6 @@ html[data-palette="caju"][data-theme="dark"] {
 .pt-hero[data-visit="confirmed"] .pt-tag {
   background: #d3f3e0;
   color: #134839;
-}
-.pt-hero .pt-actions {
-  margin: 0;
-  padding: 0;
-  gap: 8px;
-}
-.pt-hero .pt-actions p {
-  font-size: 13px;
-  line-height: 1.45;
-  display: flex;
-  gap: 7px;
-  align-items: center;
 }
 .pt-actions button {
   padding-inline: 10px;
@@ -700,9 +641,7 @@ html[data-palette="caju"][data-theme="dark"] {
     overflow-y: auto;
     grid-template-rows: auto minmax(140px, 1fr) auto auto;
   }
-  .co.pt.with-guide > header {
-    display: none;
-  }
+
   .pt-character {
     max-height: 62px;
   }

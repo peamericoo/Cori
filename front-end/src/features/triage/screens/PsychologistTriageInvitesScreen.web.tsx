@@ -331,7 +331,7 @@ function Detail({
           {detail.complementRequestNote && <p>{detail.complementRequestNote}</p>}
           {detail.reviewNote && <p>{detail.reviewNote}</p>}
           {(detail.status === "submitted" || detail.status === "complement_requested") && (
-            <div className="crdesk-actions">
+            <div className="crdesk-actions co-action-group">
               <button
                 className="co-primary"
                 data-testid="triage-approve"
@@ -394,7 +394,7 @@ function Ready({ invite, close }: { invite: IntakeInviteCreateResult; close: () 
         <p>Válido até {dateText(invite.inviteExpiresAt)}</p>
         {visible && <code>{invite.inviteLink}</code>}
       </div>
-      <div className="crdesk-actions">
+      <div className="crdesk-actions co-action-group">
         <button className="co-primary" onClick={copy}>
           <Icon name="copy-outline" />
           Copiar link

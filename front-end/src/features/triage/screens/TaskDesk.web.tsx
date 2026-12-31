@@ -1,3 +1,4 @@
+import { ScreenAction } from "../../office/ActionDock.web";
 import { Landscape } from "../../office/Landscape.web";
 import { useEffect, type ReactNode } from "react";
 import { Info } from "../../office/Flow.web";
@@ -43,16 +44,16 @@ export function Desk({
       <div className={refresh ? "crdesk-top crdesk-cover co-vista" : "crdesk-top"}>
         {refresh && <Landscape scene="triage" />}
         <h1>{title}</h1>
-        <div className="crdesk-tools">
-          {refresh && (
-            <button className="co-quiet" aria-label="Atualizar lista" onClick={refresh}>
-              <Icon name="refresh-outline" />
-            </button>
-          )}
-          {!refresh && <Info label={title}>{help}</Info>}
-        </div>
-        {action}
+        {!refresh && <Info label={title}>{help}</Info>}
       </div>
+      <ScreenAction>
+        {refresh && (
+          <button className="co-quiet" aria-label="Atualizar lista" onClick={refresh}>
+            <Icon name="refresh-outline" />
+          </button>
+        )}
+        {action}
+      </ScreenAction>
       {children}
     </section>
   );

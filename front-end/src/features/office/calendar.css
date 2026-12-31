@@ -316,19 +316,7 @@
   white-space: pre-wrap;
 }
 .vs-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
   margin-bottom: 14px;
-}
-.co .vs-actions button {
-  flex: 1 0 max-content;
-  min-inline-size: 44%;
-  max-inline-size: 100%;
-  padding-inline: 8px;
-}
-.co .vs-actions button.danger {
-  flex-basis: 100%;
 }
 .co .vs-actions button.danger:hover {
   background: var(--rose);
@@ -366,14 +354,6 @@
 }
 .vs-form textarea {
   resize: vertical;
-}
-.vs-commands {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap-reverse;
-}
-.vs-commands button {
-  flex: 1 0 auto;
 }
 @media (max-width: 850px) {
   .co .cal-success {

@@ -1,3 +1,4 @@
+import { captureExit, cascade } from "./Cascade.web";
 import {
   cloneElement,
   useCallback,
@@ -103,6 +104,7 @@ export function Presence({
       finish();
       return;
     }
+    const cancelTiles = element.id === "menu" ? cascade(element, !show) : undefined;
     const styles = getComputedStyle(element);
     const token = mode === "panel" ? "--co-panel" : mode === "fade" ? "--co-micro" : "--co-expand";
     const duration = durationMs(styles.getPropertyValue(token));
@@ -125,6 +127,7 @@ export function Presence({
     const cleanup = () => {
       document.removeEventListener("visibilitychange", stop);
       media.removeEventListener("change", stop);
+      cancelTiles?.();
       play.onfinish = null;
     };
     play.onfinish = () => {
@@ -144,7 +147,8 @@ export function Presence({
   });
 }
 
-let changing: { transition: ViewTransition; target: HTMLElement } | undefined;
+let changing: { transition: ViewTransition; clear: () => void } | undefined;
+let finishFallback: (() => void) | undefined;
 
 // Restrict the old and new frames to the changing panel. Navigation, the keyboard
 // target and the rest of the shell stay live during the crossfade.
@@ -152,26 +156,50 @@ export function transitionContent(
   change: () => void,
   target: HTMLElement | null = document.getElementById("office"),
 ) {
+  finishFallback?.();
   changing?.transition.skipTransition();
-  changing?.target.classList.remove("co-transition-target");
-  if (!target || !document.startViewTransition || document.hidden || reducedMotion()) {
+  changing?.clear();
+  if (!target || document.hidden || reducedMotion()) {
     change();
+    return;
+  }
+  const screen = target.tagName === "MAIN";
+  if (!document.startViewTransition) {
+    if (!screen || !target.animate) return change();
+    const stop = cascade(target, true);
+    const end = () => {
+      clearTimeout(timer);
+      stop();
+      finishFallback = undefined;
+      change();
+    };
+    const timer = setTimeout(end, 120);
+    finishFallback = end;
     return;
   }
   const root = document.documentElement;
   root.classList.add("co-transition");
-  target.classList.add("co-transition-target");
-  const next = document.startViewTransition(change);
-  changing = { transition: next, target };
-  const clean = () => {
-    if (changing?.transition === next) {
-      root.classList.remove("co-transition");
-      changing = undefined;
-    }
-    if (target !== changing?.target) target.classList.remove("co-transition-target");
+  let release: (() => void) | undefined;
+  if (screen) release = captureExit(target);
+  else target.classList.add("co-transition-target");
+  const resetTiles = () => {
+    release?.();
+    release = undefined;
   };
-  void next.ready.catch(() => {
-    // A newer navigation or a hidden document can skip an in-flight transition.
+  const clear = () => {
+    resetTiles();
+    root.classList.remove("co-transition");
+    target.classList.remove("co-transition-target");
+    changing = undefined;
+  };
+  const next = document.startViewTransition(() => {
+    resetTiles();
+    change();
   });
+  changing = { transition: next, clear };
+  const clean = () => {
+    if (changing?.transition === next) clear();
+  };
+  void next.ready.catch(() => {});
   void next.finished.then(clean, clean);
 }

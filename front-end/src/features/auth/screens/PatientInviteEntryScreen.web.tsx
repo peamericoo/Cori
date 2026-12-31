@@ -41,7 +41,7 @@ function Invitation({ source }: { source?: string }) {
       })
       .catch(() => {
         if (!ignore) {
-          report("Não consegui abrir o convite. Confira o código e a conexão.");
+          report("Não consegui abrir o convite. Confira o código e tente novamente.");
           setCode(undefined);
         }
       })
@@ -246,7 +246,7 @@ function Invitation({ source }: { source?: string }) {
           });
           setView({ ...view, status: result.status });
         } catch {
-          report("Não consegui enviar a triagem. Verifique os dados e a conexão.");
+          report("Não consegui enviar a triagem. Confira os dados e tente novamente.");
         } finally {
           submitting.current = false;
           setBusy(false);

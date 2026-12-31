@@ -188,8 +188,8 @@ export function feedback(err: unknown, token?: string) {
   if (code === 403) return "Seu perfil não tem permissão para esta ação.";
   if (code === 429) return "Muitas tentativas. Aguarde um momento.";
   if (!navigator.onLine)
-    return "Sem conexão. Confira os dados ao se reconectar antes de repetir a ação.";
-  return "Não foi possível concluir. Confira sua conexão e tente novamente.";
+    return "Confira os dados antes de repetir a ação.";
+  return "Não foi possível concluir. Confira os dados e tente novamente.";
 }
 
 export function useToken() {

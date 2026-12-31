@@ -1,10 +1,12 @@
+import { useCascade } from "../../features/office/Cascade.web";
+import { ActionDock } from "../../features/office/ActionDock.web";
 import { OfficeGuide } from "../../features/office/OfficeGuide.web";
 import { Landscape } from "../../features/office/Landscape.web";
 import { Redirect, useRouter, Slot, usePathname, useGlobalSearchParams } from "expo-router";
 import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { useAuthStore } from "../../features/auth/hooks/useAuthStore";
 import { authStore } from "../../features/auth/store/authStore";
-import { useRealtimeStore } from "../../features/realtime/hooks/useRealtimeStore";
+import { AppBar, BottomBar } from "../../features/office/Navigation.web";
 import { Mark, Go, Icon, ThemeSwitch, type IconName } from "../../features/office/ui.web";
 
 import { Presence } from "../../features/office/Motion.web";
@@ -40,9 +42,9 @@ export default function Workspace() {
   const router = useRouter();
   const role = useAuthStore((s) => s.role);
   const profile = useAuthStore((s) => s.profile);
-  const status = useRealtimeStore((s) => s.status);
   const path = usePathname();
   const { aba, modo } = useGlobalSearchParams();
+  const [dock, setDock] = useState<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
   const mobile = useSyncExternalStore(listenWidth, isNarrow, isNarrow);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -67,6 +69,7 @@ export default function Workspace() {
     window.addEventListener("cori:pending", check);
     return () => window.removeEventListener("cori:pending", check);
   }, [role, profile?.onboardingCompleted, section, router]);
+  useCascade("#office", section);
   const modern =
     ["sessao", "agenda", "pacientes", "onboarding", "configuracoes", "triagens"].some((key) =>
       path.endsWith("/" + key),
@@ -95,11 +98,6 @@ export default function Workspace() {
   if (profile.onboardingCompleted && section === "onboarding")
     return <Redirect href="/psicologo/sessao" />;
   const covered = mobile && open;
-  const connection = !online
-    ? "Sem conexão"
-    : status === "connected"
-      ? "Conectado"
-      : "Sincronizando…";
   return (
     <div
       className="co co-office"
@@ -110,44 +108,27 @@ export default function Workspace() {
         }
       }}
     >
-      {profile.onboardingCompleted && (
-        <OfficeGuide
-          key={profile.userId}
-          owner={profile.userId}
-          section={section}
-          menu={open}
-          hideMenu={() => setOpen(false)}
-        />
-      )}
       <a className="co-skip" href="#office" inert={covered} aria-hidden={covered}>
         Ir ao conteúdo
       </a>
-      <div className="co-top">
-        <Mark />
-        {mobile && !open && (
-          <span role="status" className="co-sr">
-            {connection}
-          </span>
+      <AppBar>
+        {profile.onboardingCompleted && !covered && (
+          <Go path="/psicologo/timeline" current={section === "timeline"}>
+            <Icon name="notifications-outline" size={23} active={section === "timeline"} />
+            <span className="co-sr">Notificações</span>
+          </Go>
         )}
-        <div className="co-shortcuts">
-          {profile.onboardingCompleted && !covered && (
-            <Go path="/psicologo/timeline" current={section === "timeline"}>
-              <Icon name="notifications-outline" size={23} active={section === "timeline"} />
-              <span className="co-sr">Notificações</span>
-            </Go>
-          )}
-          <button
-            className="co-quiet"
-            ref={trigger}
-            aria-expanded={open}
-            aria-controls={open ? "menu" : undefined}
-            onClick={() => setOpen(!open)}
-            aria-label="Menu"
-          >
-            <Icon name={open ? "close-outline" : "apps-outline"} size={28} />
-          </button>
-        </div>
-      </div>
+        <button
+          className="co-quiet"
+          ref={trigger}
+          aria-expanded={open}
+          aria-controls={open ? "menu" : undefined}
+          onClick={() => setOpen(!open)}
+          aria-label="Menu"
+        >
+          <Icon name={open ? "close-outline" : "apps-outline"} size={28} />
+        </button>
+      </AppBar>
       <Presence show={!mobile || open} mode={mobile ? "panel" : "none"}>
         <aside
           id="menu"
@@ -158,9 +139,9 @@ export default function Workspace() {
         >
           <Mark />
           {open && (
-            <div className="co-tools-intro">
-              <h1>Ferramentas</h1>
-              <Landscape compact priority />
+            <div className="co-tools-intro co-vista">
+              <h1>Menu</h1>
+              <Landscape scene="tools" />
             </div>
           )}
           <nav aria-label="Principal">
@@ -186,7 +167,6 @@ export default function Workspace() {
           </nav>
           <div className="co-account">
             <strong>{profile.fullName}</strong>
-            <span role="status">{connection}</span>
             <div>
               <ThemeSwitch />
               <button
@@ -210,7 +190,7 @@ export default function Workspace() {
       >
         <Presence show={!online} mode="expand">
           <p className="co-error" role="alert">
-            Sem conexão. Vamos atualizar a tela quando o acesso voltar.
+            Não foi possível atualizar os dados. Confira a agenda antes de repetir uma ação.
           </p>
         </Presence>
         {!modern && (
@@ -220,17 +200,35 @@ export default function Workspace() {
             {modo === "original" && <Go path={path}>Voltar à visão geral</Go>}
           </header>
         )}
-        <Slot />
+        <ActionDock.Provider value={dock}>
+          <Slot />
+        </ActionDock.Provider>
       </main>
+      <div className="co-action-dock" ref={setDock} inert={covered} aria-hidden={covered} />
       {profile.onboardingCompleted && (
-        <nav inert={covered} aria-hidden={covered} aria-label="Atalhos" className="co-tabs">
-          {tabs.map(([page, title, icon]) => (
-            <Go path={"/psicologo/" + page} key={page} current={section === page}>
-              <Icon name={icon} size={22} active={section === page} />
-              {title}
-            </Go>
-          ))}
-        </nav>
+        <OfficeGuide
+          key={profile.userId}
+          owner={profile.userId}
+          section={section}
+          menu={open}
+          hideMenu={() => setOpen(false)}
+        >
+          {(help) =>
+            mobile && (
+              <BottomBar
+                label="Atalhos"
+                covered={covered}
+                help={help}
+                tabs={tabs.map(([page, title, icon]) => ({
+                  title,
+                  icon,
+                  path: "/psicologo/" + page,
+                  current: section === page,
+                }))}
+              />
+            )
+          }
+        </OfficeGuide>
       )}
     </div>
   );

@@ -1047,7 +1047,7 @@ function AgendaContent({
       <View style={[shellStyles.viewContainer, styles.container]}>
         <AppleAgendaCalendar
           loading={loading}
-          loadingLabel="Sincronizando agenda..."
+          loadingLabel="Abrindo agenda…"
           statusLabel={statusLabel}
           infoMessage={infoMessage}
           errorMessage={normalizedErrorMessage}

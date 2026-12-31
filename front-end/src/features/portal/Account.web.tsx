@@ -80,7 +80,7 @@ export function Account({
         <div className="pt-row">
           <span>Encerre os acessos desconhecidos.</span>
           <Info label="Sobre meus acessos">
-            As datas mostram quando as sessões expiram. Se sair sem internet, encerre o acesso
+            As datas mostram quando as sessões expiram. Se a saída falhar, encerre o acesso
             anterior aqui e confira as permissões do navegador.
           </Info>
         </div>
@@ -163,7 +163,7 @@ export function Account({
       </details>
       {!navigator.onLine && (
         <p role="alert">
-          Ao sair sem internet, o acesso pode ficar ativo. Encerre a sessão anterior ao voltar.
+          Se a saída falhar, o acesso pode ficar ativo. Encerre a sessão anterior ao voltar.
         </p>
       )}
       <button onClick={() => void authStore.actions.logout()}>

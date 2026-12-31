@@ -53,7 +53,7 @@ export function InstallApp({ compact = false }: { compact?: boolean }) {
         <Dialog title="Cori na tela de início" close={() => showHelp(false)}>
           {failed || !window.isSecureContext || !("serviceWorker" in navigator) ? (
             <p role="alert">
-              A instalação está indisponível. Confira sua conexão e abra o Cori por HTTPS em um
+              A instalação está indisponível. Abra o Cori por HTTPS em um
               navegador atualizado.
             </p>
           ) : (
@@ -72,7 +72,7 @@ export function InstallApp({ compact = false }: { compact?: boolean }) {
                 No Chrome, abra o menu e escolha Instalar aplicativo ou Adicionar à tela inicial.
               </p>
               <p>
-                Você precisa de internet para consultar sua agenda. Em um aparelho compartilhado,
+                Em um aparelho compartilhado,
                 saia da conta após o uso.
               </p>
             </>

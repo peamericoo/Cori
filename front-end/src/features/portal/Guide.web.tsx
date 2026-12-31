@@ -9,7 +9,7 @@ export const destinations: [string, IconName][] = [
   ["Início", "home-outline"],
   ["Consultas", "calendar-outline"],
   ["Avisos", "notifications-outline"],
-  ["Conta", "person-outline"],
+  ["Conta", "person-circle-outline"],
 ];
 const steps: [number, string, string, number][] = [
   [0, "Oi, eu sou a Cori.", "Vou mostrar como usar o app. Pode me chamar a qualquer hora.", 0],
