@@ -84,11 +84,20 @@ def run():
                     const nav=frame.querySelector(".co-tabs:not([inert])");
                     const dock=frame.querySelector(".co-action-dock:not([hidden]):not([inert])");
                     const last=dock?.querySelector("button:last-child");
+                    const frames=[...frame.querySelectorAll(".co-tabs:not([inert]),.cal-switch,.pt-filter,.jr-filters,.crdesk-tabs,.co-modes")]
+                      .filter(el=>el.offsetWidth).map(el=>{
+                        const b=el.getBoundingClientRect(),first=el.firstElementChild.getBoundingClientRect(),
+                          last=el.lastElementChild.getBoundingClientRect();
+                        return [first.x-b.x, first.y-b.y, b.right-last.right, b.bottom-first.bottom]
+                            .map(n=>Math.round(n*10)/10);
+                      });
                     const status=/conectado|sincronizando|sem internet|sem conexão/i.test(frame.innerText);
-                    return {action:box(last),pane:box(frame.querySelector("main")),status,logo:box(mark),emblem:box(mark?.querySelector("svg")),bar:box(nav),
+                    return {frames,action:box(last),pane:box(frame.querySelector("main")),status,logo:box(mark),emblem:box(mark?.querySelector("svg")),bar:box(nav),
                      cells:nav?[...nav.children].map(box):[],top:r.top,left:r.left,font:parseFloat(s.fontSize),line:parseFloat(s.lineHeight),
                      box:parent?.getBoundingClientRect().bottom,overflow:document.documentElement.scrollWidth>innerWidth+1}}""")
                     assert not rect["status"], key
+                    for frame in rect["frames"]:
+                        assert all(abs(n - 6) < 0.5 for n in frame), (key, w, frame)
                     if (
                         key
                         in {
@@ -115,6 +124,19 @@ def run():
                             rect,
                         )
                         assert last_action_unobstructed(page), (key, w)
+                    if w > 850 and rect["action"]:
+                        assert rect["action"][1] >= sum(rect["pane"][1::2]), (key, w, rect)
+                        assert last_action_unobstructed(page), (key, w)
+                    if key == "inicio":
+                        image = page.locator(".co-home>header .co-greece img").first
+                        size = image.evaluate("""async img=>{
+                          await img.decode();return [img.naturalWidth,img.naturalHeight]
+                        }""")
+                        if w > 850:
+                            assert size[0] >= 1600 and size[0] > size[1], (w, size)
+                        else:
+                            assert size[0] >= 1024 and size[0] < size[1], (w, size)
+                        rect["image"] = size
                     if key == "welcome":
                         rect["buttons"] = compare_actions(page)
                         rect["large"] = compare_actions(page, True)
@@ -128,6 +150,22 @@ def run():
                 record("inicio", ".co-home>header h1")
                 button(page, "Menu").tap()
                 record("menu", "#menu h1", True)
+                seen = set()
+                for index in range(10):
+                    scene = page.locator("#menu [data-scene=tools]")
+                    src = scene.evaluate("""async el=>{
+                      const photo=el.querySelector("img");await photo.decode();
+                      if(photo.naturalWidth<1024||photo.naturalHeight<1536)throw Error("portrait resolution");
+                      return el.dataset.view;
+                    }""")
+                    assert src not in seen, src
+                    seen.add(src)
+                    page.screenshot(path=OUT / (src + ".png"))
+                    if index != 9:
+                        button(page, "Menu").tap()
+                        expect(page.locator("#menu")).to_have_count(0)
+                        button(page, "Menu").tap()
+                print("Ten portrait menu scenes across ten openings", sorted(seen))
                 for name, scene in [
                     ("Agenda", "agenda"),
                     ("Pacientes", "directory"),

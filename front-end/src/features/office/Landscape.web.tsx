@@ -3,6 +3,9 @@ import "./landscape.css";
 
 const motion = "(prefers-reduced-motion: reduce)";
 const covers = ["milos", "zakynthos", "vela"];
+const portraits = Array.from({ length: 10 }, (_, i) => "menu-" + (i + 1));
+const horizons = ["wide-1", "wide-2", "wide-3"];
+const lastShown = new Map<string, number>();
 const views = Array.from({ length: 30 }, (_, i) => String(i + 1));
 // Opening frames put the focal point on the right, away from the title.
 // A different offset for every section, then a full cycle across the 30 panoramas.
@@ -33,18 +36,37 @@ export function Landscape({
   compact,
   priority,
   scene,
+  overview,
 }: {
+  overview?: boolean;
   scene?: Scene;
   tilt?: boolean;
   compact?: boolean;
   priority?: boolean;
 }) {
   const node = useRef<HTMLSpanElement>(null);
-  // Tall scenes use portrait originals so the menu never enlarges a short banner.
-  const gallery = scene === "tools" || (!scene && (!compact || priority)) ? covers : views;
-  const [view, change] = useState(() =>
-    scene ? firstScene[scene] - 1 : gallery === covers ? 0 : (cursor++ * 7) % views.length,
+  const gallery = scene === "tools" ? portraits : scene || (compact && !priority) ? views : covers;
+  const section = scene || (overview ? "overview" : undefined);
+  const [view, change] = useState(() => {
+    const last = section && lastShown.get(section);
+    if (typeof last === "number") return (last + 1) % gallery.length;
+    return scene ? firstScene[scene] - 1 : gallery === covers ? 0 : (cursor++ * 7) % views.length;
+  });
+  useEffect(() => {
+    if (section) lastShown.set(section, view);
+  }, [section, view]);
+  const [desktop, setDesktop] = useState(
+    () => !!overview && matchMedia("(min-width: 851px)").matches,
   );
+  useEffect(() => {
+    if (!overview) return;
+    const query = matchMedia("(min-width: 851px)");
+    const update = () => setDesktop(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, [overview]);
+  const sources = overview && desktop ? horizons : gallery;
   const [previous, setPrevious] = useState(view);
   const [reduce, setReduce] = useState(() => matchMedia(motion).matches);
   const [active, setActive] = useState(true);
@@ -76,7 +98,7 @@ export function Landscape({
     const image = new Image();
     image.fetchPriority = "low";
     const preload = () => {
-      image.src = url(gallery[next]);
+      image.src = url(sources[next]);
       return image.decode().then(
         () => true,
         () => false,
@@ -100,7 +122,7 @@ export function Landscape({
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [reduce, active, view, gallery]);
+  }, [reduce, active, view, gallery, sources]);
   useEffect(() => {
     const el = node.current;
     const panel = el?.closest<HTMLElement>(
@@ -159,12 +181,12 @@ export function Landscape({
       ref={node}
       className={"co-greece" + (compact ? " co-panorama" : "")}
       data-scene={scene}
-      data-view={gallery[view]}
+      data-view={sources[view]}
     >
       <span className="co-depth">
-        <img alt="" fetchPriority={priority ? "high" : "auto"} src={url(gallery[view])} />
+        <img alt="" fetchPriority={priority ? "high" : "auto"} src={url(sources[view])} />
         {previous !== view && !reduce && (
-          <img alt="" className="co-dissolve" key={view} src={url(gallery[previous])} />
+          <img alt="" className="co-dissolve" key={view} src={url(sources[previous])} />
         )}
       </span>
     </span>

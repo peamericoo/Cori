@@ -16,11 +16,7 @@
 .co .cal-switch {
   display: grid;
   grid-template-columns: 1fr 1.25fr 1fr 1fr;
-  gap: 2px;
   background: var(--paper);
-  border-radius: 20px;
-  border: 1px solid var(--stroke);
-  padding: 3px;
 }
 .co .cal-switch button {
   color: var(--muted);
@@ -29,7 +25,6 @@
   font-size: 14px;
   min-width: 0;
   border: 0;
-  border-radius: 16px;
 }
 .co .cal-switch button[aria-pressed="true"] {
   background: var(--green);

@@ -219,10 +219,7 @@ html[data-palette="caju"][data-theme="dark"] {
   gap: 6px;
 }
 .co-modes {
-  gap: 2px;
   background: var(--mint);
-  padding: 4px;
-  border-radius: 26px;
 }
 .co-modes button,
 .co-palettes button {
@@ -234,7 +231,6 @@ html[data-palette="caju"][data-theme="dark"] {
   color: var(--ink);
   border: 0;
   background: transparent;
-  border-radius: 22px;
 }
 .co-modes button[aria-pressed="true"] {
   color: var(--green);
@@ -505,7 +501,6 @@ html[data-palette="caju"][data-theme="dark"] {
   grid-template-rows: auto minmax(0, 1fr) auto auto;
 }
 .co.pt.with-guide > nav {
-  border-radius: 0;
   box-shadow: none;
 }
 .pt-guide {

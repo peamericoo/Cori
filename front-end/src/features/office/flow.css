@@ -330,7 +330,6 @@ button.co-owl-button {
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 14px 44px #08273220;
-  border-radius: 20px;
   overscroll-behavior: contain;
   overflow-x: hidden;
 }

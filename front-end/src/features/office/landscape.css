@@ -49,7 +49,7 @@
   -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 61%, transparent);
 }
 .co dialog > .co-panorama {
-  margin: -24px -24px 4px;
+  margin: calc(-1 * var(--co-dialog-inset)) calc(-1 * var(--co-dialog-inset)) 4px;
   height: 126px;
   mask-image: linear-gradient(#000 44%, transparent);
   -webkit-mask-image: linear-gradient(#000 44%, transparent);
@@ -105,11 +105,11 @@
     padding: 0 0 calc(24px + env(safe-area-inset-bottom));
   }
   .co-office #office > .co-home {
-    padding-inline: 16px;
+    padding-inline: var(--co-edge);
   }
   .co-office #office > .co-home > header {
-    margin-inline: -16px;
-    padding-inline: 16px;
+    margin-inline: calc(-1 * var(--co-edge));
+    padding-inline: var(--co-edge);
   }
   .co-office .co-home > header .co-greece {
     inset: 0 0 -8px;
@@ -118,15 +118,6 @@
     flex-direction: row;
     gap: 10px;
     border: 1px solid color-mix(in srgb, var(--stroke) 56%, transparent);
-  }
-}
-@media (max-width: 370px) {
-  .co-office #office > .co-home {
-    padding-inline: var(--co-edge);
-  }
-  .co-office #office > .co-home > header {
-    margin-inline: -10px;
-    padding-inline: 10px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -384,5 +375,37 @@
 @media (max-height: 580px) {
   .co.co-journey.co-short .co-vista h1 {
     width: 100%;
+  }
+}
+
+/* Show the horizon between the masks instead of magnifying a portrait to
+   span a desktop monitor. Keep finite image bounds on ultrawide screens. */
+@media (min-width: 851px) {
+  .co-office .co-home > header .co-greece,
+  .co-office .co-vista > .co-greece {
+    left: auto;
+    right: 0;
+    width: min(82%, 750px);
+    mask-image: linear-gradient(transparent, #000 16%, #000 78%, transparent);
+    -webkit-mask-image: linear-gradient(transparent, #000 16%, #000 78%, transparent);
+  }
+  .co-office .co-home > header .co-depth,
+  .co-office .co-vista .co-depth {
+    mask-image: linear-gradient(90deg, transparent, #0001 16%, #000 52%, #000 85%, transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #0001 16%, #000 52%, #000 85%, transparent);
+  }
+  .co-office .co-home > header .co-depth img,
+  .co-office .co-vista .co-depth img {
+    object-position: 70% 50%;
+  }
+}
+
+@media (min-width: 851px) and (max-height: 820px) {
+  .co.pt .pt-page,
+  .co.pt .pt-hero {
+    gap: 10px;
+  }
+  .co.pt .pt-page {
+    margin-top: 8px;
   }
 }

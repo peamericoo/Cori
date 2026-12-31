@@ -221,10 +221,7 @@
   flex: 1;
 }
 .jr-shell .jr-filters {
-  gap: 4px;
   background: color-mix(in srgb, var(--surface) 65%, transparent);
-  padding: 3px;
-  border-radius: 18px;
 }
 .jr-shell .jr-filters button {
   flex: 1;

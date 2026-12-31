@@ -16,6 +16,10 @@ html {
   --co-gap: 8px;
   --co-inset: 16px;
   --co-control: 44px;
+  --co-frame: 6px;
+  --co-frame-radius: 24px;
+  --co-frame-inner: calc(var(--co-frame-radius) - var(--co-frame));
+  --co-dialog-inset: clamp(16px, 5vw, 24px);
   --co-control-type: 0.875rem;
   --co-action-height: 48px;
   --co-focus: var(--green);
@@ -447,8 +451,8 @@ html[data-theme="dark"] {
   color: inherit;
   background: var(--surface);
   border: 1px solid var(--stroke);
-  padding: 24px;
-  border-radius: 20px;
+  padding: var(--co-dialog-inset);
+  border-radius: var(--co-frame-radius);
 }
 .co dialog::backdrop {
   background: rgb(9 36 31/0.5);
@@ -1020,4 +1024,19 @@ html.co-transition::view-transition-new(cori-content) {
   .co .co-action-group > button {
     font-size: 0.8125rem;
   }
+}
+
+/* Measured edge to edge. The stroke is included in the six pixels.
+   The device home-indicator area sits outside the rounded frame. */
+.co :is(.cal-switch, .co-modes, .pt-filter, .crdesk-tabs, .jr-filters),
+.co > nav.co-tabs {
+  padding: calc(var(--co-frame) - 1px);
+  border: 1px solid var(--stroke);
+  border-radius: var(--co-frame-radius);
+  align-items: stretch;
+  gap: 2px;
+}
+.co :is(.cal-switch, .co-modes, .pt-filter, .crdesk-tabs, .jr-filters) > button {
+  border-radius: var(--co-frame-inner);
+  min-width: 0;
 }

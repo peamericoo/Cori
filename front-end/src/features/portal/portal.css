@@ -351,8 +351,6 @@
 .pt-filter {
   display: flex;
   background: var(--mint);
-  padding: 4px;
-  border-radius: 16px;
 }
 .co.pt .pt-filter button {
   flex: 1;
