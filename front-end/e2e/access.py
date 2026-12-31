@@ -47,6 +47,8 @@ def run(browser, patient):
     p.add_init_script("""window.entries=[];
     const original=Element.prototype.animate;
     Element.prototype.animate=function(frames,opts){
+      if(opts?.id==="cori-enter" && this.matches(".pt-heading h1")) window.headingEntries++;
+      if(opts?.id==="cori-arrival" && this.querySelector(".co-greece")) window.arrivalArt=true;
       if(opts?.id?.startsWith("cori-"))window.entries.push([opts.id,opts.delay||0,!!this.closest("#office,.pt")]);
       return original.call(this,frames,opts)
     }""")
@@ -149,12 +151,17 @@ def run(browser, patient):
         # Capture the computed loading state before the first paint. The common
         # paragraph animation must not override the short wait for initial data.
         p.evaluate("""()=>{
+          window.headingEntries=0;window.arrivalArt=false;window.anchored=[];
           window.waitStates=[];
           const observed=new WeakSet();
           window.waitObserver=new MutationObserver(()=>{
             for (const el of document.querySelectorAll('.co-wait-status')) {
               if (observed.has(el)) continue;
               observed.add(el);
+              if(el.closest(".pt")){
+                const heading=document.querySelector(".pt-heading h1");
+                window.anchored.push(!!heading?.getClientRects().length && !!document.querySelector(".pt-heading .co-greece"))
+              }
               const style=getComputedStyle(el);
               window.waitStates.push([style.visibility,style.animationName]);
             }
@@ -171,6 +178,12 @@ def run(browser, patient):
             "()=>{window.waitObserver.disconnect();return window.waitStates}"
         )
         assert all(state == ["hidden", "co-wait-status"] for state in states), states
+        assert p.evaluate("window.arrivalArt")
+        if patient:
+            anchored = p.evaluate("window.anchored")
+            assert anchored and all(anchored), anchored
+            assert p.evaluate("window.headingEntries") == 1
+            print(name, "visible heading before data and no replay after response")
         print(name, "initial placeholders deferred", len(states))
         motion = p.evaluate("window.entries")
         assert any(i == "cori-arrival" for i, _, _ in motion), motion

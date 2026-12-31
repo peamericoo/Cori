@@ -266,7 +266,7 @@ function Portal({ owner }: { owner: string }) {
       setOpening("");
     }
   }
-  useCascade(".pt > main", [!!data, tab, target?.id, !!pending, !!journal].join("/"));
+  useCascade(".pt > main", [tab, target?.id, !!pending, !!journal].join("/"));
   if (journal)
     return <Journal token={token} owner={owner} initialMood={journal.mood} leave={closeJournal} />;
   const notices = (data?.notifications ?? [])
@@ -402,6 +402,22 @@ function Portal({ owner }: { owner: string }) {
               </section>
             )}
             <div hidden={!!pending}>
+              {title && (
+                <div className="pt-heading co-vista">
+                  <Landscape scene={scene} key={scene} />
+                  <h1 tabIndex={-1} aria-live="polite">
+                    {title}
+                  </h1>
+                  {current &&
+                    tab <= 1 &&
+                    Intl.DateTimeFormat().resolvedOptions().timeZone !== current.timezone && (
+                      <span className="pt-zone">
+                        <Icon name="globe-outline" size={16} />
+                        Horário de {zoneLabel(current.timezone)}
+                      </span>
+                    )}
+                </div>
+              )}
               {!current ? (
                 <div className={error ? "pt-empty" : "pt-empty co-wait-status"}>
                   <img src="/guide/cori9.png" alt="" />
@@ -412,21 +428,6 @@ function Portal({ owner }: { owner: string }) {
                 </div>
               ) : (
                 <>
-                  {title && (
-                    <div className="pt-heading co-vista">
-                      <Landscape scene={scene} key={scene} />
-                      <h1 tabIndex={-1} aria-live="polite">
-                        {title}
-                      </h1>
-                      {tab <= 1 &&
-                        Intl.DateTimeFormat().resolvedOptions().timeZone !== current.timezone && (
-                          <span className="pt-zone">
-                            <Icon name="globe-outline" size={16} />
-                            Horário de {zoneLabel(current.timezone)}
-                          </span>
-                        )}
-                    </div>
-                  )}
                   {revisionNotice && (
                     <div role="alert" className="co-error">
                       A consulta mudou. Confira a agenda antes de continuar.

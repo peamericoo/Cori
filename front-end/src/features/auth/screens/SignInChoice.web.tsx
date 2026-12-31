@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useAccessExit } from "../../office/Cascade.web";
+import { Landscape } from "../../office/Landscape.web";
 import { Icon, Mark } from "../../office/ui.web";
 import { passkeyMessage, supportsPasskeys } from "../api/passkeys";
 import { authStore } from "../store/authStore";
@@ -32,6 +33,7 @@ export function SignInChoice() {
   }
   return (
     <main className="co da-choice">
+      <Landscape priority still tilt={false} />
       <section aria-labelledby="da-title">
         <Mark />
         <h1 ref={title} tabIndex={-1} id="da-title">

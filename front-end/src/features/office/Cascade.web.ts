@@ -43,7 +43,7 @@ const groups = [
   ".crdesk > :not(.crdesk-top)",
   ".co-legacy > div",
   ".pt-hero",
-  ".pt-empty",
+  ".pt-empty:not(.co-wait-status)",
   ".pt-month",
   ".pt-visit",
   ".pt-link",
@@ -209,7 +209,10 @@ export function useAccessExit() {
       layer.className = "co-arrival";
       layer.inert = true;
       layer.setAttribute("aria-hidden", "true");
-      const art = document.querySelector<HTMLElement>(".co-login .co-landscape .co-greece");
+      const art = document.querySelector<HTMLElement>(
+        choice ? ".da-choice > .co-greece" : ".co-login .co-landscape .co-greece",
+      );
+      if (choice) layer.classList.add("co-choice-arrival");
       if (art) {
         const box = art.getBoundingClientRect();
         const image = art.cloneNode(true) as HTMLElement;
