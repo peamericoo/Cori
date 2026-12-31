@@ -1,3 +1,4 @@
+import { Landscape } from "./Landscape.web";
 import { useCallback, useMemo, useState } from "react";
 import { authStore } from "../auth/store/authStore";
 import { amountCents, officeApi, paymentTotals, type Payment } from "./admin";
@@ -141,7 +142,8 @@ export function Finance() {
   }
   return (
     <section className="fin">
-      <header>
+      <header className="co-vista">
+        <Landscape scene="ledger" />
         <div className="co-info-line">
           <h1>Financeiro</h1>
           <Info label="Financeiro">

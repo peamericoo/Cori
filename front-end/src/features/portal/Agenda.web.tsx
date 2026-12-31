@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { DiaryCard } from "../journal/Mood.web";
-import { Landscape } from "../office/Landscape.web";
 import { Presence } from "../office/Motion.web";
 import { Icon, type IconName } from "../office/ui.web";
 import { Month } from "./Month.web";
@@ -143,7 +142,6 @@ function VisitItem({
     >
       {hero ? (
         <div className="pt-scene">
-          <Landscape tilt />
           <small>Próxima consulta</small>
           <time dateTime={v.scheduled_start_at}>
             {time} <span>– {end}</span>

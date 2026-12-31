@@ -1,3 +1,4 @@
+import { Landscape } from "./Landscape.web";
 import { useCallback, useState } from "react";
 import { authStore } from "../auth/store/authStore";
 import { createPracticeProfileApiClient } from "../practice-profile/api/practiceProfileApiClient";
@@ -102,7 +103,8 @@ function ProfileEditor({
   if (!editing)
     return (
       <section className="co-config">
-        <header>
+        <header className="co-vista">
+          <Landscape scene="practice" />
           <h1>Consultório</h1>
           <button
             className="co-primary"

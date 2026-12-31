@@ -555,13 +555,6 @@
   color: var(--ink);
 }
 @media (max-width: 374px) {
-  .pt-heading h1 {
-    flex: 1 0 100%;
-    margin-bottom: 0;
-  }
-  .pt .pt-heading .pt-zone {
-    margin-bottom: 10px;
-  }
   .co.pt .pt-actions:has(.co-primary) button {
     flex-basis: 100%;
   }

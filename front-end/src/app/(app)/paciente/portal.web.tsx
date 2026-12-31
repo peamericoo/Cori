@@ -1,3 +1,4 @@
+import { Landscape } from "../../../features/office/Landscape.web";
 import { transitionContent } from "../../../features/office/Motion.web";
 import { cue } from "../../../features/sounds/cues";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -258,6 +259,7 @@ function Portal({ owner }: { owner: string }) {
   const title = target
     ? "Consulta"
     : ["Meu espaço", "Minhas consultas", "Avisos", "Minha conta"][tab];
+  const scene = target ? "visits" : (["welcome", "visits", "notices", "account"] as const)[tab];
   const writing = !!pending?.message && !review;
   return (
     <div className={"co pt" + (guided ? " with-guide" : "")}>
@@ -285,9 +287,12 @@ function Portal({ owner }: { owner: string }) {
           {error && <Failure message={error} again={retry} />}
           {pending && (
             <section className="pt-stack pt-check" aria-labelledby="pt-confirm">
-              <h1 tabIndex={-1} id="pt-confirm">
-                {pending.title}
-              </h1>
+              <div className={writing ? undefined : "co-vista"}>
+                {!writing && <Landscape scene="response" />}
+                <h1 tabIndex={-1} id="pt-confirm">
+                  {pending.title}
+                </h1>
+              </div>
               {typeof pending.detail === "string" ? (
                 <div className="pt-note">
                   <img src={pending.danger ? "/guide/cori4.png" : "/guide/cori5.png"} alt="" />
@@ -370,7 +375,8 @@ function Portal({ owner }: { owner: string }) {
             ) : (
               <>
                 {title && (
-                  <div className="pt-row pt-heading">
+                  <div className="pt-heading co-vista">
+                    <Landscape scene={scene} key={scene} />
                     <h1 tabIndex={-1} aria-live="polite">
                       {title}
                     </h1>

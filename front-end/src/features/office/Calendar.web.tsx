@@ -646,8 +646,8 @@ function Agenda({
 
   return (
     <section className={overview ? "co-home" : "co-planner"}>
-      <header>
-        {overview && <Landscape tilt />}
+      <header className={overview ? undefined : "co-vista"}>
+        {overview ? <Landscape tilt /> : <Landscape scene="agenda" />}
         <div>
           <h1>
             {overview

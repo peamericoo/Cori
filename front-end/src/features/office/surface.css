@@ -446,55 +446,32 @@ html[data-palette="caju"][data-theme="dark"] {
 .co.pt .pt-page {
   gap: 13px;
 }
-.pt-hero {
-  position: relative;
-  overflow: hidden;
-  border-radius: 25px;
-  box-shadow: var(--shade);
-  background: var(--surface);
-}
 .co.pt .pt-hero {
-  gap: 0;
+  gap: 10px;
 }
 .pt-scene {
-  isolation: isolate;
-  position: relative;
-  background: var(--brand);
-  color: #fffaf0;
-  padding: 18px 20px;
-}
-.pt-scene > img {
-  width: 51%;
-  mask-image: linear-gradient(90deg, transparent 0%, #000 67%);
+  color: var(--ink);
+  text-shadow:
+    0 0 12px var(--paper),
+    0 1px 4px var(--paper);
 }
 .co .pt-scene small,
 .co .pt-scene p {
   font-size: 14px;
-  color: #fffaf0;
+  color: var(--ink);
   letter-spacing: 0;
   text-transform: none;
-  font-weight: 500;
-}
-.co .pt-scene h2 {
-  font:
-    600 clamp(32px, 9vw, 42px)/1.15 system-ui,
-    sans-serif;
-  letter-spacing: -0.045em;
-  margin: 3px 0;
-}
-.co .pt-scene h2 span {
-  font-size: 0.62em;
-  letter-spacing: -0.025em;
-  font-weight: 450;
+  font-weight: 550;
 }
 .pt-scene p {
-  max-width: 54%;
+  max-width: 65%;
   line-height: 1.4;
 }
 .pt-scene .pt-tag {
   background: #ffedcc;
   color: #453019;
-  margin-top: 11px;
+  margin-top: 9px;
+  text-shadow: none;
   font-weight: 600;
 }
 .pt-hero[data-visit="confirmed"] .pt-tag {
@@ -503,8 +480,8 @@ html[data-palette="caju"][data-theme="dark"] {
 }
 .pt-hero .pt-actions {
   margin: 0;
-  padding: 10px 14px;
-  gap: 6px;
+  padding: 0;
+  gap: 8px;
 }
 .pt-hero .pt-actions p {
   font-size: 13px;
@@ -708,12 +685,6 @@ html[data-palette="caju"][data-theme="dark"] {
   }
   .co.pt .pt-continue {
     padding-inline: 10px;
-  }
-  .pt-scene {
-    padding: 15px;
-  }
-  .pt-scene > img {
-    width: 46%;
   }
   .co-modes button,
   .co-palettes button {

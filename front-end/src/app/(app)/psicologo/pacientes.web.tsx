@@ -1,3 +1,4 @@
+import { Landscape } from "../../../features/office/Landscape.web";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { PsychologistPatientsScreen } from "../../../features/patients/screens/PsychologistPatientsScreen";
@@ -551,7 +552,8 @@ function Directory() {
   const filtered = !!search.trim() || !!channel;
   return (
     <section className="pd-directory">
-      <header>
+      <header className="co-vista">
+        <Landscape scene="directory" />
         <h1>Pacientes</h1>
         <button className="co-primary" onClick={create} aria-label="Novo paciente">
           <Icon name="person-add-outline" size={18} />

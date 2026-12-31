@@ -1,3 +1,4 @@
+import { Landscape } from "./Landscape.web";
 import { ThemeChoices } from "../office/ThemeChoices.web";
 import { SoundSettings } from "../sounds/SoundSettings.web";
 import { useCallback, useState } from "react";
@@ -59,7 +60,8 @@ function HoursEditor({ initial, token }: { initial: Availability; token: string 
   if (!editing)
     return (
       <section className="co-config">
-        <header>
+        <header className="co-vista">
+          <Landscape scene="hours" />
           <h1>Disponibilidade</h1>
           <button
             className="co-primary"
@@ -342,7 +344,8 @@ export function AccessList() {
   const { busy, run, notice } = useSubmit();
   return (
     <section>
-      <header>
+      <header className="co-vista">
+        <Landscape scene="access" />
         <div>
           <h1>Minha conta</h1>
         </div>

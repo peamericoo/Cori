@@ -4,6 +4,24 @@ import "./landscape.css";
 const motion = "(prefers-reduced-motion: reduce)";
 const covers = ["milos", "zakynthos", "vela"];
 const views = Array.from({ length: 30 }, (_, i) => String(i + 1));
+// Opening frames put the focal point on the right, away from the title.
+// A different offset for every section, then a full cycle across the 30 panoramas.
+const firstScene = {
+  agenda: 4,
+  directory: 8,
+  ledger: 27,
+  hours: 16,
+  practice: 26,
+  access: 20,
+  triage: 14,
+  notifications: 18,
+  welcome: 30,
+  visits: 17,
+  notices: 19,
+  account: 12,
+  response: 2,
+} as const;
+type Scene = keyof typeof firstScene;
 const url = (name: string) => "/greece/" + name + ".webp";
 const interval = 6000;
 let cursor = 0;
@@ -12,14 +30,18 @@ export function Landscape({
   tilt = true,
   compact,
   priority,
+  scene,
 }: {
+  scene?: Scene;
   tilt?: boolean;
   compact?: boolean;
   priority?: boolean;
 }) {
   const node = useRef<HTMLSpanElement>(null);
-  const gallery = priority || !compact ? covers : views;
-  const [view, change] = useState(() => (gallery === covers ? 0 : (cursor++ * 7) % views.length));
+  const gallery = scene || (compact && !priority) ? views : covers;
+  const [view, change] = useState(() =>
+    scene ? firstScene[scene] - 1 : gallery === covers ? 0 : (cursor++ * 7) % views.length,
+  );
   const [previous, setPrevious] = useState(view);
   const [reduce, setReduce] = useState(() => matchMedia(motion).matches);
   const [active, setActive] = useState(true);
@@ -133,6 +155,7 @@ export function Landscape({
       aria-hidden="true"
       ref={node}
       className={"co-greece" + (compact ? " co-panorama" : "")}
+      data-scene={scene}
       data-view={gallery[view]}
     >
       <span className="co-depth">

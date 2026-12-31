@@ -40,8 +40,8 @@ export function Desk({
   }, [title]);
   return (
     <section className="crdesk">
-      <div className={refresh ? "crdesk-top crdesk-cover" : "crdesk-top"}>
-        {refresh && <Landscape compact />}
+      <div className={refresh ? "crdesk-top crdesk-cover co-vista" : "crdesk-top"}>
+        {refresh && <Landscape scene="triage" />}
         <h1>{title}</h1>
         <div className="crdesk-tools">
           {refresh && (

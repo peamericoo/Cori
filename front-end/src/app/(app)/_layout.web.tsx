@@ -214,7 +214,8 @@ export default function Workspace() {
           </p>
         </Presence>
         {!modern && (
-          <header>
+          <header className="co-vista">
+            <Landscape scene="notifications" />
             <h1>{routes.find((r) => r[0] === section)?.[1]}</h1>
             {modo === "original" && <Go path={path}>Voltar à visão geral</Go>}
           </header>
