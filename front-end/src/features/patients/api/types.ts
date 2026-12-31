@@ -1,3 +1,5 @@
+import type { PatientResponse, SessionStatus } from "../../sessions/api/types";
+
 export type PatientContactChannel = "whatsapp" | "email" | "phone";
 export type PatientProfileSource = "manual" | "intake";
 export type PatientSortBy = "full_name" | "created_at" | "updated_at";
@@ -7,7 +9,6 @@ export type PatientOverviewBaselineItem = "yesterday" | "weekAgo" | "monthAgo";
 export type PatientOverviewKpiCardKey =
   | "completed_sessions"
   | "upcoming_sessions"
-  | "assigned_activities"
   | "patient_journey_days";
 export type PatientOverviewTrendDirection = "up" | "down" | "flat" | "unknown";
 
@@ -15,7 +16,15 @@ export interface PatientsApiErrorPayload {
   detail?: string;
 }
 
+export interface NextSession {
+  id: string;
+  scheduledStartAt: string;
+  status: SessionStatus;
+  patientResponse: PatientResponse;
+}
+
 export interface PatientListItem {
+  nextSession?: NextSession | null;
   id: string;
   fullName: string;
   preferredName: string | null;
@@ -28,6 +37,7 @@ export interface PatientListItem {
 }
 
 export interface PatientDetail {
+  nextSession?: NextSession | null;
   id: string;
   tenantId: string;
   fullName: string;
@@ -87,6 +97,7 @@ export interface PatientChange {
 }
 
 export interface PatientTimelineEvent {
+  sessionId?: string | null;
   id: string;
   eventType: string;
   categoryLabel?: string;

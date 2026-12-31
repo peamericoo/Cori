@@ -1,0 +1,155 @@
+.co.co-office .co-home .co-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 8px 0 0;
+  gap: 4px;
+}
+.co .co-metrics button {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  text-align: left;
+  justify-items: start;
+  border: 0;
+  background: transparent;
+  padding: 10px clamp(12px, 2vw, 28px);
+  transition: background var(--co-micro);
+}
+.co-metrics button + button::before {
+  content: "";
+  position: absolute;
+  inset: 12px auto 12px -2px;
+  background: var(--stroke);
+  width: 1px;
+}
+.co .co-metrics button:hover {
+  background: color-mix(in srgb, var(--surface), transparent 40%);
+}
+.co .co-metrics button[aria-pressed="true"] {
+  background: var(--mint);
+  box-shadow: inset 0 -2px var(--green);
+}
+.co .co-metrics .mi-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-weight: 550;
+}
+.co .co-metrics button .co-icon {
+  width: auto;
+  height: auto;
+  background: none;
+  color: var(--green);
+}
+.co .co-metrics button:last-child .co-icon {
+  color: var(--gold);
+}
+.co .co-metrics button strong {
+  color: var(--ink);
+  font: 400 32px/1.12 var(--serif);
+  font-variant-numeric: tabular-nums;
+}
+.mi-caption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  font-weight: 450;
+  color: var(--muted);
+  font-size: 14px;
+  transition:
+    opacity var(--co-micro) var(--co-ease),
+    transform var(--co-micro) var(--co-ease);
+  min-height: 22px;
+}
+.mi-caption[data-out="true"] {
+  opacity: 0;
+  transform: translateY(-3px);
+}
+.mi-caption span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.mi-caption .mi-short {
+  display: none;
+}
+.mi-caption time {
+  white-space: nowrap;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  color: var(--green);
+}
+.mi-caption time:before {
+  content: "· ";
+}
+.co .co-home .co-care {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 4px 0 10px;
+}
+.co .co-home .co-care :is(a, button) {
+  display: inline-flex;
+  flex-direction: row;
+  padding: 6px 10px;
+  background: none;
+  box-shadow: none;
+  color: var(--green);
+  font-size: 14px;
+}
+.co .co-home .co-care :is(a, button):hover {
+  background: var(--mint);
+}
+.co .co-home .co-care button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--mint);
+}
+.co .co-home .mi-filter {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--muted);
+  padding-inline: 4px;
+}
+.co .co-home .mi-filter button {
+  color: var(--green);
+}
+@media (max-width: 620px) {
+  .co .co-metrics button {
+    justify-items: center;
+    text-align: center;
+    gap: 3px;
+    padding: 7px 4px;
+  }
+  .co .co-metrics button .mi-label .co-icon {
+    display: none;
+  }
+  .co .co-metrics .mi-label {
+    font-size: clamp(12px, 3.4vw, 14px);
+  }
+  .co .co-metrics button strong {
+    font-size: 27px;
+  }
+  .mi-caption {
+    flex-direction: column;
+    gap: 0;
+    min-height: 36px;
+    font-size: 13px;
+    line-height: 18px;
+    justify-content: center;
+  }
+  .mi-caption .mi-short {
+    display: block;
+  }
+  .mi-caption .mi-full {
+    display: none;
+  }
+  .mi-caption time:before {
+    content: none;
+  }
+}

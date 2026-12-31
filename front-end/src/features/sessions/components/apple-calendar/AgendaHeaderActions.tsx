@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Icon } from "../../../../shared/ui/Icon";
 import { useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -46,14 +46,15 @@ export function AgendaHeaderActions({
 
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel="Opções da agenda"
         onPress={() => setMenuVisible(true)}
         style={styles.iconButton}
       >
-        <Ionicons name="options-outline" size={18} color="#334155" />
+        <Icon name="options-outline" size={18} color="#334155" />
       </Pressable>
 
-      <Pressable accessibilityRole="button" onPress={onOpenCreate} style={styles.iconButton}>
-        <Ionicons name="add-outline" size={20} color="#334155" />
+      <Pressable accessibilityRole="button" accessibilityLabel="Nova consulta" onPress={onOpenCreate} style={styles.iconButton}>
+        <Icon name="add-outline" size={20} color="#334155" />
       </Pressable>
 
       <PsychologistHeaderProfileMenu />

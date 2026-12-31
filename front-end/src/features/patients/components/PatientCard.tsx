@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Icon } from "../../../shared/ui/Icon";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 import { typographyContract } from "../../../shared/ui/typography";
@@ -107,7 +107,7 @@ export function PatientCard({
           <Text style={styles.name} numberOfLines={1}>
             {patient.fullName}
           </Text>
-          <Ionicons name="chevron-forward" size={18} color="#C7C7CC" />
+          <Icon name="chevron-forward" size={18} color="#C7C7CC" />
         </View>
 
         <Text style={styles.description} numberOfLines={2}>
@@ -119,13 +119,13 @@ export function PatientCard({
         <View style={styles.footerRow}>
           <View style={styles.metadataContainer}>
             <View style={styles.metaItem}>
-              <Ionicons name="person-outline" size={14} color="#00796B" />
+              <Icon name="person-outline" size={14} color="#00796B" />
               <Text style={styles.metaText} numberOfLines={1}>
                 {ageLabel}
               </Text>
             </View>
             <View style={styles.metaItem}>
-              <Ionicons name="gift-outline" size={14} color="#D97706" />
+              <Icon name="gift-outline" size={14} color="#D97706" />
               <Text style={styles.metaText} numberOfLines={1}>
                 {birthdayLabel}
               </Text>
@@ -151,7 +151,7 @@ export function PatientCard({
               ]}
               testID={`patients-whatsapp-${patient.id}`}
             >
-              <Ionicons name="logo-whatsapp" size={18} color={whatsappIconColor} />
+              <Icon name="logo-whatsapp" size={18} color={whatsappIconColor} />
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -172,7 +172,7 @@ export function PatientCard({
               ]}
               testID={`patients-call-${patient.id}`}
             >
-              <Ionicons name="call-outline" size={18} color={callIconColor} />
+              <Icon name="call-outline" size={18} color={callIconColor} />
             </TouchableOpacity>
           </View>
         </View>

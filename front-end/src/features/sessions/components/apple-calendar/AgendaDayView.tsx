@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Icon } from "../../../../shared/ui/Icon";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
@@ -290,7 +290,7 @@ export const AgendaDayView = memo(function AgendaDayView({
           onPress={onBackToPreviousScope}
           style={styles.monthBackButton}
         >
-          <Ionicons name="arrow-back" size={15} color="#334155" />
+          <Icon name="arrow-back" size={15} color="#334155" />
           <Text style={styles.monthBackLabel}>Voltar para agenda</Text>
         </Pressable>
       </View>
@@ -397,7 +397,7 @@ export const AgendaDayView = memo(function AgendaDayView({
                           {event.title}
                         </Text>
                         <View style={styles.eventMetaRow}>
-                          <Ionicons name="time-outline" size={13} color="#6AA8E3" />
+                          <Icon name="time-outline" size={13} color="#6AA8E3" />
                           <Text numberOfLines={1} style={styles.eventMetaTextGhost}>
                             {`${toClockLabel(layout.startMinutes)} - ${toClockLabel(
                               layout.startMinutes + layout.durationMinutes,
@@ -428,7 +428,7 @@ export const AgendaDayView = memo(function AgendaDayView({
                           {event.title}
                         </Text>
                         <View style={styles.eventMetaRow}>
-                          <Ionicons name="time-outline" size={13} color="#DCEEFF" />
+                          <Icon name="time-outline" size={13} color="#DCEEFF" />
                           <Text numberOfLines={1} style={[styles.eventMetaText, styles.eventMetaTextDragging]}>
                             {dragPreviewMinutes !== null
                               ? `${toClockLabel(dragPreviewMinutes)} - ${toClockLabel(
@@ -464,7 +464,7 @@ export const AgendaDayView = memo(function AgendaDayView({
                           {event.title}
                         </Text>
                         <View style={styles.eventMetaRow}>
-                          <Ionicons name="time-outline" size={13} color="#1D4ED8" />
+                          <Icon name="time-outline" size={13} color="#1D4ED8" />
                           <Text numberOfLines={1} style={styles.eventMetaText}>
                             {`${toClockLabel(layout.startMinutes)} - ${toClockLabel(
                               layout.startMinutes + layout.durationMinutes,

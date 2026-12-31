@@ -1,6 +1,7 @@
 import { getApiBaseUrl } from "../../../shared/config/env";
 import type {
   AgendaView,
+  PatientResponse,
   PublicSessionConfirmResult,
   PublicSessionList,
   SessionActionPayload,
@@ -24,6 +25,10 @@ export class SessionsApiError extends Error {
 }
 
 interface SessionAgendaItemResponseBody {
+  patient_response?: PatientResponse;
+  patient_responded_at?: string | null;
+  has_patient_observation?: boolean;
+  absence_justified_at?: string | null;
   id: string;
   patient_id: string;
   patient_name: string;
@@ -37,6 +42,8 @@ interface SessionAgendaItemResponseBody {
 }
 
 interface SessionDetailResponseBody extends SessionAgendaItemResponseBody {
+  patient_observation?: string | null;
+  absence_justification?: string | null;
   tenant_id: string;
   meeting_link: string | null;
   notes: string | null;
@@ -101,7 +108,10 @@ interface SessionReminderRunResponseBody {
 }
 
 export interface SessionsApiClient {
-  createSession: (accessToken: string, payload: SessionCreatePayload) => Promise<SessionCreateResult>;
+  createSession: (
+    accessToken: string,
+    payload: SessionCreatePayload,
+  ) => Promise<SessionCreateResult>;
   listAgenda: (
     accessToken: string,
     options?: { view?: AgendaView; referenceDate?: string; timezone?: string },
@@ -149,7 +159,10 @@ async function requestJson<TResponse>(
 
   if (!response.ok) {
     const payload = (parsedBody ?? {}) as SessionsApiErrorPayload;
-    throw new SessionsApiError(payload.detail ?? "Falha na requisicao de sessoes.", response.status);
+    throw new SessionsApiError(
+      payload.detail ?? "Falha na requisicao de sessoes.",
+      response.status,
+    );
   }
 
   return parsedBody as TResponse;
@@ -160,6 +173,10 @@ function mapAgendaItem(payload: SessionAgendaItemResponseBody): SessionAgendaIte
     id: payload.id,
     patientId: payload.patient_id,
     patientName: payload.patient_name,
+    patientResponse: payload.patient_response,
+    patientRespondedAt: payload.patient_responded_at,
+    hasPatientObservation: payload.has_patient_observation,
+    absenceJustifiedAt: payload.absence_justified_at,
     psychologistId: payload.psychologist_id,
     status: payload.status,
     locationMode: payload.location_mode,
@@ -173,6 +190,8 @@ function mapAgendaItem(payload: SessionAgendaItemResponseBody): SessionAgendaIte
 function mapSessionDetail(payload: SessionDetailResponseBody): SessionDetail {
   return {
     ...mapAgendaItem(payload),
+    patientObservation: payload.patient_observation,
+    absenceJustification: payload.absence_justification,
     tenantId: payload.tenant_id,
     meetingLink: payload.meeting_link,
     notes: payload.notes,
@@ -220,7 +239,11 @@ function mapTimelineEvent(payload: SessionTimelineEventResponseBody): SessionTim
   };
 }
 
-function buildAgendaPath(options?: { view?: AgendaView; referenceDate?: string; timezone?: string }): string {
+function buildAgendaPath(options?: {
+  view?: AgendaView;
+  referenceDate?: string;
+  timezone?: string;
+}): string {
   const params = new URLSearchParams();
   if (options?.view !== undefined) {
     params.set("view", options.view);
@@ -233,19 +256,29 @@ function buildAgendaPath(options?: { view?: AgendaView; referenceDate?: string; 
   return query.length > 0 ? `/agenda?${query}` : "/agenda";
 }
 
-export function createSessionsApiClient(options: CreateSessionsApiClientOptions = {}): SessionsApiClient {
+export function createSessionsApiClient(
+  options: CreateSessionsApiClientOptions = {},
+): SessionsApiClient {
   const baseUrl = (options.baseUrl ?? getApiBaseUrl()).replace(/\/$/, "");
   const fetchImpl = options.fetchImpl ?? fetch;
 
   return {
-    async createSession(accessToken: string, payload: SessionCreatePayload): Promise<SessionCreateResult> {
-      const response = await requestJson<SessionCreateResponseBody>(fetchImpl, baseUrl, "/sessions", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
+    async createSession(
+      accessToken: string,
+      payload: SessionCreatePayload,
+    ): Promise<SessionCreateResult> {
+      const response = await requestJson<SessionCreateResponseBody>(
+        fetchImpl,
+        baseUrl,
+        "/sessions",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify(mapCreatePayload(payload)),
         },
-        body: JSON.stringify(mapCreatePayload(payload)),
-      });
+      );
 
       return {
         ...mapSessionDetail(response),
@@ -259,12 +292,17 @@ export function createSessionsApiClient(options: CreateSessionsApiClientOptions 
       options?: { view?: AgendaView; referenceDate?: string; timezone?: string },
     ): Promise<SessionAgendaItem[]> {
       const path = buildAgendaPath(options);
-      const response = await requestJson<SessionAgendaItemResponseBody[]>(fetchImpl, baseUrl, path, {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
+      const response = await requestJson<SessionAgendaItemResponseBody[]>(
+        fetchImpl,
+        baseUrl,
+        path,
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
         },
-      });
+      );
       return response.map(mapAgendaItem);
     },
 

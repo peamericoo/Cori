@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Icon } from "../../../shared/ui/Icon";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { typographyContract } from "../../../shared/ui/typography";
@@ -118,7 +118,7 @@ export function PatientContactCard({
           </View>
         </View>
         <View style={styles.rightRail}>
-          <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
+          <Icon name="chevron-forward" size={16} color="#94A3B8" />
           <Pressable
             accessibilityRole="button"
             onPress={(event) => {
@@ -137,7 +137,7 @@ export function PatientContactCard({
             testID={`patients-whatsapp-${patient.id}`}
             accessibilityState={{ disabled: whatsappDisabled }}
           >
-            <Ionicons name="logo-whatsapp" size={15} color={whatsappIconColor} />
+            <Icon name="logo-whatsapp" size={15} color={whatsappIconColor} />
           </Pressable>
 
           <Pressable
@@ -158,7 +158,7 @@ export function PatientContactCard({
             testID={`patients-call-${patient.id}`}
             accessibilityState={{ disabled: callDisabled }}
           >
-            <Ionicons name="call-outline" size={15} color={callIconColor} />
+            <Icon name="call-outline" size={15} color={callIconColor} />
           </Pressable>
         </View>
       </View>

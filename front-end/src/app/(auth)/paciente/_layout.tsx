@@ -59,23 +59,6 @@ export default function PatientTabsLayout() {
           }}
         />
         <Tabs.Screen
-          name="atividades"
-          options={{
-            title: "Atividades",
-            headerTitle: "Atividades",
-            tabBarLabel: ({ focused }) => <BottomTabLabel focused={focused} label="Ativ." />,
-            tabBarIcon: ({ focused }) => (
-              <BottomTabIcon
-                focused={focused}
-                icons={{
-                  outline: "checkmark-done-outline",
-                  filled: "checkmark-done",
-                }}
-              />
-            ),
-          }}
-        />
-        <Tabs.Screen
           name="formularios"
           options={{
             ...(Platform.OS==="web" ? {href:null}:{}),

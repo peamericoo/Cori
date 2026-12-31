@@ -12,7 +12,11 @@ import { useFocusEffect } from "expo-router";
 import { takeOfficeTarget } from "../../shared/officeTarget";
 import { authStore } from "../auth/store/authStore";
 import { createSessionsApiClient } from "../sessions/api/sessionsApiClient";
-import type { SessionAgendaItem, SessionAction, SessionLocationMode } from "../sessions/api/types";
+import type {
+  SessionAgendaItem,
+  SessionActionPayload,
+  SessionLocationMode,
+} from "../sessions/api/types";
 import type { PatientListItem } from "../patients/api/types";
 import { createPatientsApiClient } from "../patients/api/patientsApiClient";
 import { useAuthStore } from "../auth/hooks/useAuthStore";
@@ -29,34 +33,22 @@ import {
   agendaPeriod,
   type CalendarView,
 } from "./dates";
-import { Icon, Go, useResource, useSubmit, useToken, Failure } from "./ui.web";
+import { Icon, Dialog, Go, useResource, useSubmit, useToken, Failure } from "./ui.web";
 
 import { Review, StepForm } from "./Flow.web";
 import { Modality, modalities as modes, when, zoneName } from "./OfficeFields.web";
 
+import { Indicators } from "./Indicators.web";
+import { active, captions, applyVisit, appointmentsByStatus, type Segment } from "./appointments";
+import { Visit } from "./Visit.web";
+import { Presence, transitionContent } from "./Motion.web";
+
 const sessions = createSessionsApiClient();
 const patients = createPatientsApiClient();
-const captions = {
-  scheduled: "Agendada",
-  rescheduled: "Reagendada",
-  confirmed: "Confirmada",
-  completed: "Realizada",
-  canceled: "Cancelada",
-  no_show: "Falta",
-};
-const actions = {
-  confirm: "Confirmar",
-  reschedule: "Reagendar",
-  cancel: "Cancelar consulta",
-  complete: "Registrar presença",
-  no_show: "Registrar falta",
-};
-
 const days = ["S", "T", "Q", "Q", "S", "S", "D"];
-const active = (s: SessionAgendaItem) =>
-  ["confirmed", "scheduled", "rescheduled"].includes(s.status);
 const viewLabels = { day: "Dia", week: "Semana", month: "Mês", year: "Ano" };
 type Snapshot = {
+  privateNames?: boolean;
   policy?: { timezone: string; slot_minutes: number };
   calendar?: { period: string; rows: SessionAgendaItem[] };
   overview?: { period: string; rows: SessionAgendaItem[] };
@@ -115,15 +107,13 @@ function PatientPicker({ contacts }: { contacts: PatientListItem[] }) {
   );
 }
 
-function Editor({
-  item,
+function NewVisit({
   day,
   tz,
   close,
   done,
   duration,
 }: {
-  item?: SessionAgendaItem;
   day: string;
   tz: string;
   duration: number;
@@ -132,109 +122,34 @@ function Editor({
 }) {
   const token = useToken();
   const contacts = useResource(
-    useCallback(() => (item ? Promise.resolve([]) : patients.list(token)), [token, item]),
+    useCallback(() => patients.list(token), [token]),
     false,
   );
   const previousSeries = useRef<{ request: string; key: string } | null>(null);
-  const [action, choose] = useState<SessionAction | "create" | null>(item ? null : "create");
-  const { run, busy, notice, reset } = useSubmit();
-  const initialStart = item ? localTime(item.scheduledStartAt, tz) : day + "T09:00";
-  const initialEnd = item
-    ? localTime(item.scheduledEndAt, tz)
-    : localTime(new Date(Date.parse(toInstant(initialStart, tz)) + duration * 60000), tz);
-  const scheduling = action === "create" || action === "reschedule";
-  const history = useResource(
-    useCallback(
-      () => (item ? sessions.listSessionTimelineEvents(token, item.id) : Promise.resolve([])),
-      [item, token],
-    ),
-    false,
+  const { run, busy, notice } = useSubmit();
+  const initialStart = day + "T09:00";
+  const initialEnd = localTime(
+    new Date(Date.parse(toInstant(initialStart, tz)) + duration * 60000),
+    tz,
   );
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    if (!action) heading.current?.focus();
-  }, [action]);
-  if (!action && item) {
-    return (
-      <section className="co-config">
-        <header>
-          <h1 ref={heading} tabIndex={-1}>
-            {item.patientName}
-          </h1>
-          <button onClick={close}>
-            <Icon name="arrow-back-outline" /> Voltar à agenda
-          </button>
-        </header>
-        <div className="co-sheet">
-          <Review
-            rows={[
-              ["Horário", when(initialStart) + " – " + initialEnd.slice(11)],
-              ["Fuso", zoneName(tz)],
-              ["Modalidade", modes[item.locationMode]],
-              ["Situação", captions[item.status]],
-            ]}
-          />
-          {active(item) && (
-            <div className="co-visit-actions">
-              {item.status !== "confirmed" && (
-                <button onClick={() => choose("confirm")}>
-                  <Icon name="checkmark-outline" /> Confirmar
-                </button>
-              )}
-              <button onClick={() => choose("reschedule")}>
-                <Icon name="calendar-outline" /> Reagendar
-              </button>
-              {Date.parse(item.scheduledStartAt) <= Date.now() && (
-                <>
-                  <button onClick={() => choose("complete")}>
-                    <Icon name="person-outline" /> Registrar presença
-                  </button>
-                  <button onClick={() => choose("no_show")}>
-                    <Icon name="person-remove-outline" /> Registrar falta
-                  </button>
-                </>
-              )}
-              <button className="danger" onClick={() => choose("cancel")}>
-                <Icon name="close-circle-outline" /> Cancelar consulta
-              </button>
-            </div>
-          )}
-          <details>
-            <summary>Histórico administrativo</summary>
-            {history.error && <Failure message={history.error} again={history.retry} />}
-            {history.data?.map((entry) => (
-              <p key={entry.id}>
-                {when(localTime(entry.createdAt, tz))} ·{" "}
-                {eventLabels[entry.eventType] ?? "Registro atualizado"}
-              </p>
-            ))}
-            {history.data?.length === 0 && <p>Sem eventos registrados.</p>}
-          </details>
-        </div>
-      </section>
-    );
-  }
-  if (!action) return null;
   const steps: ComponentProps<typeof StepForm>["steps"] = [];
-  if (action === "create") {
-    steps.push({
-      title: "Selecione seu paciente",
-      help: "Escolha um contato ativo. Se a pessoa ainda não está na lista, faça o cadastro em Pacientes.",
-      body: (
-        <div className="co-input-stack">
-          {contacts.error && <Failure message={contacts.error} again={contacts.retry} />}
-          {!contacts.data && !contacts.error && <p role="status">Buscando pacientes…</p>}
-          {contacts.data?.length === 0 ? (
-            <Go path="/psicologo/pacientes">Cadastrar o primeiro paciente</Go>
-          ) : (
-            <PatientPicker contacts={contacts.data ?? []} />
-          )}
-        </div>
-      ),
-      validate: (form) =>
-        !new FormData(form).get("patient") ? "Escolha um paciente para continuar." : undefined,
-    });
-  }
+  steps.push({
+    title: "Selecione seu paciente",
+    help: "Escolha um contato ativo. Se a pessoa ainda não está na lista, faça o cadastro em Pacientes.",
+    body: (
+      <div className="co-input-stack">
+        {contacts.error && <Failure message={contacts.error} again={contacts.retry} />}
+        {!contacts.data && !contacts.error && <p role="status">Buscando pacientes…</p>}
+        {contacts.data?.length === 0 ? (
+          <Go path="/psicologo/pacientes">Cadastrar o primeiro paciente</Go>
+        ) : (
+          <PatientPicker contacts={contacts.data ?? []} />
+        )}
+      </div>
+    ),
+    validate: (form) =>
+      !new FormData(form).get("patient") ? "Escolha um paciente para continuar." : undefined,
+  });
   const checkTime = (form: HTMLFormElement, end = false) => {
     const values = new FormData(form);
     try {
@@ -245,182 +160,125 @@ function Editor({
       return "Confira a data e o horário. Evite a mudança de fuso.";
     }
   };
-  if (scheduling) {
-    steps.push(
-      {
-        title: item ? "Quando será a nova consulta?" : "Quando começa a consulta?",
-        help: "Use o horário do consultório, mesmo que seu aparelho esteja em outro fuso.",
-        body: (
-          <div className="co-input-stack">
-            {item && <p>Atual · {when(initialStart)}</p>}
-            <input
-              aria-label="Início"
-              type="datetime-local"
-              name="start"
-              required
-              defaultValue={initialStart}
-              onChange={(e) => {
-                const form = e.currentTarget.form!;
-                try {
-                  const iso = toInstant(e.currentTarget.value, tz);
-                  (form.elements.namedItem("end") as HTMLInputElement).value = localTime(
-                    new Date(Date.parse(iso) + duration * 60000),
-                    tz,
-                  );
-                } catch {
-                  // Native date inputs can emit an incomplete local time.
-                }
-              }}
-            />
-            <p>Horário de {zoneName(tz)}</p>
-          </div>
-        ),
-        validate: (form) => checkTime(form),
-      },
-      {
-        title: "Quando termina?",
-        help: "Ao mudar o início, sugiro o término com base na duração habitual do consultório. Você pode ajustá-lo aqui.",
-        body: (
-          <input
-            aria-label="Término"
-            type="datetime-local"
-            name="end"
-            required
-            defaultValue={initialEnd}
-          />
-        ),
-        validate: (form) => checkTime(form, true),
-      },
-    );
-  }
-  if (action === "create") {
-    steps.push(
-      {
-        title: "Como será o atendimento?",
-        help: "A modalidade aparece nos detalhes da consulta para o paciente.",
-        body: <Modality />,
-      },
-      {
-        title: "A consulta se repete?",
-        help: "A série mantém o mesmo dia da semana e horário. Se houver conflito, nenhuma das consultas será criada.",
-        body: (
-          <select aria-label="Repetição" name="count" defaultValue="1">
-            <option value="1">Somente esta consulta</option>
-            {Array.from({ length: 11 }, (_, i) => (
-              <option key={i} value={i + 2}>
-                {i + 2} consultas semanais
-              </option>
-            ))}
-          </select>
-        ),
-      },
-    );
-  }
-  if (action === "cancel") {
-    steps.push({
-      title: "Por que vai cancelar?",
-      help: "O motivo fica no histórico administrativo. Registre apenas o necessário.",
+  steps.push(
+    {
+      title: "Quando começa a consulta?",
+      help: "Use o horário do consultório, mesmo que seu aparelho esteja em outro fuso.",
       body: (
         <div className="co-input-stack">
-          <textarea name="reason" aria-label="Motivo administrativo" required maxLength={500} />
-          <p>Não inclua informações clínicas.</p>
+          <input
+            aria-label="Início"
+            type="datetime-local"
+            name="start"
+            required
+            defaultValue={initialStart}
+            onChange={(e) => {
+              const form = e.currentTarget.form!;
+              try {
+                const iso = toInstant(e.currentTarget.value, tz);
+                (form.elements.namedItem("end") as HTMLInputElement).value = localTime(
+                  new Date(Date.parse(iso) + duration * 60000),
+                  tz,
+                );
+              } catch {
+                // Native date inputs can emit an incomplete local time.
+              }
+            }}
+          />
+          <p>Horário de {zoneName(tz)}</p>
         </div>
       ),
-      validate: (form) =>
-        !String(new FormData(form).get("reason") ?? "").trim()
-          ? "Inclua um motivo administrativo."
-          : undefined,
-    });
-  }
-  const submitLabel = action === "create" ? "Agendar" : actions[action];
+      validate: (form) => checkTime(form),
+    },
+    {
+      title: "Quando termina?",
+      help: "Ao mudar o início, sugiro o término com base na duração habitual do consultório. Você pode ajustá-lo aqui.",
+      body: (
+        <input
+          aria-label="Término"
+          type="datetime-local"
+          name="end"
+          required
+          defaultValue={initialEnd}
+        />
+      ),
+      validate: (form) => checkTime(form, true),
+    },
+  );
+  steps.push(
+    {
+      title: "Como será o atendimento?",
+      help: "A modalidade aparece nos detalhes da consulta para o paciente.",
+      body: <Modality />,
+    },
+    {
+      title: "A consulta se repete?",
+      help: "A série mantém o mesmo dia da semana e horário. Se houver conflito, nenhuma das consultas será criada.",
+      body: (
+        <select aria-label="Repetição" name="count" defaultValue="1">
+          <option value="1">Somente esta consulta</option>
+          {Array.from({ length: 11 }, (_, i) => (
+            <option key={i} value={i + 2}>
+              {i + 2} consultas semanais
+            </option>
+          ))}
+        </select>
+      ),
+    },
+  );
   steps.push({
-    title: action === "create" ? "Confira a consulta" : "Confira a alteração",
+    title: "Confira a consulta",
     help: "Confira o nome, a data e o horário antes de salvar. A agenda do paciente acompanha as alterações.",
     body: (values: FormData) => {
-      const name =
-        item?.patientName ?? contacts.data?.find((p) => p.id === values.get("patient"))?.fullName;
+      const name = contacts.data?.find((p) => p.id === values.get("patient"))?.fullName;
       const rows: [string, ReactNode][] = [["Paciente", name]];
-      if (item)
-        rows.push([
-          scheduling ? "Antes" : "Horário",
-          when(initialStart) + " – " + initialEnd.slice(11),
-        ]);
-      if (scheduling) {
-        const start = String(values.get("start"));
-        const end = String(values.get("end"));
-        rows.push([item ? "Novo início" : "Início", when(start)], ["Término", when(end)]);
-        const count = Number(values.get("count"));
-        if (count > 1)
-          rows.push(
-            ["Série", count + " consultas semanais, incluindo a primeira"],
-            ["Última consulta", when(move(start.slice(0, 10), 7 * (count - 1)) + start.slice(10))],
-          );
-      }
+      const start = String(values.get("start"));
+      const end = String(values.get("end"));
+      rows.push(["Início", when(start)], ["Término", when(end)]);
+      const count = Number(values.get("count"));
+      if (count > 1)
+        rows.push(
+          ["Série", count + " consultas semanais, incluindo a primeira"],
+          ["Última consulta", when(move(start.slice(0, 10), 7 * (count - 1)) + start.slice(10))],
+        );
       rows.push(
         ["Fuso", zoneName(tz)],
-        ["Modalidade", modes[item?.locationMode ?? (values.get("mode") as SessionLocationMode)]],
+        ["Modalidade", modes[values.get("mode") as SessionLocationMode]],
       );
-      if (item) rows.push(["Ação", submitLabel]);
-      if (action === "cancel") rows.push(["Motivo", String(values.get("reason")).trim()]);
-      return (
-        <div className="co-input-stack">
-          <Review rows={rows} />
-          {action === "cancel" && <p className="co-warning">O horário será liberado na agenda.</p>}
-          {(action === "complete" || action === "no_show") && (
-            <p className="co-warning">Este registro encerra a consulta.</p>
-          )}
-        </div>
-      );
+      return <Review rows={rows} />;
     },
   });
   return (
     <StepForm
       steps={steps}
-      key={action}
       busy={busy}
       notice={notice}
-      submitLabel={submitLabel}
-      onClose={() => {
-        reset();
-        if (item) choose(null);
-        else close();
-      }}
+      submitLabel="Agendar"
+      onClose={close}
       onSubmit={(e) => {
         e.preventDefault();
         const fields = new FormData(e.currentTarget);
         void run(async () => {
-          const from = scheduling ? toInstant(String(fields.get("start")), tz) : undefined;
-          const to = scheduling ? toInstant(String(fields.get("end")), tz) : undefined;
-          if (action === "create") {
-            const single = {
-              patientId: String(fields.get("patient")),
-              scheduledStartAt: from!,
-              scheduledEndAt: to!,
-              locationMode: fields.get("mode") as SessionLocationMode,
+          const single = {
+            patientId: String(fields.get("patient")),
+            scheduledStartAt: toInstant(String(fields.get("start")), tz),
+            scheduledEndAt: toInstant(String(fields.get("end")), tz),
+            locationMode: fields.get("mode") as SessionLocationMode,
+          };
+          const count = Number(fields.get("count"));
+          if (count === 1) await sessions.createSession(token, single);
+          else {
+            const series = {
+              patient_id: single.patientId,
+              scheduled_start_at: single.scheduledStartAt,
+              scheduled_end_at: single.scheduledEndAt,
+              location_mode: single.locationMode,
+              count,
             };
-            const count = Number(fields.get("count"));
-            if (count === 1) await sessions.createSession(token, single);
-            else {
-              const series = {
-                patient_id: single.patientId,
-                scheduled_start_at: single.scheduledStartAt,
-                scheduled_end_at: single.scheduledEndAt,
-                location_mode: single.locationMode,
-                count,
-              };
-              const request = JSON.stringify(series);
-              if (previousSeries.current?.request !== request)
-                previousSeries.current = { request, key: crypto.randomUUID() };
-              await officeApi(token).series(series, previousSeries.current.key);
-            }
-          } else if (item) {
-            await sessions.applySessionAction(token, item.id, {
-              action,
-              expectedUpdatedAt: item.updatedAt,
-              scheduledStartAt: from,
-              scheduledEndAt: to,
-              reason: fields.get("reason")?.toString().trim(),
-            });
+            const request = JSON.stringify(series);
+            if (previousSeries.current?.request !== request)
+              previousSeries.current = { request, key: crypto.randomUUID() };
+            await officeApi(token).series(series, previousSeries.current.key);
           }
           done();
         });
@@ -428,17 +286,6 @@ function Editor({
     />
   );
 }
-const eventLabels: Record<string, string> = {
-  session_created: "Agendamento",
-  session_confirmed: "Confirmação",
-  session_confirmed_by_psychologist: "Confirmação pela profissional",
-  session_confirmed_by_patient: "Confirmação pelo paciente",
-  session_rescheduled: "Reagendamento",
-  session_canceled: "Cancelamento",
-  session_completed: "Atendimento realizado",
-  session_no_show: "Falta",
-};
-
 function CalendarGrid({
   day,
   select,
@@ -612,6 +459,7 @@ function Agenda({
   }, [day, view, tz, snapshot, overview]);
   const [edit, setEdit] = useState<SessionAgendaItem | "new" | null>(null);
   const [saved, setSaved] = useState(false);
+  const { busy, run, notice, reset } = useSubmit();
   const owner = useAuthStore((s) => s.profile?.userId);
   const [target, setTarget] = useState<string | null>(null);
   const [targetError, setTargetError] = useState("");
@@ -658,11 +506,35 @@ function Agenda({
   }, [saved]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
+  const list = useRef<HTMLDivElement>(null);
+  const [segment, setSegment] = useState<Segment | null>(null);
+  const [privateNames, hide] = useState(snapshot.privateNames ?? false);
+  const displayName = (name: string) => (privateNames ? "Paciente" : name);
   useEffect(() => {
-    const update = () => setToday(localTime(new Date(), tz).slice(0, 10));
-    update();
-    const timer = setInterval(update, 60000);
-    return () => clearInterval(timer);
+    let timer: number | undefined;
+    function sync() {
+      clearTimeout(timer);
+      if (document.hidden) return;
+      const now = new Date();
+      const local = localTime(now, tz);
+      setToday(local.slice(0, 10));
+      // Also resync on visibility change, including a PWA resumed after midnight.
+      const nextDay = move(local.slice(0, 10), 1);
+      try {
+        timer = window.setTimeout(
+          sync,
+          Date.parse(toInstant(nextDay + "T00:00", tz)) - now.getTime() + 1000,
+        );
+      } catch {
+        timer = window.setTimeout(sync, 3600000);
+      }
+    }
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", sync);
+    };
   }, [tz]);
   const range = agendaPeriod(day, view);
   const referenceDate = range?.referenceDate;
@@ -678,7 +550,7 @@ function Agenda({
       : [];
     return { rows, period };
   }, [token, period, rangeView, referenceDate, tz]);
-  const { data, error, retry } = useResource(load);
+  const { data, error, retry, update } = useResource(load);
   const slot = overview ? "overview" : "calendar";
   useEffect(() => {
     if (data?.period === period && rangeView) snapshot[slot] = data;
@@ -693,11 +565,16 @@ function Agenda({
   const entries = all.filter(
     (s) => view === "month" || (view === "week" ? week.has(dayOf(s)) : dayOf(s) === day),
   );
-  const filtered = entries.filter(
-    (s) =>
-      s.patientName.toLocaleLowerCase("pt-BR").includes(search.trim().toLocaleLowerCase("pt-BR")) &&
-      (!status || s.status === status),
-  );
+  const groups = appointmentsByStatus(entries);
+  const filtered = segment
+    ? groups[segment]
+    : entries.filter(
+        (s) =>
+          s.patientName
+            .toLocaleLowerCase("pt-BR")
+            .includes(search.trim().toLocaleLowerCase("pt-BR")) &&
+          (!status || s.status === status),
+      );
   const selected =
     view === "year"
       ? day.slice(0, 4)
@@ -711,15 +588,22 @@ function Agenda({
               month: "long",
             });
   const upcoming = all.find((s) => active(s) && Date.parse(s.scheduledStartAt) >= Date.now());
-  const navigate = (date: string) => {
-    setDay(date);
-    setSaved(false);
+  const navigate = (date: string, nextView: CalendarView = view) => {
+    transitionContent(() => {
+      setDay(date);
+      setView(nextView);
+      setSegment(null);
+      setSaved(false);
+    }, list.current);
+  };
+  const toggleNames = () => {
+    snapshot.privateNames = !privateNames;
+    hide(!privateNames);
   };
   if (target) return <p role="status">Buscando a consulta…</p>;
-  if (edit)
+  if (edit === "new")
     return (
-      <Editor
-        item={edit === "new" ? undefined : edit}
+      <NewVisit
         day={day}
         tz={tz}
         duration={duration}
@@ -734,6 +618,32 @@ function Agenda({
         }}
       />
     );
+  const current = edit && (all.find((s) => s.id === edit.id) ?? edit);
+  function open(item: SessionAgendaItem) {
+    setSaved(false);
+    reset();
+    setEdit(item);
+  }
+
+  function save(payload: SessionActionPayload) {
+    if (!current) return;
+    void run(async () => {
+      try {
+        const result = await sessions.applySessionAction(token, current.id, payload);
+        if (authStore.getState().tokens?.accessToken !== token) return;
+        for (const key of ["calendar", "overview"] as const) {
+          const page = snapshot[key];
+          if (page) snapshot[key] = applyVisit(page, result);
+        }
+        update((latest) => latest && applyVisit(latest, result));
+        setEdit(null);
+        setSaved(true);
+      } finally {
+        retry();
+      }
+    });
+  }
+
   return (
     <section className={overview ? "co-home" : "co-planner"}>
       <header>
@@ -754,50 +664,53 @@ function Agenda({
                   ".",
                   "",
                 )
-              : tz.replace("America/", "").replaceAll("_", " ")}
+              : zoneName(tz)}
           </p>
         </div>
-        <button
-          className="co-primary"
-          onClick={() => {
-            setEdit("new");
-            setSaved(false);
-          }}
-        >
-          <Icon name="add-outline" size={22} />
-          Nova consulta
-        </button>
+        <span className="cal-tools">
+          {!overview && (
+            <button
+              className="co-quiet"
+              aria-pressed={privateNames}
+              aria-label={privateNames ? "Mostrar nomes" : "Ocultar nomes"}
+              onClick={toggleNames}
+            >
+              <Icon name={privateNames ? "eye-off-outline" : "eye-outline"} size={18} />
+            </button>
+          )}
+          <button
+            className="co-primary"
+            onClick={() => {
+              setEdit("new");
+              setSaved(false);
+            }}
+          >
+            <Icon name="add-outline" size={22} />
+            Nova consulta
+          </button>
+        </span>
       </header>
       {targetError && <Failure message={targetError} />}
-      {saved && (
-        <p className="co-success" role="status">
-          Agenda atualizada.
-        </p>
-      )}
+      <Presence show={saved}>
+        {saved && (
+          <p className="co-success cal-success" role="status">
+            <Icon name="checkmark-circle-outline" size={18} />
+            Agenda atualizada.
+          </p>
+        )}
+      </Presence>
       {error && <Failure message={error} again={retry} />}
 
-      {overview && ready && (
-        <div className="co-metrics">
-          <div>
-            <Icon name="calendar-outline" />
-            <span>Consultas</span>
-            <strong>
-              {entries.filter((s) => !["canceled", "no_show"].includes(s.status)).length}
-            </strong>
-          </div>
-          <div>
-            <Icon name="checkmark-circle-outline" />
-            <span>Confirmadas</span>
-            <strong>{entries.filter((s) => s.status === "confirmed").length}</strong>
-          </div>
-          <div>
-            <Icon name="time-outline" />
-            <span>Pendentes</span>
-            <strong>
-              {entries.filter((s) => ["rescheduled", "scheduled"].includes(s.status)).length}
-            </strong>
-          </div>
-        </div>
+      {overview && (
+        <Indicators
+          loading={!ready}
+          groups={groups}
+          tz={tz}
+          paused={!!current}
+          selected={segment}
+          select={setSegment}
+          privateNames={privateNames}
+        />
       )}
       {overview && (
         <div className="co-care">
@@ -805,18 +718,18 @@ function Agenda({
             <Icon name="file-tray-outline" />
             Triagens
           </Go>
-          <Go path="/psicologo/atividades">
-            <Icon name="albums-outline" />
-            Atividades
-          </Go>
+          <button className="co-quiet" aria-pressed={privateNames} onClick={toggleNames}>
+            <Icon name={privateNames ? "eye-off-outline" : "eye-outline"} size={18} />
+            {privateNames ? "Mostrar nomes" : "Ocultar nomes"}
+          </button>
         </div>
       )}
       <div className={overview ? "co-split" : ""}>
-        <div className="co-sheet">
+        <div className="co-sheet" ref={list}>
           {!overview && (
             <div className="cal-switch" role="group" aria-label="Período">
               {(Object.keys(viewLabels) as CalendarView[]).map((v) => (
-                <button key={v} onClick={() => setView(v)} aria-pressed={view === v}>
+                <button key={v} onClick={() => navigate(day, v)} aria-pressed={view === v}>
                   {viewLabels[v]}
                 </button>
               ))}
@@ -872,8 +785,7 @@ function Agenda({
               day={day}
               today={today}
               select={(date) => {
-                navigate(date);
-                setView("month");
+                navigate(date, "month");
               }}
             />
           )}
@@ -886,8 +798,7 @@ function Agenda({
                   tz={tz}
                   sessions={filtered}
                   select={(date) => {
-                    navigate(date);
-                    setView("day");
+                    navigate(date, "day");
                   }}
                 />
               )}
@@ -914,6 +825,16 @@ function Agenda({
               </div>
             </>
           )}
+          {segment && (
+            <div className="mi-filter">
+              <span role="status">
+                {segment} · {filtered.length}
+              </span>
+              <button className="co-quiet" onClick={() => setSegment(null)}>
+                Ver todas <Icon name="close-outline" size={16} />
+              </button>
+            </div>
+          )}
           {view !== "year" && ready && !filtered.length && (
             <div className="co-empty">
               <Icon name="calendar-clear-outline" size={32} />
@@ -932,26 +853,29 @@ function Agenda({
                 {view !== "day" && (!index || dayOf(filtered[index - 1]) !== dayOf(s)) && (
                   <strong className="co-subtitle">{dateLabel(dayOf(s))}</strong>
                 )}
-                <button
-                  className="co-event"
-                  onClick={() => {
-                    setEdit(s);
-                    setSaved(false);
-                  }}
-                >
+                <button className="co-event" aria-haspopup="dialog" onClick={() => open(s)}>
                   <span className="co-time">
                     {start.slice(11)}
                     <span>{end.slice(11)}</span>
                   </span>
                   <span className="co-name">
-                    {s.patientName}
+                    {displayName(s.patientName)}
                     <span>
                       <Icon
                         name={s.locationMode === "online" ? "videocam-outline" : "location-outline"}
                         size={16}
                       />
                       {modes[s.locationMode]}
+                      {(s.hasPatientObservation || s.absenceJustifiedAt) && (
+                        <span className="vs-hint">
+                          <Icon name="chatbubble-outline" size={15} />
+                          <span className="co-sr">Mensagem do paciente</span>
+                        </span>
+                      )}
                     </span>
+                    {s.patientResponse === "declined" && (
+                      <span className="vs-declined">Paciente recusou</span>
+                    )}
                   </span>
                   <span className={"co-chip " + s.status}>{captions[s.status]}</span>
                   <Icon name="chevron-forward" size={17} />
@@ -959,27 +883,22 @@ function Agenda({
               </div>
             );
           })}
-          <footer>
-            {overview ? (
+          {overview && (
+            <footer>
               <Go path="/psicologo/agenda">
                 Ver agenda completa
                 <Icon name="arrow-forward" />
               </Go>
-            ) : (
-              <Go path="/psicologo/agenda?modo=original">
-                Agenda com atividades
-                <Icon name="arrow-forward" />
-              </Go>
-            )}
-          </footer>
+            </footer>
+          )}
         </div>
         {overview && (
           <div className="co-aside">
             <CalendarGrid day={day} select={navigate} sessions={all} tz={tz} />
             {upcoming && (
-              <button className="co-next" onClick={() => setEdit(upcoming)}>
+              <button className="co-next" aria-haspopup="dialog" onClick={() => open(upcoming)}>
                 <small>Próxima neste mês</small>
-                <strong>{upcoming.patientName}</strong>
+                <strong>{displayName(upcoming.patientName)}</strong>
                 <span>
                   {dateLabel(dayOf(upcoming), { day: "numeric", month: "long" })} ·{" "}
                   {localTime(upcoming.scheduledStartAt, tz).slice(11)}
@@ -993,6 +912,22 @@ function Agenda({
           </div>
         )}
       </div>
+      <Presence show={!!current} mode="panel">
+        {current && (
+          <Dialog title={current.patientName} busy={busy} close={() => setEdit(null)}>
+            <Visit
+              key={current.id}
+              item={current}
+              tz={tz}
+              duration={duration}
+              busy={busy}
+              save={save}
+              clear={reset}
+            />
+            {notice}
+          </Dialog>
+        )}
+      </Presence>
     </section>
   );
 }

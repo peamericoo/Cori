@@ -4,7 +4,6 @@ export { AgendaHeaderActions } from "./AgendaHeaderActions";
 export type {
   AgendaAssignFlowStatus,
   AgendaAssignMode,
-  AssignActivityDraft,
   AssignFormDraft,
   AssignSessionDraft,
 } from "./AgendaAssignSheet.types";

@@ -1,6 +1,6 @@
 /* eslint-disable react/prop-types */
 
-import { Ionicons } from "@expo/vector-icons";
+import { Icon } from "../../../../shared/ui/Icon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
@@ -20,17 +20,14 @@ import type { PatientListItem } from "../../../patients/api/types";
 import { agendaModalContract } from "./agendaModalContract";
 import type {
   AgendaAssignMode,
-  AgendaAssignResult,
   AgendaAssignSheetProps,
-  AssignActivityDraft,
   AssignFormDraft,
   AssignSessionDraft,
 } from "./AgendaAssignSheet.types";
 
 type RootFlow = "root" | "session" | "unified";
 type SessionStep = "patient" | "datetime" | "confirm" | "result";
-type UnifiedStep = "kind" | "patient" | "send" | "due" | "note" | "confirm" | "result";
-type UnifiedKind = "activity" | "form" | "both";
+type UnifiedStep = "patient" | "send" | "note" | "confirm" | "result";
 type LocalResultStatus = "idle" | "loading" | "success" | "error";
 
 interface SessionErrors {
@@ -41,19 +38,15 @@ interface SessionErrors {
 }
 
 interface UnifiedErrors {
-  kind?: string;
   patientId?: string;
   scheduledDateKey?: string;
   scheduledTime?: string;
-  dueDateKey?: string;
-  dueTime?: string;
-  activityTemplate?: string;
   formTemplate?: string;
 }
 
 const SESSION_STEPS: SessionStep[] = ["patient", "datetime", "confirm"];
 const web = Platform?.OS === "web";
-const UNIFIED_STEPS: UnifiedStep[] = [...(web ? [] : ["kind" as const]), "patient", "send", "due", "note", "confirm"];
+const UNIFIED_STEPS: UnifiedStep[] = ["patient", "send", "note", "confirm"];
 
 function isDateKeyValid(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -127,14 +120,6 @@ function patientSummary(patient: PatientListItem): string {
   return "Perfil pronto para atribuicao.";
 }
 
-function shouldHandleActivity(kind: UnifiedKind): boolean {
-  return kind === "activity" || kind === "both";
-}
-
-function shouldHandleForm(kind: UnifiedKind): boolean {
-  return kind === "form" || kind === "both";
-}
-
 function StepTag({ value }: { value: string }) {
   return (
     <View style={styles.stepTag}>
@@ -193,7 +178,7 @@ function LocalResultPanel({
       ]}
     >
       <View style={styles.resultIconWrap}>
-        <Ionicons
+        <Icon
           name={loading ? "time-outline" : success ? "checkmark-circle" : "alert-circle"}
           size={40}
           color={loading ? "#0369A1" : success ? "#0F766E" : "#B42318"}
@@ -243,7 +228,7 @@ function PatientCards({
               <Text style={styles.patientMeta}>Idade: nao informada</Text>
               <Text style={styles.patientMeta}>{patientSummary(patient)}</Text>
             </View>
-            {active ? <Ionicons name="checkmark-circle" size={20} color="#0F766E" /> : null}
+            {active ? <Icon name="checkmark-circle" size={20} color="#0F766E" /> : null}
           </Pressable>
         );
       })}
@@ -258,56 +243,24 @@ function FieldError({ message }: { message?: string }) {
   return <Text style={styles.fieldErrorText}>{message}</Text>;
 }
 
-function unifiedKindLabel(kind: UnifiedKind): string {
-  if (kind === "activity") {
-    return "Apenas atividade";
-  }
-  if (kind === "form") {
-    return "Apenas formulario";
-  }
-  return "Atividade e formulario";
-}
-
 function submitLabel(mode: AgendaAssignMode, loading: boolean): string {
   if (mode === "session") {
     return loading ? "Atribuindo sessao..." : "Confirmar sessao";
   }
-  if (mode === "activity") {
-    return loading ? "Atribuindo atividade..." : "Confirmar atribuicao";
-  }
   return loading ? "Atribuindo formulario..." : "Confirmar atribuicao";
-}
-
-function mergeResult(first: AgendaAssignResult, second: AgendaAssignResult | null): AgendaAssignResult {
-  if (!first.ok) {
-    return first;
-  }
-  if (second === null) {
-    return first;
-  }
-  if (!second.ok) {
-    return second;
-  }
-  return {
-    ok: true,
-    message: `${first.message} ${second.message}`,
-  };
 }
 
 export function AgendaAssignSheet({
   visible,
   selectedDateKey,
   patients,
-  activityTemplates,
   formTemplates,
   loadingTemplates,
   flowStatusByMode,
   errorMessageByMode,
   onClose,
   onAssignSession,
-  onAssignActivity,
   onAssignForm,
-  onOpenActivitiesTemplates,
   onOpenFormTemplates,
 }: AgendaAssignSheetProps) {
   const [mounted, setMounted] = useState(visible);
@@ -317,8 +270,7 @@ export function AgendaAssignSheet({
 
   const [flow, setFlow] = useState<RootFlow>("root");
   const [sessionStep, setSessionStep] = useState<SessionStep>("patient");
-  const [unifiedStep, setUnifiedStep] = useState<UnifiedStep>("kind");
-  const [unifiedKind, setUnifiedKind] = useState<UnifiedKind>("activity");
+  const [unifiedStep, setUnifiedStep] = useState<UnifiedStep>("patient");
 
   const [sessionDraft, setSessionDraft] = useState<AssignSessionDraft>({
     patientId: "",
@@ -326,18 +278,6 @@ export function AgendaAssignSheet({
     startTime: "08:00",
     endTime: "08:50",
     notes: "",
-  });
-
-  const [activityDraft, setActivityDraft] = useState<AssignActivityDraft>({
-    templateId: "",
-    patientId: "",
-    sendMode: "immediate",
-    scheduledDateKey: selectedDateKey,
-    scheduledTime: "08:00",
-    dueDateKey: selectedDateKey,
-    dueTime: "18:00",
-    skipDueDate: false,
-    additionalNote: "",
   });
 
   const [formDraft, setFormDraft] = useState<AssignFormDraft>({
@@ -410,13 +350,11 @@ export function AgendaAssignSheet({
     }
 
     const initialPatientId = patients[0]?.id ?? "";
-    const initialActivityTemplateId = activityTemplates[0]?.id ?? "";
     const initialFormTemplateId = formTemplates[0]?.id ?? "";
 
     setFlow("root");
     setSessionStep("patient");
-    setUnifiedStep("kind");
-    setUnifiedKind("activity");
+    setUnifiedStep("patient");
 
     setSessionDraft({
       patientId: initialPatientId,
@@ -424,18 +362,6 @@ export function AgendaAssignSheet({
       startTime: "08:00",
       endTime: "08:50",
       notes: "",
-    });
-
-    setActivityDraft({
-      templateId: initialActivityTemplateId,
-      patientId: initialPatientId,
-      sendMode: "immediate",
-      scheduledDateKey: selectedDateKey,
-      scheduledTime: "08:00",
-      dueDateKey: selectedDateKey,
-      dueTime: "18:00",
-      skipDueDate: false,
-      additionalNote: "",
     });
 
     setFormDraft({
@@ -455,12 +381,7 @@ export function AgendaAssignSheet({
     setActiveSubmitMode("session");
     setPatientSearchText("");
     resultMotion.setValue(0);
-  }, [activityTemplates, formTemplates, patients, resultMotion, selectedDateKey, visible]);
-
-  const selectedActivityTemplate = useMemo(
-    () => activityTemplates.find((item) => item.id === activityDraft.templateId) ?? null,
-    [activityDraft.templateId, activityTemplates],
-  );
+  }, [formTemplates, patients, resultMotion, selectedDateKey, visible]);
 
   const selectedFormTemplate = useMemo(
     () => formTemplates.find((item) => item.id === formDraft.templateId) ?? null,
@@ -475,11 +396,7 @@ export function AgendaAssignSheet({
   const backendErrorMessage =
     flow === "session"
       ? errorMessageByMode.session ?? null
-      : unifiedKind === "activity"
-        ? errorMessageByMode.activity ?? null
-        : unifiedKind === "form"
-          ? errorMessageByMode.form ?? null
-          : errorMessageByMode.activity ?? errorMessageByMode.form ?? null;
+: errorMessageByMode.form ?? null;
 
   const currentStepKey = useMemo(() => {
     if (flow === "root") {
@@ -551,23 +468,19 @@ export function AgendaAssignSheet({
   }, []);
 
   const handleSelectPatientForUnified = useCallback((patientId: string) => {
-    setActivityDraft((current) => ({ ...current, patientId }));
     setFormDraft((current) => ({ ...current, patientId }));
     setUnifiedErrors((current) => ({ ...current, patientId: undefined }));
   }, []);
 
   const handleSendModeChange = useCallback((nextMode: "immediate" | "scheduled") => {
-    setActivityDraft((current) => ({ ...current, sendMode: nextMode }));
     setFormDraft((current) => ({ ...current, sendMode: nextMode }));
   }, []);
 
   const handleScheduledDateChange = useCallback((value: string) => {
-    setActivityDraft((current) => ({ ...current, scheduledDateKey: value }));
     setFormDraft((current) => ({ ...current, scheduledDateKey: value }));
   }, []);
 
   const handleScheduledTimeChange = useCallback((value: string) => {
-    setActivityDraft((current) => ({ ...current, scheduledTime: value }));
     setFormDraft((current) => ({ ...current, scheduledTime: value }));
   }, []);
 
@@ -611,67 +524,39 @@ export function AgendaAssignSheet({
     (step: UnifiedStep): boolean => {
       const nextErrors: UnifiedErrors = {};
 
-      if (step === "kind") {
-        if (!["activity", "form", "both"].includes(unifiedKind)) {
-          nextErrors.kind = "Selecione o tipo de atribuicao.";
-        }
-      }
-
       if (step === "patient") {
-        if (activityDraft.patientId.length === 0) {
+        if (formDraft.patientId.length === 0) {
           nextErrors.patientId = "Selecione um paciente para continuar.";
         }
       }
 
-      if (step === "send" && activityDraft.sendMode === "scheduled") {
-        if (!isDateKeyValid(activityDraft.scheduledDateKey)) {
+      if (step === "send" && formDraft.sendMode === "scheduled") {
+        if (!isDateKeyValid(formDraft.scheduledDateKey)) {
           nextErrors.scheduledDateKey = "Data invalida para agendamento.";
         }
-        if (!isTimeValid(activityDraft.scheduledTime)) {
+        if (!isTimeValid(formDraft.scheduledTime)) {
           nextErrors.scheduledTime = "Hora invalida para agendamento.";
         }
-        const scheduled = toLocalDate(activityDraft.scheduledDateKey, activityDraft.scheduledTime);
+        const scheduled = toLocalDate(formDraft.scheduledDateKey, formDraft.scheduledTime);
         if (scheduled === null || scheduled.getTime() <= Date.now()) {
           nextErrors.scheduledTime = "O envio agendado precisa estar no futuro.";
         }
       }
 
-      if (step === "due" && shouldHandleActivity(unifiedKind) && !activityDraft.skipDueDate) {
-        if (!isDateKeyValid(activityDraft.dueDateKey)) {
-          nextErrors.dueDateKey = "Data invalida para prazo.";
-        }
-        if (!isTimeValid(activityDraft.dueTime)) {
-          nextErrors.dueTime = "Hora invalida para prazo.";
-        }
-      }
-
       if (step === "note") {
-        if (shouldHandleActivity(unifiedKind)) {
-          if (activityTemplates.length === 0) {
-            nextErrors.activityTemplate = "Crie ao menos um template de atividade antes de atribuir.";
-          } else if (activityDraft.templateId.length === 0) {
-            nextErrors.activityTemplate = "Selecione um template de atividade.";
-          }
-        }
-
-        if (shouldHandleForm(unifiedKind)) {
           if (formTemplates.length === 0) {
             nextErrors.formTemplate = "Crie ao menos um template de formulario antes de atribuir.";
           } else if (formDraft.templateId.length === 0) {
             nextErrors.formTemplate = "Selecione um template de formulario.";
           }
-        }
       }
 
       setUnifiedErrors(nextErrors);
       return Object.keys(nextErrors).length === 0;
     },
     [
-      activityDraft,
-      activityTemplates.length,
-      formDraft.templateId,
+      formDraft,
       formTemplates.length,
-      unifiedKind,
     ],
   );
 
@@ -711,39 +596,17 @@ export function AgendaAssignSheet({
       return;
     }
 
-    const note = activityDraft.additionalNote.trim();
+    const note = formDraft.additionalNote.trim();
 
-    setActiveSubmitMode(shouldHandleActivity(unifiedKind) ? "activity" : "form");
+setActiveSubmitMode("form");
     setUnifiedResult({
       status: "loading",
       title: "Processando atribuicao",
-      message:
-        unifiedKind === "both"
-          ? "Atribuindo atividade e formulario para o paciente selecionado."
-          : "Atribuindo item para o paciente selecionado.",
+message:"Enviando o formulário.",
     });
     setUnifiedStep("result");
 
-    let activityResult: AgendaAssignResult | null = null;
-    let formResult: AgendaAssignResult | null = null;
-
-    if (shouldHandleActivity(unifiedKind)) {
-      activityResult = await onAssignActivity({
-        ...activityDraft,
-        additionalNote: note,
-      });
-      if (!activityResult.ok) {
-        setUnifiedResult({
-          status: "error",
-          title: "Falha ao atribuir atividade",
-          message: activityResult.message,
-        });
-        return;
-      }
-    }
-
-    if (shouldHandleForm(unifiedKind)) {
-      formResult = await onAssignForm({
+      const formResult = await onAssignForm({
         ...formDraft,
         additionalNote: note,
       });
@@ -755,27 +618,14 @@ export function AgendaAssignSheet({
         });
         return;
       }
-    }
-
-    const merged =
-      activityResult !== null
-        ? mergeResult(
-            activityResult,
-            shouldHandleForm(unifiedKind) ? (formResult ?? { ok: true, message: "" }) : null,
-          )
-        : formResult ?? { ok: true, message: "Atribuicao concluida." };
-
     setUnifiedResult({
       status: "success",
       title: "Atribuicao concluida",
-      message: merged.message,
+      message: formResult.message,
     });
   }, [
-    activityDraft,
     formDraft,
-    onAssignActivity,
     onAssignForm,
-    unifiedKind,
     validateUnifiedStep,
   ]);
 
@@ -809,26 +659,17 @@ export function AgendaAssignSheet({
       return;
     }
 
-    if (unifiedStep === "kind") {
+    if (unifiedStep === "patient") {
       setFlow("root");
       resetErrorsForFlow();
-      return;
-    }
-    if (unifiedStep === "patient") {
-      if (web) setFlow("root");
-      else setUnifiedStep("kind");
       return;
     }
     if (unifiedStep === "send") {
       setUnifiedStep("patient");
       return;
     }
-    if (unifiedStep === "due") {
-      setUnifiedStep("send");
-      return;
-    }
     if (unifiedStep === "note") {
-      setUnifiedStep("due");
+      setUnifiedStep("send");
       return;
     }
     if (unifiedStep === "confirm") {
@@ -886,13 +727,6 @@ export function AgendaAssignSheet({
       return;
     }
 
-    if (unifiedStep === "kind") {
-      if (!validateUnifiedStep("kind")) {
-        return;
-      }
-      setUnifiedStep("patient");
-      return;
-    }
     if (unifiedStep === "patient") {
       if (!validateUnifiedStep("patient")) {
         return;
@@ -902,13 +736,6 @@ export function AgendaAssignSheet({
     }
     if (unifiedStep === "send") {
       if (!validateUnifiedStep("send")) {
-        return;
-      }
-      setUnifiedStep("due");
-      return;
-    }
-    if (unifiedStep === "due") {
-      if (!validateUnifiedStep("due")) {
         return;
       }
       setUnifiedStep("note");
@@ -985,15 +812,7 @@ export function AgendaAssignSheet({
     }
 
     if (unifiedStep === "confirm") {
-      if (unifiedKind === "activity") {
-        return submitLabel("activity", loadingCurrentMode || unifiedResult.status === "loading");
-      }
-      if (unifiedKind === "form") {
         return submitLabel("form", loadingCurrentMode || unifiedResult.status === "loading");
-      }
-      return loadingCurrentMode || unifiedResult.status === "loading"
-        ? "Atribuindo atividade e formulario..."
-        : "Confirmar atribuicao";
     }
 
     if (unifiedStep === "result") {
@@ -1006,7 +825,6 @@ export function AgendaAssignSheet({
     loadingCurrentMode,
     sessionResult.status,
     sessionStep,
-    unifiedKind,
     unifiedResult.status,
     unifiedStep,
   ]);
@@ -1069,7 +887,7 @@ export function AgendaAssignSheet({
               onPress={onClose}
               style={styles.modalCloseButton}
             >
-              <Ionicons name="close-outline" size={18} color="#344054" />
+              <Icon name="close-outline" size={18} color="#344054" />
             </Pressable>
           </View>
 
@@ -1078,7 +896,7 @@ export function AgendaAssignSheet({
               {stepLabel ? <StepTag value={`Etapa ${stepLabel}`} /> : <View style={styles.stepTagPlaceholder} />}
               {showPatientSearch ? (
                 <View style={styles.patientSearchWrap}>
-                  <Ionicons name="search-outline" size={14} color="#667085" />
+                  <Icon name="search-outline" size={14} color="#667085" />
                   <TextInput
                     value={patientSearchText}
                     onChangeText={setPatientSearchText}
@@ -1136,7 +954,7 @@ export function AgendaAssignSheet({
                     style={styles.flowCard}
                   >
                     <View style={styles.flowCardIconWrap}>
-                      <Ionicons name="calendar-outline" size={18} color="#0369A1" />
+                      <Icon name="calendar-outline" size={18} color="#0369A1" />
                     </View>
                     <View style={styles.flowCardBody}>
                       <Text style={styles.flowCardTitle}>Atribuir sessao</Text>
@@ -1146,26 +964,26 @@ export function AgendaAssignSheet({
                     </View>
                   </Pressable>
 
-                  <Pressable
+{!web && <Pressable
                     accessibilityRole="button"
                     onPress={() => {
                       setFlow("unified");
-                      setUnifiedStep(web ? "patient" : "kind");
+setUnifiedStep("patient");
                       setUnifiedResult({ status: "idle", title: "", message: null });
                       resetErrorsForFlow();
                     }}
                     style={styles.flowCard}
                   >
                     <View style={styles.flowCardIconWrap}>
-                      <Ionicons name="layers-outline" size={18} color="#7C3AED" />
+                      <Icon name="layers-outline" size={18} color="#7C3AED" />
                     </View>
                     <View style={styles.flowCardBody}>
-                      <Text style={styles.flowCardTitle}>{web ? "Atribuir atividade" : "Atribuição unificada"}</Text>
+<Text style={styles.flowCardTitle}>Enviar formulário</Text>
                       <Text style={styles.flowCardText}>
-                        {web ? "Escolha o paciente e uma atividade." : "Atividade, formulário ou os dois."}
+Escolha o paciente e o formulário.
                       </Text>
                     </View>
-                  </Pressable>
+</Pressable>}
                 </>
               ) : null}
 
@@ -1273,50 +1091,12 @@ export function AgendaAssignSheet({
                 />
               ) : null}
 
-              {flow === "unified" && unifiedStep === "kind" ? (
-                <View style={styles.modalSection}>
-                  <Text style={styles.stepTitle}>
-                    Deseja atribuir uma atividade, um formulario ou os dois?
-                  </Text>
-                  <Text style={styles.stepDescription}>
-                    O fluxo segue padrao unico do inicio ao fim, sem menus empilhados.
-                  </Text>
-                  <View style={styles.modeRow}>
-                    {([
-                      ["activity", "Atividade"],
-                      ["form", "Formulario"],
-                      ["both", "Os dois"],
-                    ] as const).map(([value, label]) => (
-                      <Pressable
-                        key={value}
-                        accessibilityRole="button"
-                        onPress={() => setUnifiedKind(value)}
-                        style={[styles.modeButton, unifiedKind === value ? styles.modeButtonActive : null]}
-                      >
-                        <Text
-                          style={[
-                            styles.modeButtonText,
-                            unifiedKind === value ? styles.modeButtonTextActive : null,
-                          ]}
-                        >
-                          {label}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                  <FieldError message={unifiedErrors.kind} />
-                </View>
-              ) : null}
-
               {flow === "unified" && unifiedStep === "patient" ? (
                 <View style={[styles.modalSection, styles.modalSectionFlat]}>
                   <Text style={styles.stepTitle}>Deseja atribuir a qual paciente?</Text>
-                  <Text style={styles.stepDescription}>
-                    Selecao unica obrigatoria para manter o contrato de design da aplicacao.
-                  </Text>
                   <PatientCards
                     patients={filteredPatients}
-                    selectedPatientId={activityDraft.patientId}
+                    selectedPatientId={formDraft.patientId}
                     onSelect={handleSelectPatientForUnified}
                     testIdPrefix="agenda-assign-unified-patient"
                   />
@@ -1334,13 +1114,13 @@ export function AgendaAssignSheet({
                       onPress={() => handleSendModeChange("immediate")}
                       style={[
                         styles.modeButton,
-                        activityDraft.sendMode === "immediate" ? styles.modeButtonActive : null,
+                        formDraft.sendMode === "immediate" ? styles.modeButtonActive : null,
                       ]}
                     >
                       <Text
                         style={[
                           styles.modeButtonText,
-                          activityDraft.sendMode === "immediate" ? styles.modeButtonTextActive : null,
+                          formDraft.sendMode === "immediate" ? styles.modeButtonTextActive : null,
                         ]}
                       >
                         Enviar agora
@@ -1352,13 +1132,13 @@ export function AgendaAssignSheet({
                       onPress={() => handleSendModeChange("scheduled")}
                       style={[
                         styles.modeButton,
-                        activityDraft.sendMode === "scheduled" ? styles.modeButtonActive : null,
+                        formDraft.sendMode === "scheduled" ? styles.modeButtonActive : null,
                       ]}
                     >
                       <Text
                         style={[
                           styles.modeButtonText,
-                          activityDraft.sendMode === "scheduled" ? styles.modeButtonTextActive : null,
+                          formDraft.sendMode === "scheduled" ? styles.modeButtonTextActive : null,
                         ]}
                       >
                         Agendar envio
@@ -1366,12 +1146,12 @@ export function AgendaAssignSheet({
                     </Pressable>
                   </View>
 
-                  {activityDraft.sendMode === "scheduled" ? (
+                  {formDraft.sendMode === "scheduled" ? (
                     <>
                       <View style={styles.inlineInputRow}>
                         <View style={styles.inlineInputCell}>
                           <TextInput
-                            value={activityDraft.scheduledDateKey}
+                            value={formDraft.scheduledDateKey}
                             onChangeText={handleScheduledDateChange}
                             placeholder="Data envio (YYYY-MM-DD)"
                             testID="agenda-assign-unified-scheduled-date"
@@ -1383,7 +1163,7 @@ export function AgendaAssignSheet({
                         </View>
                         <View style={styles.inlineInputCell}>
                           <TextInput
-                            value={activityDraft.scheduledTime}
+                            value={formDraft.scheduledTime}
                             onChangeText={handleScheduledTimeChange}
                             placeholder="Hora envio (HH:mm)"
                             testID="agenda-assign-unified-scheduled-time"
@@ -1399,107 +1179,12 @@ export function AgendaAssignSheet({
                 </View>
               ) : null}
 
-              {flow === "unified" && unifiedStep === "due" ? (
-                <View style={styles.modalSection}>
-                  {shouldHandleActivity(unifiedKind) ? (
-                    <>
-                      <Text style={styles.stepTitle}>Quer definir um prazo para a atividade?</Text>
-                      <View style={styles.modeRow}>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() =>
-                            setActivityDraft((current) => ({ ...current, skipDueDate: false }))
-                          }
-                          style={[
-                            styles.modeButton,
-                            !activityDraft.skipDueDate ? styles.modeButtonActive : null,
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.modeButtonText,
-                              !activityDraft.skipDueDate ? styles.modeButtonTextActive : null,
-                            ]}
-                          >
-                            Sim
-                          </Text>
-                        </Pressable>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() =>
-                            setActivityDraft((current) => ({ ...current, skipDueDate: true }))
-                          }
-                          style={[
-                            styles.modeButton,
-                            activityDraft.skipDueDate ? styles.modeButtonActive : null,
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.modeButtonText,
-                              activityDraft.skipDueDate ? styles.modeButtonTextActive : null,
-                            ]}
-                          >
-                            Nao
-                          </Text>
-                        </Pressable>
-                      </View>
-
-                      {!activityDraft.skipDueDate ? (
-                        <View style={styles.inlineInputRow}>
-                          <View style={styles.inlineInputCell}>
-                            <TextInput
-                              value={activityDraft.dueDateKey}
-                              onChangeText={(value) =>
-                                setActivityDraft((current) => ({ ...current, dueDateKey: value }))
-                              }
-                              placeholder="Data prazo (YYYY-MM-DD)"
-                              testID="agenda-assign-unified-due-date"
-                              placeholderTextColor="#98A2B3"
-                              style={styles.input}
-                              autoCapitalize="none"
-                            />
-                            <FieldError message={unifiedErrors.dueDateKey} />
-                          </View>
-                          <View style={styles.inlineInputCell}>
-                            <TextInput
-                              value={activityDraft.dueTime}
-                              onChangeText={(value) =>
-                                setActivityDraft((current) => ({ ...current, dueTime: value }))
-                              }
-                              placeholder="Hora prazo (HH:mm)"
-                              testID="agenda-assign-unified-due-time"
-                              placeholderTextColor="#98A2B3"
-                              style={styles.input}
-                              autoCapitalize="none"
-                            />
-                            <FieldError message={unifiedErrors.dueTime} />
-                          </View>
-                        </View>
-                      ) : (
-                        <Text style={styles.helperText}>
-                          Sem prazo manual: o sistema aplica um prazo tecnico padrao para manter o contrato da API.
-                        </Text>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <Text style={styles.stepTitle}>Fluxo sem etapa de prazo</Text>
-                      <Text style={styles.stepDescription}>
-                        Como voce selecionou apenas formulario, esta etapa segue automaticamente.
-                      </Text>
-                    </>
-                  )}
-                </View>
-              ) : null}
-
               {flow === "unified" && unifiedStep === "note" ? (
                 <View style={styles.modalSection}>
                   <Text style={styles.stepTitle}>Algum recado extra?</Text>
                   <TextInput
-                    value={activityDraft.additionalNote}
+                    value={formDraft.additionalNote}
                     onChangeText={(value) => {
-                      setActivityDraft((current) => ({ ...current, additionalNote: value }));
                       setFormDraft((current) => ({ ...current, additionalNote: value }));
                     }}
                     placeholder="Observacao complementar opcional"
@@ -1509,52 +1194,6 @@ export function AgendaAssignSheet({
                     multiline
                   />
 
-                  {shouldHandleActivity(unifiedKind) ? (
-                    <View style={styles.templateSection}>
-                      <Text style={styles.modalLabel}>Template de atividade</Text>
-                      {loadingTemplates ? <Text style={styles.helperText}>Carregando templates...</Text> : null}
-                      {activityTemplates.length === 0 ? (
-                        <View style={styles.emptyState}>
-                          <Text style={styles.emptyStateText}>Nenhum template de atividade encontrado.</Text>
-                          <Pressable
-                            accessibilityRole="button"
-                            onPress={onOpenActivitiesTemplates}
-                            style={styles.secondaryCtaButton}
-                            testID="agenda-assign-open-activity-templates"
-                          >
-                            <Text style={styles.secondaryCtaButtonText}>Criar template de atividade</Text>
-                          </Pressable>
-                        </View>
-                      ) : (
-                        <View style={styles.templateListWrap}>
-                          {activityTemplates.map((item) => {
-                            const active = item.id === activityDraft.templateId;
-                            return (
-                              <Pressable
-                                key={item.id}
-                                accessibilityRole="button"
-                                onPress={() =>
-                                  setActivityDraft((current) => ({ ...current, templateId: item.id }))
-                                }
-                                style={[styles.templateCard, active ? styles.templateCardActive : null]}
-                              >
-                                <Text style={[styles.templateTitle, active ? styles.templateTitleActive : null]}>
-                                  {item.title}
-                                </Text>
-                                <Text style={styles.templateMeta}>Tipo: {item.activityType}</Text>
-                                <Text style={styles.templateMeta}>
-                                  {truncateValue(item.instructions ?? item.description, 100)}
-                                </Text>
-                              </Pressable>
-                            );
-                          })}
-                        </View>
-                      )}
-                      <FieldError message={unifiedErrors.activityTemplate} />
-                    </View>
-                  ) : null}
-
-                  {shouldHandleForm(unifiedKind) ? (
                     <View style={styles.templateSection}>
                       <Text style={styles.modalLabel}>Template de formulario</Text>
                       {loadingTemplates ? <Text style={styles.helperText}>Carregando templates...</Text> : null}
@@ -1594,7 +1233,6 @@ export function AgendaAssignSheet({
                       )}
                       <FieldError message={unifiedErrors.formTemplate} />
                     </View>
-                  ) : null}
                 </View>
               ) : null}
 
@@ -1602,31 +1240,16 @@ export function AgendaAssignSheet({
                 <View style={styles.modalSection}>
                   <Text style={styles.stepTitle}>Confirmar atribuicao</Text>
                   <Text style={styles.confirmRow}>
-                    Tipo: <Text style={styles.confirmStrong}>{unifiedKindLabel(unifiedKind)}</Text>
+                    Paciente: <Text style={styles.confirmStrong}>{patients.find((item) => item.id === formDraft.patientId)?.fullName ?? "Nao informado"}</Text>
                   </Text>
                   <Text style={styles.confirmRow}>
-                    Paciente: <Text style={styles.confirmStrong}>{patients.find((item) => item.id === activityDraft.patientId)?.fullName ?? "Nao informado"}</Text>
+                    Envio: <Text style={styles.confirmStrong}>{formDraft.sendMode === "immediate" ? "Agora" : `${formDraft.scheduledDateKey} ${formDraft.scheduledTime}`}</Text>
                   </Text>
-                  <Text style={styles.confirmRow}>
-                    Envio: <Text style={styles.confirmStrong}>{activityDraft.sendMode === "immediate" ? "Agora" : `${activityDraft.scheduledDateKey} ${activityDraft.scheduledTime}`}</Text>
-                  </Text>
-                  {shouldHandleActivity(unifiedKind) ? (
-                    <Text style={styles.confirmRow}>
-                      Prazo atividade: <Text style={styles.confirmStrong}>{activityDraft.skipDueDate ? "Sem prazo manual" : `${activityDraft.dueDateKey} ${activityDraft.dueTime}`}</Text>
-                    </Text>
-                  ) : null}
-                  {shouldHandleActivity(unifiedKind) ? (
-                    <Text style={styles.confirmRow}>
-                      Template atividade: <Text style={styles.confirmStrong}>{selectedActivityTemplate?.title ?? "Nao selecionado"}</Text>
-                    </Text>
-                  ) : null}
-                  {shouldHandleForm(unifiedKind) ? (
                     <Text style={styles.confirmRow}>
                       Template formulario: <Text style={styles.confirmStrong}>{selectedFormTemplate?.title ?? "Nao selecionado"}</Text>
                     </Text>
-                  ) : null}
                   <Text style={styles.confirmRow}>
-                    Recado extra: <Text style={styles.confirmStrong}>{activityDraft.additionalNote.trim().length > 0 ? activityDraft.additionalNote.trim() : "Sem recado extra"}</Text>
+                    Recado extra: <Text style={styles.confirmStrong}>{formDraft.additionalNote.trim().length > 0 ? formDraft.additionalNote.trim() : "Sem recado extra"}</Text>
                   </Text>
                 </View>
               ) : null}

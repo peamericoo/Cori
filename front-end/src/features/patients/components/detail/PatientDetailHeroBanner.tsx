@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Icon } from "../../../../shared/ui/Icon";
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -49,7 +49,7 @@ export const PatientDetailHeroBanner = memo(function PatientDetailHeroBanner({
           style={styles.backButton}
           testID={backButtonTestID}
         >
-          <Ionicons name="arrow-back" size={15} color="#334155" />
+          <Icon name="arrow-back" size={15} color="#334155" />
           <Text style={styles.backText}>Voltar para pacientes</Text>
         </Pressable>
       </View>
@@ -68,11 +68,11 @@ export const PatientDetailHeroBanner = memo(function PatientDetailHeroBanner({
 
         <View style={styles.metaRow}>
           <View style={styles.metaItem}>
-            <Ionicons name="person-outline" size={18} color="#8A8F98" />
+            <Icon name="person-outline" size={18} color="#8A8F98" />
             <Text style={styles.metaText}>{ageLabel}</Text>
           </View>
           <View style={styles.metaItem}>
-            <Ionicons name="gift-outline" size={18} color="#D97706" />
+            <Icon name="gift-outline" size={18} color="#D97706" />
             <Text style={styles.metaText}>{birthdayLabel}</Text>
           </View>
         </View>
@@ -88,7 +88,7 @@ export const PatientDetailHeroBanner = memo(function PatientDetailHeroBanner({
               whatsappDisabled ? styles.actionButtonDisabled : null,
             ]}
           >
-            <Ionicons name="logo-whatsapp" size={20} color="#FFFFFF" />
+            <Icon name="logo-whatsapp" size={20} color="#FFFFFF" />
             <Text style={styles.actionText}>WhatsApp</Text>
           </Pressable>
 
@@ -102,7 +102,7 @@ export const PatientDetailHeroBanner = memo(function PatientDetailHeroBanner({
               phoneDisabled ? styles.actionButtonDisabled : null,
             ]}
           >
-            <Ionicons name="call-outline" size={20} color="#FFFFFF" />
+            <Icon name="call-outline" size={20} color="#FFFFFF" />
             <Text numberOfLines={1} style={styles.actionText}>
               {phoneLabel.length > 0 ? `Ligar ${phoneLabel}` : "Ligar"}
             </Text>
@@ -118,7 +118,7 @@ export const PatientDetailHeroBanner = memo(function PatientDetailHeroBanner({
               emergencyDisabled ? styles.actionButtonDisabled : null,
             ]}
           >
-            <Ionicons name="warning-outline" size={20} color="#FFFFFF" />
+            <Icon name="warning-outline" size={20} color="#FFFFFF" />
             <Text numberOfLines={1} style={styles.actionText}>Emergencia</Text>
           </Pressable>
         </View>

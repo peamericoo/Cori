@@ -2,7 +2,7 @@ export type AppleCalendarScope = "year" | "month" | "day";
 
 export type AppleCalendarMode = "stack" | "details" | "list";
 
-export type AgendaEventType = "session" | "activity" | "form";
+export type AgendaEventType = "session" | "form";
 
 export interface AgendaCalendarEvent {
   id: string;

@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Icon } from "../../../../shared/ui/Icon";
 import { memo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -6,7 +6,7 @@ import { typographyContract } from "../../../../shared/ui/typography";
 
 export interface PatientWorkspaceFeedItem {
   id: string;
-  kind: "activity" | "form";
+  kind: "form";
   title: string;
   status: string;
   whenLabel: string;
@@ -28,13 +28,13 @@ export const PatientWorkspaceFeed = memo(function PatientWorkspaceFeed({ items }
         <View key={item.id} style={styles.itemCard}>
           <View style={styles.itemHeaderRow}>
             <View style={[styles.kindBadge, { borderColor: item.accentColor }]}>
-              <Ionicons
-                name={item.kind === "activity" ? "flash-outline" : "document-text-outline"}
+              <Icon
+                name={"document-text-outline"}
                 size={12}
                 color={item.accentColor}
               />
               <Text style={[styles.kindText, { color: item.accentColor }]}>
-                {item.kind === "activity" ? "Atividade" : "Formulário"}
+                {"Formulário"}
               </Text>
             </View>
             <Text style={styles.status}>{item.status}</Text>

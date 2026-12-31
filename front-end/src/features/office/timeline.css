@@ -1,0 +1,82 @@
+.co .ht-feed h3 {
+  margin: 20px 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.ht-row {
+  position: relative;
+  isolation: isolate;
+}
+.ht-row::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 17px;
+  width: 1px;
+  background: var(--stroke);
+  z-index: -1;
+}
+.co .ht-row button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 35px minmax(0, 1fr) auto 20px;
+  text-align: left;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  padding: 6px 0;
+  gap: 8px;
+}
+.ht-row strong {
+  font-weight: 560;
+  overflow-wrap: anywhere;
+}
+.ht-row time,
+.ht-detail p {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+}
+.ht-row button > .co-icon:first-child {
+  justify-self: center;
+  color: var(--muted);
+  background: var(--surface);
+  padding-block: 5px;
+}
+.ht-row[data-tone="done"] button > .co-icon:first-child {
+  color: var(--green);
+}
+.ht-row[data-tone="visit"] button > .co-icon:first-child {
+  color: var(--gold);
+}
+.ht-row[data-tone="alert"] button > .co-icon:first-child {
+  color: var(--red);
+}
+.ht-row button > .co-icon:last-child {
+  color: var(--muted);
+  transition: transform var(--co-expand) var(--co-ease);
+}
+.ht-row button[aria-expanded="true"] > .co-icon:last-child {
+  transform: rotate(180deg);
+}
+.co .ht-row button:is(:hover, :focus-visible) strong {
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.ht-detail {
+  padding: 0 4px 12px 43px;
+}
+.ht-detail p + p {
+  margin-top: 3px;
+  color: var(--ink);
+}
+.co .ht-more {
+  margin: 18px auto 0;
+  display: flex;
+}
+.ht-empty {
+  padding: 20px 0;
+  text-align: center;
+}

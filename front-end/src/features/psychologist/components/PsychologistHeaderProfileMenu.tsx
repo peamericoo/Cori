@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Icon } from "../../../shared/ui/Icon";
 import { useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { Modal, Platform, Pressable, StatusBar, StyleSheet, Text, View } from "react-native";
@@ -104,15 +104,15 @@ export function PsychologistHeaderProfileMenu() {
             </View>
 
             <Pressable accessibilityRole="button" onPress={pingRealtime} style={styles.menuItem}>
-              <Ionicons name="flash-outline" size={18} color="#334155" />
+              <Icon name="flash-outline" size={18} color="#334155" />
               <Text style={styles.menuItemText}>Ping Realtime</Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={openSettings} style={styles.menuItem}>
-              <Ionicons name="settings-outline" size={18} color="#334155" />
+              <Icon name="settings-outline" size={18} color="#334155" />
               <Text style={styles.menuItemText}>Configuracoes</Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => void logout()} style={styles.menuItemDanger}>
-              <Ionicons name="log-out-outline" size={18} color="#B42318" />
+              <Icon name="log-out-outline" size={18} color="#B42318" />
               <Text style={styles.menuItemDangerText}>Encerrar sessao</Text>
             </Pressable>
           </View>
