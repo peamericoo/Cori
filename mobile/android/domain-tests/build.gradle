@@ -1,0 +1,36 @@
+// JVM-only checks use the app's original source. They run without javac, AGP or Android SDK.
+repositories { mavenCentral() }
+configurations {
+    compiler
+    runtime
+}
+dependencies {
+    compiler 'org.jetbrains.kotlin:kotlin-compiler-embeddable:2.1.20'
+    runtime 'org.jetbrains.kotlin:kotlin-stdlib:2.1.20'
+    runtime 'org.json:json:20250107'
+    runtime 'junit:junit:4.13.2'
+}
+def classes = layout.buildDirectory.file('domain.jar')
+def sources = [
+    file('../app/src/main/java/br/com/cori/patient/Agenda.kt'),
+    file('../app/src/main/java/br/com/cori/patient/Office.kt'),
+    file('../app/src/test/java/br/com/cori/patient/OfficeTest.kt'),
+    file('../app/src/test/java/br/com/cori/patient/AgendaTest.kt')
+]
+tasks.register('compileDomain', JavaExec) {
+    inputs.files(sources, configurations.compiler, configurations.runtime)
+    outputs.file(classes)
+    classpath = configurations.compiler
+    mainClass = 'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler'
+    doFirst {
+        args '-no-reflect', '-no-stdlib', '-jvm-target', '17', '-cp', configurations.runtime.asPath,
+            '-d', classes.get().asFile.absolutePath
+        args sources.collect { it.absolutePath }
+    }
+}
+tasks.register('test', JavaExec) {
+    dependsOn 'compileDomain'
+    classpath = files(classes, configurations.runtime)
+    mainClass = 'org.junit.runner.JUnitCore'
+    args 'br.com.cori.patient.AgendaTest', 'br.com.cori.patient.OfficeTest'
+}

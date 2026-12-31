@@ -57,7 +57,7 @@ def readiness() -> JSONResponse:
             current = (
                 connection.execute(text("SELECT version_num FROM alembic_version")).scalars().all()
             )
-            if current == ["20260318_0015"] and check_redis():
+            if current == ["20260318_0018"] and check_redis():
                 return JSONResponse({"status": "ready"})
     except SQLAlchemyError:
         pass

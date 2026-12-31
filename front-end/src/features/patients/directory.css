@@ -108,187 +108,6 @@
   opacity: 0;
   cursor: pointer;
 }
-.pd-directory .pd-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 325px), 1fr));
-  gap: 14px;
-  align-items: start;
-}
-.pd-directory .pd-card,
-.pd-directory .pd-empty {
-  border: 1px solid var(--stroke);
-  border-radius: 23px;
-  box-shadow:
-    var(--rim),
-    0 4px 15px #102f2a08;
-  background: var(--surface);
-  padding-inline: var(--pd-pad);
-  overflow-wrap: anywhere;
-  scroll-margin-block: 12px;
-}
-.pd-directory .pd-card[data-open="true"] {
-  border-color: var(--green);
-  box-shadow: var(--shade);
-}
-.pd-person {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: clamp(10px, 3vw, 14px);
-  padding-block: var(--pd-pad) 13px;
-}
-.pd-avatar {
-  display: grid;
-  place-items: center;
-  width: clamp(46px, 12vw, 54px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  font: 600 clamp(17px, 4.5vw, 20px)/1 var(--serif);
-  color: var(--green);
-  background: var(--mint);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent);
-}
-.pd-avatar[data-tone="1"] {
-  background: var(--cream);
-  color: var(--gold);
-}
-.pd-avatar[data-tone="2"] {
-  background: var(--green);
-  color: var(--surface);
-}
-.pd-person strong {
-  display: block;
-  line-height: 1.27;
-  font-weight: 650;
-  font-size: clamp(17px, 4.8vw, 19px);
-  letter-spacing: -0.018em;
-}
-.pd-card[data-open="false"] .pd-person :is(strong, .pd-nickname) {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-.pd-nickname {
-  display: block;
-  color: var(--muted);
-  font-size: 14px;
-  margin-block: 2px;
-}
-.pd-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 3px 8px;
-  color: var(--muted);
-  font-size: 13px;
-  margin-top: 4px;
-}
-.pd-meta > span:first-child {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--green);
-  font-weight: 550;
-}
-.pd-meta > span:first-child::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  background: currentColor;
-  border-radius: 50%;
-}
-.pd-directory .pd-toggle {
-  width: 44px;
-  padding: 0;
-  border-radius: 50%;
-  border-color: transparent;
-  background: var(--paper);
-}
-.pd-directory .pd-toggle:is(:hover, [aria-expanded="true"]) {
-  background: var(--mint);
-  border-color: var(--green);
-}
-.pd-directory .pd-contact {
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
-  gap: 8px;
-  width: 100%;
-  padding: 12px 0 13px;
-  border: 0;
-  border-radius: 0;
-  border-top: 1px solid var(--stroke);
-  color: var(--green);
-  text-align: left;
-}
-.pd-directory .pd-contact > span:nth-child(3) {
-  color: var(--muted);
-  font-weight: 450;
-  font-variant-numeric: tabular-nums;
-}
-.pd-directory .pd-contact > span:last-child {
-  justify-self: center;
-  width: 44px;
-  justify-content: center;
-}
-.pd-directory .pd-contact:hover {
-  background: transparent;
-  border-color: var(--green);
-  text-decoration: underline;
-}
-.pd-directory .pd-menu,
-.pd-directory .pd-audit,
-.pd-directory .pd-reveal {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  border-top: 1px solid var(--stroke);
-  padding-block: 6px 12px;
-}
-.pd-directory .pd-menu button,
-.pd-directory .pd-history-back {
-  justify-content: flex-start;
-  min-height: 50px;
-  gap: 12px;
-  border: 0;
-  padding: 10px;
-  font-size: 15px;
-  text-align: left;
-}
-.pd-directory .pd-menu button > .co-icon:last-child {
-  margin-left: auto;
-}
-.pd-directory .pd-menu button.danger {
-  color: var(--red);
-}
-.pd-directory .pd-menu .danger:hover {
-  background: var(--rose);
-}
-.pd-reveal dl,
-.pd-history {
-  margin: 4px 0 12px;
-  padding: 0;
-  font-size: 14px;
-}
-.pd-reveal dl > div,
-.pd-history li {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  padding-block: 6px;
-}
-.pd-reveal dd {
-  margin: 0;
-  font-weight: 600;
-}
-.pd-reveal dt,
-.pd-history time {
-  color: var(--muted);
-}
-.pd-history li + li {
-  border-top: 1px solid var(--stroke);
-}
 .pd-directory .pd-empty {
   display: grid;
   justify-items: center;
@@ -316,5 +135,204 @@
 @media (forced-colors: active) {
   .pd-directory :is(.pd-sort, .pd-filter) {
     border: 1px solid ButtonText;
+  }
+}
+
+.pd-directory :is(.pd-grid, .pd-empty) {
+  background: var(--surface);
+  border-radius: 18px;
+  box-shadow: var(--shade);
+  padding-inline: var(--pd-pad);
+}
+.pd-directory .pd-card {
+  overflow-wrap: anywhere;
+  scroll-margin-block: 14px;
+}
+.pd-card + .pd-card {
+  border-top: 1px solid var(--stroke);
+}
+.pd-person {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(215px, 28%);
+  align-items: center;
+  gap: 14px;
+  padding-block: 9px;
+}
+.pd-directory :is(.pd-toggle, .pd-contact, .pd-menu button) {
+  text-align: left;
+  padding: 8px 4px;
+  border: 0;
+  gap: 12px;
+  min-width: 0;
+}
+.pd-directory :is(.pd-toggle, .pd-contact):is(:hover, [aria-expanded="true"]) {
+  background: color-mix(in srgb, var(--mint), transparent 50%);
+}
+.pd-directory .pd-toggle {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) minmax(160px, 36%) 24px;
+  color: var(--ink);
+}
+.pd-toggle > .co-icon {
+  color: var(--green);
+  transition: transform var(--co-expand) var(--co-ease);
+}
+.pd-toggle[aria-expanded="true"] > .co-icon {
+  transform: rotate(180deg);
+}
+.pd-avatar {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  width: 44px;
+  background: var(--mint);
+  color: var(--green);
+  font: 500 17px/1 var(--serif);
+}
+.pd-toggle[aria-expanded="true"] .pd-avatar {
+  background: var(--green);
+  color: var(--surface);
+}
+.pd-identity {
+  display: grid;
+  gap: 2px;
+}
+.pd-identity strong {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.014em;
+  line-height: 1.35;
+}
+.pd-identity > span,
+.pd-next,
+.pd-card .pd-contact > span:nth-child(3) {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 450;
+}
+.pd-card[data-open="false"] .pd-identity :is(strong, span) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.pd-next {
+  display: flex;
+  gap: 4px 7px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.pd-next time,
+.pd-next .co-icon {
+  color: var(--green);
+  font-weight: 550;
+}
+.pd-next .vs-declined {
+  color: var(--red);
+}
+.pd-directory .pd-contact {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  gap: 8px;
+}
+.pd-directory .pd-menu,
+.pd-reveal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  border-top: 1px solid var(--stroke);
+  padding: 8px 0 12px 52px;
+  align-items: center;
+}
+.pd-directory .pd-menu button {
+  padding: 8px 10px;
+  gap: 9px;
+  justify-content: start;
+}
+.pd-menu .danger {
+  margin-left: auto;
+}
+.pd-directory .pd-menu .danger:hover {
+  background: var(--rose);
+}
+.pd-reveal dl {
+  margin: 0;
+  flex: 1;
+  font-size: 14px;
+}
+.pd-reveal dl > div {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  padding-block: 4px;
+}
+.pd-reveal dt {
+  color: var(--muted);
+  min-width: 82px;
+}
+.pd-reveal dd {
+  font-weight: 550;
+  margin: 0;
+}
+.co .pd-timeline > strong {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--green);
+}
+.co-office dialog:has(.pd-timeline) > .co-panorama {
+  height: clamp(50px, 10svh, 90px);
+}
+@media (max-width: 1030px) {
+  .pd-directory .pd-toggle {
+    grid-template-columns: 44px minmax(0, 1fr) 20px;
+    gap: 3px 12px;
+  }
+  .pd-toggle .pd-avatar {
+    grid-row: 1/3;
+  }
+  .pd-toggle > .co-icon {
+    grid-column: 3;
+    grid-row: 1/3;
+  }
+  .pd-next {
+    grid-column: 2;
+  }
+  .pd-directory .pd-menu,
+  .pd-reveal {
+    padding-inline-start: 0;
+  }
+}
+@media (max-width: 620px) {
+  .pd-person {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 9px 0 3px;
+    gap: 0;
+  }
+  .pd-directory .pd-toggle {
+    padding: 6px 1px 0;
+  }
+  .pd-directory .pd-contact {
+    padding: 6px 2px 6px 57px;
+    font-size: 13px;
+  }
+  .pd-directory .pd-contact > span:nth-child(3),
+  .pd-next {
+    font-size: 13px;
+  }
+  .pd-directory .pd-menu,
+  .pd-reveal {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .pd-menu .danger {
+    margin: 0;
+  }
+  .pd-reveal dl > div {
+    justify-content: space-between;
+    gap: 3px;
   }
 }

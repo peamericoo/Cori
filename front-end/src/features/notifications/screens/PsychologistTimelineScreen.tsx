@@ -36,14 +36,12 @@ const notificationsApiClient = createNotificationsApiClient();
 const patientsApiClient = createPatientsApiClient();
 const filters: Record<NotificationCategory, string> = {
   sessions: "Consultas",
-  activities: "Atividades",
   forms: "Formulários",
   documents: "Documentos",
   notifications: "Avisos",
   app_usage: "Uso do app",
 };
 const types: Record<OfficeNotice["entity_type"], string> = {
-  activity: "Atividade",
   form: "Formulário",
   document: "Documento",
   session: "Consulta",
@@ -60,14 +58,6 @@ const titles: Record<string, string> = {
   session_complete: "Consulta realizada",
   session_no_show: "Falta registrada",
   session_reminder: "Lembrete de consulta",
-  activity_assigned: "Atividade enviada",
-  activity_complete: "Atividade concluída",
-  activity_open: "Atividade aberta",
-  activity_start: "Atividade iniciada",
-  activity_pause: "Atividade pausada",
-  activity_resend: "Atividade reenviada",
-  activity_cancel: "Atividade cancelada",
-  activity_reopen: "Atividade reaberta",
   form_assigned: "Formulário enviado",
   form_submitted: "Nova resposta ao formulário",
   form_reviewed: "Formulário revisado",

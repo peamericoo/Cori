@@ -52,6 +52,54 @@ const csp =
   " " +
   ws +
   "; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+// Keep the renewal cookie on the installed PWA's origin when the API is on a
+// separate site. Only these three fixed POSTs may use this first-party path.
+const sessionPaths = new Set(["/auth/remember", "/auth/resume", "/auth/forget"]);
+async function deviceSession(req, res) {
+  const origin = req.headers.origin;
+  const expected = (api.protocol === "https:" ? "https://" : "http://") + req.headers.host;
+  if (
+    origin !== expected ||
+    (req.headers["sec-fetch-site"] && req.headers["sec-fetch-site"] !== "same-origin") ||
+    req.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json"
+  ) {
+    res.writeHead(403);
+    return res.end();
+  }
+  const length = Number(req.headers["content-length"]);
+  if (!Number.isInteger(length) || length < 2 || length > 8192) {
+    res.writeHead(400);
+    return res.end();
+  }
+
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  const headers = { "content-type": "application/json", origin };
+  const cookieName = api.protocol === "https:" ? "__Host-cori-refresh" : "cori-local-refresh";
+  if (req.url === "/auth/remember") {
+    if (req.headers.authorization) headers.authorization = req.headers.authorization;
+  } else {
+    const cookie = req.headers.cookie?.split(/;\s*/).find((v) => v.startsWith(cookieName + "="));
+    if (cookie) headers.cookie = cookie;
+  }
+  const upstream = await fetch(new URL(req.url, api), {
+    method: "POST",
+    headers,
+    body: Buffer.concat(chunks),
+    redirect: "error",
+    signal: AbortSignal.timeout(9500),
+  });
+  const raw = await upstream.text();
+  if (!upstream.headers.get("content-type")?.startsWith("application/json")) {
+    res.writeHead(502);
+    return res.end();
+  }
+  const cookie = upstream.headers.getSetCookie().find((v) => v.startsWith(cookieName + "="));
+  if (cookie) res.setHeader("Set-Cookie", cookie);
+  res.writeHead(upstream.status, { "Content-Type": "application/json" });
+  res.end(raw);
+}
+
 const server = createServer((req, res) => {
   res.setHeader("Content-Security-Policy", csp);
   res.setHeader("Referrer-Policy", "no-referrer");
@@ -59,6 +107,12 @@ const server = createServer((req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Cache-Control", "no-store");
+  if (req.method === "POST" && sessionPaths.has(req.url)) {
+    return deviceSession(req, res).catch(() => {
+      if (!res.headersSent) res.writeHead(502);
+      res.end();
+    });
+  }
   if (req.method !== "HEAD" && req.method !== "GET") {
     res.writeHead(405);
     return res.end();
@@ -77,7 +131,9 @@ const server = createServer((req, res) => {
   }
   const immutable = path.startsWith("/_expo/static/") && file !== files.get("/index.html");
   const artwork =
-    /^\/(greece\/[a-z0-9]+\.webp|guide\/cori[0-9]+\.png|icons\/cori-[0-9]+\.png)$/.test(path);
+    /^\/((?:greece|patterns)\/[a-z0-9]+\.webp|guide\/cori[0-9]+\.png|icons\/cori-[0-9]+\.png)$/.test(
+      path,
+    );
   res.writeHead(200, {
     "Content-Type": types[extname(file)],
     "Content-Length": statSync(file).size,

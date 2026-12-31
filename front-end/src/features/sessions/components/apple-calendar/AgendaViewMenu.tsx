@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Icon, type IconName } from "../../../../shared/ui/Icon";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { typographyContract } from "../../../../shared/ui/typography";
@@ -15,7 +15,7 @@ interface AgendaViewMenuProps {
 const modeOptions: Array<{
   mode: AppleCalendarMode;
   label: string;
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: IconName;
 }> = [
   { mode: "stack", label: "Empilhado", icon: "layers-outline" },
   { mode: "details", label: "Detalhes", icon: "albums-outline" },
@@ -49,7 +49,7 @@ export function AgendaViewMenu({ visible, activeMode, onClose, onSelectMode }: A
               style={[styles.itemRow, index > 0 ? styles.itemRowDivider : null]}
             >
               <View style={styles.itemLeft}>
-                <Ionicons
+                <Icon
                   name={option.icon}
                   size={19}
                   color={active ? "#101828" : "#344054"}
@@ -58,7 +58,7 @@ export function AgendaViewMenu({ visible, activeMode, onClose, onSelectMode }: A
                   {option.label}
                 </Text>
               </View>
-              {active ? <Ionicons name="checkmark" size={22} color="#101828" /> : null}
+              {active ? <Icon name="checkmark" size={22} color="#101828" /> : null}
             </Pressable>
           );
         })}

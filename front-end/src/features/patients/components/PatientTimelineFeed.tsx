@@ -1,10 +1,9 @@
-import { Ionicons } from "@expo/vector-icons";
-import { type ComponentProps, type ReactNode, useMemo } from "react";
+import { Icon, type IconName } from "../../../shared/ui/Icon";
+import { type ReactNode, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { typographyContract } from "../../../shared/ui/typography";
 
-type IoniconName = ComponentProps<typeof Ionicons>["name"];
 
 export interface PatientTimelineFeedItem {
   id: string;
@@ -29,12 +28,9 @@ interface TimelineGroup {
   items: PatientTimelineFeedItem[];
 }
 
-function resolveCategoryIcon(category: string): IoniconName {
+function resolveCategoryIcon(category: string): IconName {
   if (category === "sessions") {
     return "calendar-outline";
-  }
-  if (category === "activities") {
-    return "pulse-outline";
   }
   if (category === "forms") {
     return "document-text-outline";
@@ -200,7 +196,7 @@ export function PatientTimelineFeed({ items, emptyMessage, headerAction }: Patie
                       },
                     ]}
                   >
-                    <Ionicons
+                    <Icon
                       name={resolveCategoryIcon(item.category)}
                       size={16}
                       color={item.accentColor}

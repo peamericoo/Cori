@@ -47,7 +47,6 @@ class Patient(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     profile_changes = relationship("PatientProfileChange", back_populates="patient")
     sessions = relationship("Session", back_populates="patient")
-    activities = relationship("Activity", back_populates="patient")
     clinical_forms = relationship("ClinicalForm", back_populates="patient")
     notification_rules = relationship("NotificationRule", back_populates="patient")
     notification_deliveries = relationship("NotificationDelivery", back_populates="patient")

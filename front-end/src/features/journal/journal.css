@@ -115,7 +115,7 @@
   flex: 1;
   padding-inline: 9px;
 }
-.jr-shell > header > span,
+.jr-shell .co-shortcuts > span,
 .jr-shell > footer > span:not(.co-info),
 .jr-lock {
   color: var(--green);
@@ -221,10 +221,7 @@
   flex: 1;
 }
 .jr-shell .jr-filters {
-  gap: 4px;
   background: color-mix(in srgb, var(--surface) 65%, transparent);
-  padding: 3px;
-  border-radius: 18px;
 }
 .jr-shell .jr-filters button {
   flex: 1;
@@ -340,10 +337,6 @@
   white-space: pre-wrap;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .jr-body,
-  .jr-invite {
-    animation: arrive 0.24s ease-out;
-  }
   .jr-faces button:active .jr-face {
     transform: scale(0.93);
   }
@@ -351,7 +344,7 @@
     animation: jr-float 4s ease-in-out infinite;
   }
   .jr-dictation span {
-    animation: arrive 0.26s ease-out;
+    animation: arrive var(--co-micro) var(--co-ease);
   }
   @keyframes jr-float {
     50% {

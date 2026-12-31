@@ -33,6 +33,7 @@ export type RealtimeServerMessage =
   | RealtimeConnectedMessage
   | RealtimeErrorMessage
   | { type: "availability_changed" }
+  | { type: "finance_changed" }
   | RealtimePongMessage;
 
 export interface RealtimeSubscribeMessage {
@@ -44,10 +45,7 @@ export interface RealtimePingMessage {
   type: "ping";
 }
 
-export type RealtimeClientMessage =
-  | RealtimeSubscribeMessage
-  | RealtimePingMessage
-  | { type: "watch_slots"; enabled: boolean };
+export type RealtimeClientMessage = RealtimeSubscribeMessage | RealtimePingMessage;
 
 export interface RealtimeConnectParams {
   accessToken: string;

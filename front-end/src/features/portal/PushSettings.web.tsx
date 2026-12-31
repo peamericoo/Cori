@@ -32,7 +32,7 @@ function ReminderChoice({ token }: { token: string }) {
   if (!data) return <p>Consultando preferências…</p>;
   return (
     <section className="pt-stack">
-      <p>Os lembretes dependem do consultório e da conexão.</p>
+      <p>O consultório define quando enviar lembretes.</p>
       <button
         type="button"
         disabled={busy}

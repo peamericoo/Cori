@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Icon, type IconName } from "../../../shared/ui/Icon";
 import { useRouter } from "expo-router";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -24,8 +24,6 @@ import { ScreenFadeIn } from "../../../shared/ui/ScreenFadeIn";
 import { shellStyles } from "../../../shared/ui/shellStyles";
 import { useNotificationsStore } from "../../notifications/hooks/useNotificationsStore";
 import { toDateKeyFromDate, toDateKeyFromIso } from "../../sessions/components/apple-calendar/dateUtils";
-import { createActivitiesApiClient } from "../../activities/api/activitiesApiClient";
-import type { ActivityItem } from "../../activities/api/types";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
 import { authStore } from "../../auth/store/authStore";
 import { psychologistRoutes } from "../../navigation/guards";
@@ -38,7 +36,6 @@ import { createSessionsApiClient } from "../../sessions/api/sessionsApiClient";
 import type { SessionAgendaItem } from "../../sessions/api/types";
 
 const sessionsApiClient = createSessionsApiClient();
-const activitiesApiClient = createActivitiesApiClient();
 const practiceProfileApiClient = createPracticeProfileApiClient();
 
 const COMPARISON_ORDER = ["yesterday", "weekAgo", "monthAgo"] as const;
@@ -102,7 +99,6 @@ const cardTitleById: Record<KpiCardId, string> = {
 };
 
 const REALTIME_REFRESH_EVENTS = new Set<string>([
-  "activity_assigned",
   "form_assigned",
   "session_created",
   "session_confirm",
@@ -116,7 +112,6 @@ interface SessionPanelCache {
   todaySessions: SessionAgendaItem[];
   weekSessions: SessionAgendaItem[];
   comparisonSessions: SessionComparisonBuckets | null;
-  activityItems: ActivityItem[];
   sessionPriceCents: number | null;
   hasLoadedSummary: boolean;
 }
@@ -238,7 +233,7 @@ function formatCurrency(cents: number): string {
   });
 }
 
-function trendIconName(trend: TrendDirection): keyof typeof Ionicons.glyphMap {
+function trendIconName(trend: TrendDirection): IconName {
   if (trend === "up") {
     return "trending-up-outline";
   }
@@ -514,7 +509,7 @@ function DashboardKpiCard({
       >
         <View style={styles.kpiTrendRow}>
           <TrendSparkline trend={visibleComparison.trend} color={visibleComparison.color} />
-          <Ionicons
+          <Icon
             name={trendIconName(visibleComparison.trend)}
             size={15}
             color={visibleComparison.color}
@@ -714,9 +709,6 @@ export function PsychologistSessionScreen() {
     () => sessionPanelCache?.comparisonSessions ?? null,
   );
   const [comparisonError, setComparisonError] = useState<string | null>(null);
-  const [activityItems, setActivityItems] = useState<ActivityItem[]>(
-    () => sessionPanelCache?.activityItems ?? [],
-  );
   const [sessionPriceCents, setSessionPriceCents] = useState<number | null>(
     () => sessionPanelCache?.sessionPriceCents ?? null,
   );
@@ -868,8 +860,7 @@ export function PsychologistSessionScreen() {
       const sortedToday = await sortSessionsOnRuntime(today);
       assertRequestActive();
 
-      const [activitiesResult, profileResult] = await Promise.allSettled([
-        runWithTokenRetry((token) => activitiesApiClient.listActivities(token, { limit: 200 })),
+      const [profileResult] = await Promise.allSettled([
         runWithTokenRetry((token) =>
           practiceProfileApiClient.get(token).catch((error) => {
             if (error instanceof PracticeProfileApiError && error.statusCode === 404) {
@@ -885,7 +876,6 @@ export function PsychologistSessionScreen() {
       startTransition(() => {
         setTodaySessions(sortedToday);
         setWeekSessions(week);
-        setActivityItems(activitiesResult.status === "fulfilled" ? activitiesResult.value : []);
         setSessionPriceCents(
           profileResult.status === "fulfilled" ? (profileResult.value?.sessionPriceCents ?? null) : null,
         );
@@ -1009,12 +999,10 @@ export function PsychologistSessionScreen() {
       todaySessions,
       weekSessions,
       comparisonSessions,
-      activityItems,
       sessionPriceCents,
       hasLoadedSummary,
     };
   }, [
-    activityItems,
     comparisonSessions,
     hasLoadedSummary,
     sessionPriceCents,
@@ -1037,12 +1025,6 @@ export function PsychologistSessionScreen() {
       }
     }
 
-    let recurringActivities = 0;
-    for (const activity of activityItems) {
-      if (activity.recurrenceRule !== "none") {
-        recurringActivities += 1;
-      }
-    }
 
     let billableWeekSessions = 0;
     for (const session of weekSessions) {
@@ -1054,12 +1036,10 @@ export function PsychologistSessionScreen() {
     return {
       todayCount,
       todayPending,
-      recurringActivities,
       billableWeekSessions,
     };
-  }, [activityItems, todaySessions, weekSessions]);
+  }, [todaySessions, weekSessions]);
 
-  const recurringActivities = sessionSummarySnapshot.recurringActivities;
   const billableWeekSessions = sessionSummarySnapshot.billableWeekSessions;
   const estimatedWeekRevenue =
     sessionPriceCents === null ? null : sessionSummarySnapshot.billableWeekSessions * sessionPriceCents;
@@ -1273,13 +1253,9 @@ export function PsychologistSessionScreen() {
 
         <View style={styles.financialCard}>
           <View style={styles.financialHeader}>
-            <Ionicons name="cash-outline" size={16} color="#175CD3" />
-            <Text style={styles.financialTitle}>Resumo de recorrencia e caixa</Text>
+            <Icon name="cash-outline" size={16} color="#175CD3" />
+            <Text style={styles.financialTitle}>Resumo da semana</Text>
           </View>
-          <Text style={styles.financialText}>
-            Atividades recorrentes ativas:{" "}
-            <Text style={styles.financialStrong}>{recurringActivities}</Text>
-          </Text>
           <Text style={styles.financialText}>
             Sessoes previstas na semana:{" "}
             <Text style={styles.financialStrong}>{billableWeekSessions}</Text>
@@ -1309,7 +1285,7 @@ export function PsychologistSessionScreen() {
                   onPress={() => setAgendaSessionModalId(null)}
                   style={styles.modalCloseButton}
                 >
-                  <Ionicons name="close-outline" size={18} color="#344054" />
+                  <Icon name="close-outline" size={18} color="#344054" />
                 </Pressable>
               </View>
 
@@ -1385,7 +1361,7 @@ export function PsychologistSessionScreen() {
                 onPress={closeCardPreferences}
                 style={styles.modalCloseButton}
               >
-                <Ionicons name="close-outline" size={18} color="#344054" />
+                <Icon name="close-outline" size={18} color="#344054" />
               </Pressable>
             </View>
 
@@ -1520,7 +1496,7 @@ export function PsychologistSessionScreen() {
                               index === 0 ? styles.modalOrderButtonDisabled : null,
                             ]}
                           >
-                            <Ionicons name="chevron-up-outline" size={16} color="#344054" />
+                            <Icon name="chevron-up-outline" size={16} color="#344054" />
                           </Pressable>
                           <Pressable
                             accessibilityRole="button"
@@ -1538,7 +1514,7 @@ export function PsychologistSessionScreen() {
                                 : null,
                             ]}
                           >
-                            <Ionicons name="chevron-down-outline" size={16} color="#344054" />
+                            <Icon name="chevron-down-outline" size={16} color="#344054" />
                           </Pressable>
                         </View>
                       </View>

@@ -1,17 +1,3 @@
-from app.schemas.activity import (
-    ActivityCreateRequest,
-    ActivityCreateResponse,
-    ActivityDetailResponse,
-    ActivityDispatchRunResponse,
-    ActivityListItemResponse,
-    ActivityOverdueRunResponse,
-    ActivityPatientActionRequest,
-    ActivityPsychologistActionRequest,
-    ActivityPublicActionResponse,
-    ActivityPublicListResponse,
-    ActivityTimelineEventResponse,
-    ActivityUpdateRequest,
-)
 from app.schemas.auth import (
     LoginRequest,
     LogoutRequest,
@@ -54,11 +40,6 @@ from app.schemas.panel import (
 )
 from app.schemas.practice_profile import PracticeProfileResponse, PracticeProfileUpsertRequest
 from app.schemas.template import (
-    ActivityTemplateAssignRequest,
-    ActivityTemplateAssignResponse,
-    ActivityTemplateCreateRequest,
-    ActivityTemplateResponse,
-    ActivityTemplateUpdateRequest,
     FormTemplateAssignRequest,
     FormTemplateAssignResponse,
     FormTemplateCreateRequest,
@@ -79,18 +60,6 @@ from app.schemas.triage import (
 )
 
 __all__ = [
-    "ActivityCreateRequest",
-    "ActivityCreateResponse",
-    "ActivityDispatchRunResponse",
-    "ActivityDetailResponse",
-    "ActivityListItemResponse",
-    "ActivityOverdueRunResponse",
-    "ActivityPatientActionRequest",
-    "ActivityPsychologistActionRequest",
-    "ActivityPublicActionResponse",
-    "ActivityPublicListResponse",
-    "ActivityTimelineEventResponse",
-    "ActivityUpdateRequest",
     "ClinicalFormCreateRequest",
     "ClinicalFormCreateResponse",
     "ClinicalFormDetailResponse",
@@ -135,11 +104,6 @@ __all__ = [
     "TimelineEventResponse",
     "TokenPairResponse",
     "UnifiedTimelineEventResponse",
-    "ActivityTemplateAssignRequest",
-    "ActivityTemplateAssignResponse",
-    "ActivityTemplateCreateRequest",
-    "ActivityTemplateResponse",
-    "ActivityTemplateUpdateRequest",
     "FormTemplateAssignRequest",
     "FormTemplateAssignResponse",
     "FormTemplateCreateRequest",

@@ -1,6 +1,6 @@
 dialog.co.co-welcome[open] {
   position: fixed;
-  padding: 0;
+  padding: var(--co-safe-top) var(--co-safe-right) var(--co-safe-bottom) var(--co-safe-left);
   border: none;
   margin: 0;
   max-width: none;
@@ -8,11 +8,26 @@ dialog.co.co-welcome[open] {
   inset: 0;
   display: grid;
   place-items: center;
-  background:
-    linear-gradient(180deg, #ffedcd 1%, #ffe5c167 54%, #162f22a8),
-    url(/greece/milos.webp) center/cover;
+  background: #ffedcd;
   overflow: hidden;
-  animation: co-farewell 0.3s ease 2.45s forwards;
+}
+.co-welcome > .co-greece {
+  z-index: -1;
+}
+.co-welcome .co-depth {
+  inset: 0;
+  transform: none;
+  transition: none;
+}
+.co-welcome > .co-greece::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(var(--co-status) var(--co-safe-top), transparent var(--co-safe-top)),
+    linear-gradient(to top, var(--paper) var(--co-safe-bottom), transparent var(--co-safe-bottom)),
+    linear-gradient(180deg, #ffedcd 1%, #ffe5c167 54%, #1d2038a8);
 }
 .co-welcome .co-sunrise {
   position: relative;
@@ -24,7 +39,7 @@ dialog.co.co-welcome[open] {
 }
 .co .co-sunrise .co-mark {
   font-size: clamp(44px, 8svh, 76px);
-  color: #123f39;
+  color: var(--brand);
   --owl-face: #fff0d5;
 }
 .co-sunrise canvas {
@@ -48,15 +63,15 @@ dialog.co.co-welcome[open] {
   position: absolute;
   inset: auto 24% 4%;
   height: 5%;
-  background: #16272088;
+  background: #221f3488;
   filter: blur(7px);
   border-radius: 50%;
   animation: co-shadow 1.1s ease-in-out 0.6s;
 }
 .co-welcome > button {
   position: absolute;
-  right: 22px;
-  bottom: max(25px, env(safe-area-inset-bottom));
+  right: calc(22px + var(--co-safe-right));
+  bottom: max(25px, var(--co-safe-bottom));
   font-weight: 600;
   border-radius: 30px;
   background: var(--glass);
@@ -77,18 +92,22 @@ dialog.co.co-welcome[open] {
     transform: translateY(-18px);
   }
 }
-@keyframes co-farewell {
-  to {
-    opacity: 0;
-  }
-}
 .co-login .co-landscape button.co-replay {
   position: absolute;
-  inset: 12% auto auto;
+  inset: max(12%, calc(8px + var(--co-safe-top))) auto auto;
   border: 0;
   padding: 0;
   color: inherit;
   background: transparent;
+}
+/* Both views remain mounted during the handoff. Show just one wordmark. */
+html:has(.co-welcome[open]) .co-login .co-replay {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .co-login .co-landscape button.co-replay {
+    transition: opacity var(--co-micro) var(--co-ease);
+  }
 }
 .co-login .co-landscape button.co-replay .co-mark {
   position: relative;
@@ -103,10 +122,6 @@ dialog.co.co-welcome[open] {
 .co-login form label[hidden] {
   display: none;
 }
-.co-login form label:not([hidden]),
-.co-login .co-hello {
-  animation: co-enter 0.22s ease-out;
-}
 .co-login .co-login-actions {
   display: flex;
   align-items: baseline;
@@ -120,21 +135,21 @@ dialog.co.co-welcome[open] {
 }
 @media (max-width: 850px) {
   .co-login .co-landscape {
-    height: clamp(178px, calc(100svh - 386px - env(safe-area-inset-bottom)), 56svh);
-    transition: height 0.25s ease;
+    height: clamp(178px, calc(100svh - 386px - var(--co-safe-bottom)), 56svh);
+    transition: height var(--co-expand) var(--co-ease);
   }
   .co-login .co-landscape .co-depth img {
     object-position: 61% center;
   }
   .co-login .co-landscape button.co-replay {
-    top: 10%;
+    top: max(10%, calc(8px + var(--co-safe-top)));
   }
   .co-login .co-landscape:has(+ section .co-error) {
     height: clamp(146px, 30svh, 245px);
   }
   .co-login > section {
     align-items: start;
-    padding-block: clamp(20px, 3.6svh, 36px) max(20px, env(safe-area-inset-bottom));
+    padding-block: clamp(20px, 3.6svh, 36px) max(20px, var(--co-safe-bottom));
   }
 }
 @media (max-width: 850px) and (max-height: 710px) {
@@ -160,9 +175,6 @@ dialog.co-welcome::backdrop {
   outline: 2px solid var(--green);
 }
 
-html:has(.co-welcome[open]) .co-login {
-  visibility: hidden;
-}
 @media (max-width: 850px) {
   .co-login .co-landscape .co-greece {
     mask-image: linear-gradient(#000 76%, transparent 100%);

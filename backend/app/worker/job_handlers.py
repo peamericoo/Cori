@@ -5,16 +5,12 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.services.activity_service import activity_service
 from app.services.form_service import form_service
 from app.services.notification_service import notification_service
 from app.services.session_service import session_service
-from app.services.template_assignment_service import template_assignment_service
 from app.worker.job_queue import JobEnvelope
 
 JOB_SESSION_REMINDERS = "scheduler.session_reminders"
-JOB_ACTIVITIES_OVERDUE = "scheduler.activities_overdue"
-JOB_ACTIVITIES_DISPATCH = "scheduler.activities_dispatch"
 JOB_FORMS_DISPATCH = "scheduler.forms_dispatch"
 
 
@@ -56,39 +52,6 @@ def handle_job(*, db: Session, job: JobEnvelope) -> dict[str, object]:
             "processed": reminder_result.processed,
             "sent": reminder_result.sent,
             "failed": reminder_result.failed,
-        }
-
-    if job.job_type == JOB_ACTIVITIES_OVERDUE:
-        overdue_result = activity_service.mark_overdue_activities(db, tenant_id=tenant_id)
-        return {
-            "processed": overdue_result.processed,
-            "marked_overdue": overdue_result.marked_overdue,
-        }
-
-    if job.job_type == JOB_ACTIVITIES_DISPATCH:
-        dispatch_result = template_assignment_service.dispatch_scheduled_activities(
-            db,
-            tenant_id=tenant_id,
-        )
-        for activity in dispatch_result.dispatched_activities:
-            notification_service.record_domain_notification(
-                db,
-                tenant_id=activity.tenant_id,
-                patient_id=activity.patient_id,
-                event_type="activity_assigned",
-                title="Atividade agendada enviada",
-                body=f"Atividade '{activity.title}' ficou disponivel para voce.",
-                metadata={
-                    "activity_id": str(activity.id),
-                    "source_template_id": str(activity.source_template_id)
-                    if activity.source_template_id is not None
-                    else None,
-                    "send_mode": "scheduled",
-                },
-            )
-        return {
-            "processed": dispatch_result.processed,
-            "dispatched": dispatch_result.dispatched,
         }
 
     if job.job_type == JOB_FORMS_DISPATCH:

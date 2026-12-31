@@ -68,6 +68,7 @@ def consent_deadline(db: Session, item: NotificationDelivery, scope: Scope) -> d
             Appointment.tenant_id == scope.tenant_id,
             Appointment.patient_id == item.patient_id,
             Appointment.scheduled_start_at > now,
+            Appointment.patient_response.is_distinct_from("declined"),
             Appointment.status.in_(["scheduled", "confirmed", "rescheduled"]),
             SessionReminder.id == reminder,
             SessionReminder.tenant_id == scope.tenant_id,

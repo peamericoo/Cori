@@ -37,12 +37,6 @@ class TimelineEvent(Base):
         nullable=True,
         index=True,
     )
-    activity_id: Mapped[UUID | None] = mapped_column(
-        PGUUID(as_uuid=True),
-        ForeignKey("activities.id", ondelete="SET NULL"),
-        nullable=True,
-        index=True,
-    )
     form_id: Mapped[UUID | None] = mapped_column(
         PGUUID(as_uuid=True),
         ForeignKey("clinical_forms.id", ondelete="SET NULL"),
@@ -69,7 +63,6 @@ class TimelineEvent(Base):
     intake = relationship("PatientIntake", back_populates="timeline_events")
     patient = relationship("Patient")
     session = relationship("Session", back_populates="timeline_events")
-    activity = relationship("Activity", back_populates="timeline_events")
     clinical_form = relationship("ClinicalForm", back_populates="timeline_events")
     notification_delivery = relationship(
         "NotificationDelivery",

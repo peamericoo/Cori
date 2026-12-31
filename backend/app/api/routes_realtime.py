@@ -22,7 +22,7 @@ class RealtimeConnectionContext:
     tenant_id: UUID
     allowed_channels: set[str]
     default_channels: set[str]
-    can_watch_slots: bool = False
+    professional_user_id: UUID | None = None
 
 
 def _extract_access_context(access_token: str) -> RealtimeConnectionContext:
@@ -33,7 +33,7 @@ def _extract_access_context(access_token: str) -> RealtimeConnectionContext:
         f"patient:{account.patient_id}" if account.patient_id else f"tenant:{account.tenant_id}"
     )
     return RealtimeConnectionContext(
-        account.tenant_id, {channel}, {channel}, can_watch_slots=account.patient_id is not None
+        account.tenant_id, {channel}, {channel}, None if account.patient_id else account.user_id
     )
 
 
@@ -95,6 +95,7 @@ async def websocket_realtime(websocket: WebSocket) -> None:
             return False
 
     websocket.state.still_authorized = authorized
+    websocket.state.professional_user_id = context.professional_user_id
     await realtime_hub.connect(
         websocket,
         tenant_id=context.tenant_id,
@@ -131,17 +132,6 @@ async def websocket_realtime(websocket: WebSocket) -> None:
             message_type = str(message.get("type", "")).strip()
             if message_type == "ping":
                 await realtime_hub.send_pong(websocket)
-                continue
-
-            if message_type == "watch_slots":
-                enabled = message.get("enabled")
-                if not context.can_watch_slots or not isinstance(enabled, bool):
-                    await realtime_hub.send_error(websocket, message="Solicitação inválida.")
-                    continue
-                websocket.state.watching_slots = enabled
-                if enabled:
-                    # Close the gap between the initial GET and watching the schedule.
-                    await websocket.send_json({"type": "availability_changed"})
                 continue
 
             if message_type == "subscribe":

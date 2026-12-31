@@ -6,7 +6,6 @@ from datetime import datetime
 
 CATEGORY_LABEL_PT: dict[str, str] = {
     "sessions": "Sessoes",
-    "activities": "Atividades",
     "forms": "Formularios",
     "documents": "Documentos",
     "notifications": "Notificacoes",
@@ -28,24 +27,19 @@ _EVENT_TITLE_BY_TYPE: dict[str, str] = {
     "scheduled": "Envio agendado",
     "updated": "Conteudo atualizado",
     "opened": "Conteudo aberto",
-    "started": "Atividade iniciada",
-    "resumed": "Atividade retomada",
-    "paused": "Atividade pausada",
-    "completed": "Atividade concluida",
     "reopened": "Conteudo reaberto",
     "canceled": "Conteudo cancelado",
-    "overdue": "Prazo vencido",
     "partial_saved": "Rascunho salvo",
     "submitted": "Resposta enviada",
     "reviewed": "Conteudo revisado",
-    "activity_assigned": "Atividade atribuida",
-    "activity_resend": "Atividade reenviada",
-    "activity_reopen": "Atividade reaberta",
-    "activity_cancel": "Atividade cancelada",
     "form_assigned": "Formulario atribuido",
     "form_submitted": "Formulario enviado",
     "form_reviewed": "Formulario revisado",
-    "session_created": "Sessao agendada",
+    "session_created": "Consulta agendada",
+    "session_declined_by_patient": "Paciente recusou o horário",
+    "session_observation_added": "Observação do paciente",
+    "session_absence_justified": "Justificativa de falta recebida",
+    "payment_updated": "Pagamento atualizado",
     "session_confirmed_by_patient": "Sessao confirmada pelo paciente",
     "session_confirmed_by_psychologist": "Sessao confirmada pelo psicologo",
     "session_rescheduled": "Sessao remarcada",
@@ -102,9 +96,6 @@ _CHANGE_TYPE_SUMMARY: dict[str, str] = {
 }
 
 _FIELD_LABEL_PT: dict[str, str] = {
-    "activity_id": "atividade",
-    "activity title": "titulo da atividade",
-    "activity_title": "titulo da atividade",
     "answered count": "itens respondidos",
     "answered_count": "itens respondidos",
     "birth date": "data de nascimento",
@@ -299,9 +290,8 @@ def _resolve_event_title(*, category: str, event_type: str) -> str:
 
     if "_" in normalized_type:
         prefix, action = normalized_type.split("_", 1)
-        if prefix in {"activity", "form", "session", "document", "notification"}:
+        if prefix in {"form", "session", "document", "notification"}:
             subject = {
-                "activity": "Atividade",
                 "form": "Formulario",
                 "session": "Sessao",
                 "document": "Documento",
@@ -312,7 +302,6 @@ def _resolve_event_title(*, category: str, event_type: str) -> str:
 
     if normalized_type in {"assigned", "scheduled", "opened", "submitted", "reviewed"}:
         subject = {
-            "activities": "Atividade",
             "forms": "Formulario",
             "sessions": "Sessao",
             "documents": "Documento",
@@ -337,10 +326,10 @@ def _resolve_event_detail(
 ) -> str:
     normalized_type = event_type.strip().lower()
 
+    if category == "payments":
+        return "Pagamento recebido." if payload.get("paid") else "Pagamento em aberto."
     if category == "sessions":
         return _session_detail(normalized_type, payload, fallback_title)
-    if category == "activities":
-        return _activity_detail(normalized_type, payload, fallback_title)
     if category == "forms":
         return _form_detail(normalized_type, payload, fallback_title)
     if category == "documents":
@@ -357,6 +346,10 @@ def _resolve_event_detail(
 
 
 def _session_detail(event_type: str, payload: Mapping[str, object], fallback_title: str) -> str:
+    if event_type == "session_declined_by_patient":
+        return "O horário continua reservado até a profissional alterar a consulta."
+    if event_type in {"session_observation_added", "session_absence_justified"}:
+        return "Consulte a mensagem nos detalhes da consulta."
     if event_type == "session_created":
         start = _format_datetime(payload.get("scheduled_start_at"))
         end = _format_datetime(payload.get("scheduled_end_at"))
@@ -382,54 +375,6 @@ def _session_detail(event_type: str, payload: Mapping[str, object], fallback_tit
         hours_before = _coerce_int(payload.get("reminder_hours_before"))
         if hours_before is not None:
             return f"Lembrete processado para o prazo de {hours_before} hora(s)."
-    return _payload_fallback_summary(payload) or f"{fallback_title}."
-
-
-def _activity_detail(event_type: str, payload: Mapping[str, object], fallback_title: str) -> str:
-    title = _first_text(payload, "title")
-    due = _format_datetime(payload.get("due_at"))
-    send_mode = _first_text(payload, "send_mode")
-    scheduled_send = _format_datetime(payload.get("scheduled_send_at"))
-    reason = _first_text(payload, "reason")
-    elapsed = _coerce_int(payload.get("execution_elapsed_seconds"))
-
-    parts: list[str] = []
-    if title is not None:
-        parts.append(f"Atividade: {title}.")
-    if event_type in {"assigned", "activity_assigned"}:
-        if send_mode == "scheduled" and scheduled_send is not None:
-            parts.append(f"Envio programado para {scheduled_send}.")
-        else:
-            parts.append("Atividade disponivel para o paciente.")
-        if due is not None:
-            parts.append(f"Prazo: {due}.")
-    elif event_type == "scheduled":
-        if scheduled_send is not None:
-            parts.append(f"Envio agendado para {scheduled_send}.")
-        if due is not None:
-            parts.append(f"Prazo previsto: {due}.")
-    elif event_type == "overdue":
-        if due is not None:
-            parts.append(f"O prazo venceu em {due}.")
-        else:
-            parts.append("Prazo da atividade foi excedido.")
-    elif event_type in {
-        "canceled",
-        "reopened",
-        "updated",
-        "completed",
-        "paused",
-        "started",
-        "resumed",
-        "opened",
-    }:
-        if elapsed is not None:
-            parts.append(f"Tempo registrado: {elapsed // 60} min.")
-        if reason is not None:
-            parts.append(f"Motivo: {_sentence_text(reason)}.")
-
-    if parts:
-        return " ".join(parts)
     return _payload_fallback_summary(payload) or f"{fallback_title}."
 
 
@@ -643,7 +588,7 @@ def _resolve_event_label(*, event_type: str, actor_label: str) -> str:
         return f"Registro criado pelo {actor_label}"
     if normalized_type in {"patient_profile_updated", "updated", "reviewed", "form_reviewed"}:
         return f"Atualizacao feita pelo {actor_label}"
-    if normalized_type in {"canceled", "session_canceled", "activity_cancel"}:
+    if normalized_type in {"canceled", "session_canceled"}:
         return f"Cancelamento feito pelo {actor_label}"
     return f"Registro feito pelo {actor_label}"
 

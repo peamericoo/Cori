@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export EXPO_PUBLIC_API_URL=http://127.0.0.1:8100 EXPO_PUBLIC_WS_URL=ws://127.0.0.1:8100/ws
+test -s front-end/dist/index.html
+python3 -c 'import socket; socket.create_server(("127.0.0.1",8190)).close()'
+HOST=127.0.0.1 PORT=8190 node front-end/server.mjs & pid=$!
+trap 'kill "$pid" 2>/dev/null || true' EXIT
+python3 front-end/e2e/measure.py

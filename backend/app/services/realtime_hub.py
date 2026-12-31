@@ -277,16 +277,20 @@ class RealtimeHub:
             }
         )
 
-        slots_only = envelope.get("type") == "slots_changed"
-        availability = slots_only or envelope.get("type") == "availability_changed"
+        availability = envelope.get("type") == "availability_changed"
+        finance = envelope.get("type") == "finance_changed"
+        if finance:
+            payload = json.dumps({"type": "finance_changed"})
         if availability:
             # Never forward tenant, patient, booking, or professional metadata.
             payload = json.dumps({"type": "availability_changed"})
 
         stale: list[WebSocket] = []
         for socket in sockets:
-            if slots_only and not getattr(socket.state, "watching_slots", False):
-                continue
+            if finance:
+                owner = getattr(getattr(socket, "state", None), "professional_user_id", None)
+                if owner is None or str(owner) != envelope.get("owner_id"):
+                    continue
             subscriptions = self._subscriptions.get(socket, set())
             if not availability and not subscriptions.intersection(target_channels):
                 continue

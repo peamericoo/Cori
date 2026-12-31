@@ -1,0 +1,12 @@
+profissional initial placeholders deferred 2
+profissional arrival and stagger verified 14
+profissional automatic reload without password verified
+profissional 10 patterns, preference after reload, revocation and no re-entry verified
+paciente initial placeholders deferred 1
+paciente arrival and stagger verified 12
+paciente passkey reload without password verified
+paciente 10 patterns, preference after reload, revocation and no re-entry verified
+320 light ['corujas.webp']
+390 dark ['lua.webp']
+Loading state under slow response ['hidden', 'visible']
+1440 light ['oliveiras.webp']

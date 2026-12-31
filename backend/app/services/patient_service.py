@@ -5,19 +5,20 @@ from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import status
-from sqlalchemy import Select, asc, desc, func, or_, select, update
+from sqlalchemy import Select, and_, asc, desc, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.models import (
-    Activity,
     AuthRefreshToken,
     Patient,
     PatientProfileChange,
+    Psychologist,
     TimelineEvent,
     User,
 )
 from app.models import Session as ClinicalSession
 from app.schemas.patient import (
+    NextSession,
     PatientContactChannel,
     PatientCreateRequest,
     PatientOverviewBaselineItem,
@@ -554,6 +555,8 @@ class PatientService:
                 .where(User.id == uid)
                 .values(
                     is_active=False,
+                    passkey_handle=None,
+                    passkeys=None,
                     push_enabled=False,
                     activation_digest=None,
                     activation_until=None,
@@ -609,19 +612,87 @@ class PatientService:
         )
         return list(db.scalars(query).all())
 
+    def next_sessions(
+        self, db: Session, *, tenant_id: UUID, actor_user_id: UUID, patient_ids: list[UUID]
+    ) -> dict[UUID, NextSession]:
+        """One ordered PostgreSQL query for the page, without loading visit notes."""
+        if not patient_ids:
+            return {}
+        visit = ClinicalSession
+        upcoming = (
+            select(
+                visit.patient_id,
+                visit.id,
+                visit.scheduled_start_at,
+                visit.status,
+                visit.patient_response,
+            )
+            .where(
+                visit.tenant_id == tenant_id,
+                visit.psychologist.has(Psychologist.user_id == actor_user_id),
+                visit.patient_id.in_(patient_ids),
+                visit.status.in_(UPCOMING_SESSION_STATUSES),
+                visit.scheduled_start_at > _utcnow(),
+            )
+            .distinct(visit.patient_id)
+            .order_by(visit.patient_id, visit.scheduled_start_at, visit.id)
+        )
+        return {
+            row.patient_id: NextSession.model_validate(row, from_attributes=True)
+            for row in db.execute(upcoming)
+        }
+
     def list_timeline_events(
         self,
         db: Session,
         *,
         tenant_id: UUID,
+        actor_user_id: UUID,
         patient_id: UUID,
         limit: int = 120,
+        offset: int = 0,
     ) -> list[TimelineEvent]:
-        query: Select[tuple[TimelineEvent]] = select(TimelineEvent).where(
-            TimelineEvent.tenant_id == tenant_id,
-            TimelineEvent.patient_id == patient_id,
+        # Older payments identify the patient through the appointment only.
+        owned = select(ClinicalSession.id).where(
+            ClinicalSession.tenant_id == tenant_id,
+            ClinicalSession.patient_id == patient_id,
+            ClinicalSession.psychologist.has(Psychologist.user_id == actor_user_id),
         )
-        query = query.order_by(TimelineEvent.created_at.desc()).limit(max(1, min(limit, 500)))
+        profiles = (
+            "patient_profile_created",
+            "patient_profile_updated",
+            "patient_profile_overwritten",
+            "patient_profile_archived",
+            "patient_activated",
+            "intake_approved",
+        )
+        visits = (
+            "session_created",
+            "session_confirmed_by_patient",
+            "session_confirmed_by_psychologist",
+            "session_declined_by_patient",
+            "session_observation_added",
+            "session_absence_justified",
+            "session_rescheduled",
+            "session_canceled",
+            "session_completed",
+            "session_no_show",
+            "payment_updated",
+        )
+        query = select(TimelineEvent).where(
+            TimelineEvent.tenant_id == tenant_id,
+            or_(
+                and_(
+                    TimelineEvent.patient_id == patient_id, TimelineEvent.event_type.in_(profiles)
+                ),
+                and_(TimelineEvent.session_id.in_(owned), TimelineEvent.event_type.in_(visits)),
+            ),
+        )
+        query = (
+            query.order_by(TimelineEvent.created_at.desc(), TimelineEvent.id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
         return list(db.scalars(query).all())
 
     def _count_patient_sessions(
@@ -641,22 +712,6 @@ class PatientService:
         )
         if statuses is not None:
             query = query.where(ClinicalSession.status.in_(statuses))
-        return int(db.scalar(query) or 0)
-
-    def _count_patient_activities(
-        self,
-        db: Session,
-        *,
-        tenant_id: UUID,
-        patient_id: UUID,
-        window: WindowRange,
-    ) -> int:
-        query: Select[tuple[int]] = select(func.count(Activity.id)).where(
-            Activity.tenant_id == tenant_id,
-            Activity.patient_id == patient_id,
-            Activity.assigned_at >= window.start_at,
-            Activity.assigned_at < window.end_at,
-        )
         return int(db.scalar(query) or 0)
 
     def get_patient_overview_kpis(
@@ -686,8 +741,6 @@ class PatientService:
 
         completed_window = _to_day_window(current_local_day, tz=tz)
         upcoming_window = _to_forward_window(current_local_day, tz=tz, days=30)
-        activities_anchor_day = current_local_day - timedelta(days=29)
-        activities_window = _to_forward_window(activities_anchor_day, tz=tz, days=30)
 
         current_completed_sessions = self._count_patient_sessions(
             db,
@@ -703,12 +756,6 @@ class PatientService:
             window=upcoming_window,
             statuses=UPCOMING_SESSION_STATUSES,
         )
-        current_assigned_activities = self._count_patient_activities(
-            db,
-            tenant_id=tenant_id,
-            patient_id=patient_id,
-            window=activities_window,
-        )
 
         patient_created_at = patient.created_at
         if patient_created_at.tzinfo is None:
@@ -721,7 +768,6 @@ class PatientService:
 
         completed_comparisons: list[PatientOverviewKpiComparisonResponse] = []
         upcoming_comparisons: list[PatientOverviewKpiComparisonResponse] = []
-        activities_comparisons: list[PatientOverviewKpiComparisonResponse] = []
         journey_comparisons: list[PatientOverviewKpiComparisonResponse] = []
 
         for item in BASELINE_ITEMS:
@@ -759,19 +805,6 @@ class PatientService:
                 statuses=UPCOMING_SESSION_STATUSES,
             )
 
-            baseline_activity_start = baseline_anchor - timedelta(days=29)
-            activities_baseline_window = _to_forward_window(
-                baseline_activity_start,
-                tz=tz,
-                days=30,
-            )
-            activities_baseline_any = self._count_patient_activities(
-                db,
-                tenant_id=tenant_id,
-                patient_id=patient_id,
-                window=activities_baseline_window,
-            )
-
             journey_baseline_value = (
                 0
                 if baseline_anchor < patient_created_local_day
@@ -800,18 +833,6 @@ class PatientService:
                     window=upcoming_baseline_window,
                     missing_baseline=upcoming_baseline_any == 0,
                     metadata={"baseline_session_records": upcoming_baseline_any},
-                )
-            )
-            activities_comparisons.append(
-                _build_comparison(
-                    item=item,
-                    current_value=float(current_assigned_activities),
-                    baseline_value=(
-                        None if activities_baseline_any == 0 else float(activities_baseline_any)
-                    ),
-                    window=activities_baseline_window,
-                    missing_baseline=activities_baseline_any == 0,
-                    metadata={"baseline_activity_records": activities_baseline_any},
                 )
             )
             journey_comparisons.append(
@@ -851,15 +872,6 @@ class PatientService:
                     window_end_at=upcoming_window.end_at,
                     comparisons=upcoming_comparisons,
                     metadata={"valid_statuses": list(UPCOMING_SESSION_STATUSES)},
-                ),
-                PatientOverviewKpiCardResponse(
-                    key="assigned_activities",
-                    unit="count",
-                    current_value=float(current_assigned_activities),
-                    window_start_at=activities_window.start_at,
-                    window_end_at=activities_window.end_at,
-                    comparisons=activities_comparisons,
-                    metadata={},
                 ),
                 PatientOverviewKpiCardResponse(
                     key="patient_journey_days",

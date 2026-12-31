@@ -16,11 +16,7 @@
 .co .cal-switch {
   display: grid;
   grid-template-columns: 1fr 1.25fr 1fr 1fr;
-  gap: 2px;
   background: var(--paper);
-  border-radius: 20px;
-  border: 1px solid var(--stroke);
-  padding: 3px;
 }
 .co .cal-switch button {
   color: var(--muted);
@@ -29,7 +25,6 @@
   font-size: 14px;
   min-width: 0;
   border: 0;
-  border-radius: 16px;
 }
 .co .cal-switch button[aria-pressed="true"] {
   background: var(--green);
@@ -240,4 +235,157 @@
 }
 .co .cal-date:focus-within {
   outline: 2px solid var(--green);
+}
+
+.co-office .co-sheet .co-event {
+  --visit-tone: var(--gold);
+  border-radius: 0;
+  padding-block: 15px;
+  border-color: color-mix(in srgb, var(--stroke), transparent 20%);
+}
+.co .co-event:has(.confirmed, .completed) {
+  --visit-tone: var(--green);
+}
+.co .co-event:has(.no_show, .canceled) {
+  --visit-tone: var(--red);
+}
+.co .co-event .co-name {
+  border-color: color-mix(in srgb, var(--visit-tone) 60%, transparent);
+}
+.co .co-event .co-chip {
+  background: transparent;
+  padding: 0;
+  color: var(--visit-tone);
+  font-weight: 600;
+}
+.co .co-event:hover {
+  background: color-mix(in srgb, var(--mint) 45%, transparent);
+}
+.co .vs-declined,
+.co .co-name .vs-declined {
+  color: var(--red);
+  font-weight: 600;
+}
+.co .vs-hint {
+  display: inline-flex;
+  color: var(--green);
+}
+.co .cal-success {
+  position: fixed;
+  z-index: 8;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  box-shadow: var(--shade);
+  margin: 0;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.co-office dialog:has(.vs-content) > header h1 {
+  flex: 1;
+}
+.co-office dialog:has(.vs-content) > .co-panorama {
+  height: clamp(50px, 10svh, 95px);
+}
+.vs-content {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.vs-context {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.vs-context > strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+.vs-messages > div {
+  padding: 10px 14px;
+  border-inline-start: 2px solid var(--green);
+  margin-bottom: 14px;
+  background: var(--paper);
+}
+.vs-messages p {
+  white-space: pre-wrap;
+}
+.vs-actions {
+  margin-bottom: 14px;
+}
+.co .vs-actions button.danger:hover {
+  background: var(--rose);
+}
+.vs-history {
+  padding-top: 10px;
+  border-top: 1px solid var(--stroke);
+  display: grid;
+}
+.co .vs-history button {
+  justify-content: flex-start;
+  padding: 10px 6px;
+  gap: 12px;
+  border: 0;
+  color: var(--ink);
+}
+.vs-history button .co-icon {
+  color: var(--green);
+}
+.vs-history button .co-icon:last-child {
+  margin-left: auto;
+}
+.co .vs-timeline .co-quiet {
+  background: var(--mint);
+  color: var(--green);
+  width: 100%;
+  justify-content: start;
+  padding-inline: 12px;
+}
+.co dialog form.vs-form {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  border-top: 1px solid var(--stroke);
+  padding-top: 14px;
+}
+.vs-form textarea {
+  resize: vertical;
+}
+@media (max-width: 850px) {
+  .co .cal-success {
+    bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 540px) {
+  .co .co-planner .co-sheet .co-event,
+  .co .co-home .co-sheet .co-event {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 9px;
+  }
+  .co-office .co-home .co-sheet .co-event .co-chip {
+    max-width: none;
+  }
+  .co .co-sheet .co-event .co-name {
+    font-size: 15px;
+  }
+  .co .co-sheet .co-event .co-chip {
+    font-size: 12px;
+  }
+}
+
+.co .co-planner .cal-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.co .co-planner .cal-tools .co-quiet {
+  color: var(--green);
+}
+@media (max-width: 400px) {
+  .co .co-planner > header .co-primary {
+    padding-inline: 10px;
+  }
+  .co .co-planner .cal-tools {
+    gap: 2px;
+  }
 }

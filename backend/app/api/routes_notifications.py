@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import AuthContext, get_auth_context, get_db, get_tenant_db
 from app.core.link_code import LinkHeader, resolve_link
 from app.models import (
-    Activity,
     ClinicalForm,
     NotificationDelivery,
     Patient,
@@ -125,7 +124,6 @@ def _to_timeline_event(event: TimelineEvent) -> UnifiedTimelineEventResponse:
         actor_label=natural.actor_label,
         actor_id=str(event.actor_id) if event.actor_id is not None else None,
         session_id=str(event.session_id) if event.session_id is not None else None,
-        activity_id=str(event.activity_id) if event.activity_id is not None else None,
         form_id=str(event.form_id) if event.form_id is not None else None,
         notification_delivery_id=str(event.notification_delivery_id)
         if event.notification_delivery_id is not None
@@ -158,7 +156,7 @@ class OfficeNotice(BaseModel):
     id: UUID
     patient_id: UUID | None
     event_type: str
-    entity_type: Literal["session", "activity", "form", "document", "intake"]
+    entity_type: Literal["session", "form", "document", "intake"]
     entity_id: str
     created_at: datetime
 
@@ -200,9 +198,7 @@ def list_office_notices(
             )
         )
 
-    def by_entity(
-        kind: str, model: type[Activity] | type[ClinicalForm] | type[ClinicalSession]
-    ) -> Select[Any]:
+    def by_entity(kind: str, model: type[ClinicalForm] | type[ClinicalSession]) -> Select[Any]:
         key = kind + "_id"
         return projection(kind, key).join(
             model,
@@ -240,7 +236,6 @@ def list_office_notices(
         PatientIntake.submitted_at.is_not(None),
     )
     events = union_all(
-        by_entity("activity", Activity),
         by_entity("form", ClinicalForm),
         by_entity("session", ClinicalSession),
         documents,

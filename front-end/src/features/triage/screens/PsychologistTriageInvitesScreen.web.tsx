@@ -1,16 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { takeOfficeTarget } from "../../../shared/officeTarget";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
-import {
-  Choice,
-  Desk,
-  Empty,
-  Entry,
-  Search,
-  dateText,
-  matches,
-  text,
-} from "../../activities/screens/TaskDesk.web";
+import { Choice, Desk, Empty, Entry, Search, dateText, matches, text } from "./TaskDesk.web";
 import { Review, StepForm } from "../../office/Flow.web";
 import { Failure, Icon, useResource, useSubmit, useToken } from "../../office/ui.web";
 import { createTriageApiClient, type TriageApiClient } from "../api/triageApiClient";
@@ -184,22 +175,19 @@ function Invite({
               : undefined,
         },
       ]}
-      onSubmit={(e) => {
+      onSubmit={(e, dismiss) => {
         const data = new FormData(e.currentTarget);
-        void save.run(
-          async () =>
-            done(
-              await apiClient.createInvite(token, {
-                mode,
-                expiresInHours: Number(text(data, "hours")),
-                inviteMessage: text(data, "message") || undefined,
-                customQuestions: custom
-                  ? questions.map((prompt) => ({ prompt: prompt.trim(), required: true }))
-                  : undefined,
-              }),
-            ),
-          "",
-        );
+        void save.run(async () => {
+          const invite = await apiClient.createInvite(token, {
+            mode,
+            expiresInHours: Number(text(data, "hours")),
+            inviteMessage: text(data, "message") || undefined,
+            customQuestions: custom
+              ? questions.map((prompt) => ({ prompt: prompt.trim(), required: true }))
+              : undefined,
+          });
+          dismiss(() => done(invite));
+        }, "");
       }}
     />
   );
@@ -227,9 +215,10 @@ function Detail({
     ),
   );
   const detail = result.data?.detail;
+  let review;
   if (detail && action) {
     const required = action !== "approve";
-    return (
+    review = (
       <StepForm
         busy={save.busy}
         notice={save.notice}
@@ -289,11 +278,11 @@ function Detail({
             ),
           },
         ]}
-        onSubmit={(e) => {
+        onSubmit={(e, dismiss) => {
           const note = text(new FormData(e.currentTarget), "note");
           void save.run(async () => {
             await apiClient.reviewIntake(token, id, { action, note: note || undefined });
-            back();
+            dismiss(back);
           }, "");
         }}
       />
@@ -310,6 +299,7 @@ function Detail({
           Voltar à lista
         </button>
       </div>
+      {review}
       {result.error && <Failure message={result.error} again={result.retry} />}
       {!result.error && !detail && <p role="status">Abrindo triagem…</p>}
       {detail && (
@@ -331,7 +321,7 @@ function Detail({
           {detail.complementRequestNote && <p>{detail.complementRequestNote}</p>}
           {detail.reviewNote && <p>{detail.reviewNote}</p>}
           {(detail.status === "submitted" || detail.status === "complement_requested") && (
-            <div className="crdesk-actions">
+            <div className="crdesk-actions co-action-group">
               <button
                 className="co-primary"
                 data-testid="triage-approve"
@@ -394,7 +384,7 @@ function Ready({ invite, close }: { invite: IntakeInviteCreateResult; close: () 
         <p>Válido até {dateText(invite.inviteExpiresAt)}</p>
         {visible && <code>{invite.inviteLink}</code>}
       </div>
-      <div className="crdesk-actions">
+      <div className="crdesk-actions co-action-group">
         <button className="co-primary" onClick={copy}>
           <Icon name="copy-outline" />
           Copiar link
@@ -432,20 +422,19 @@ export function PsychologistTriageInvitesScreen({
       if (target) select(target);
     }
   }, [owner]);
-  if (creating)
-    return (
-      <Invite
-        apiClient={apiClient}
-        close={() => create(false)}
-        done={(invite) => {
-          create(false);
-          show(invite);
-          queue.retry();
-        }}
-      />
-    );
-  if (ready) return <Ready invite={ready} close={() => show(undefined)} />;
-  if (selected)
+  const invite = creating && (
+    <Invite
+      apiClient={apiClient}
+      close={() => create(false)}
+      done={(invite) => {
+        create(false);
+        show(invite);
+        queue.retry();
+      }}
+    />
+  );
+  if (!creating && ready) return <Ready invite={ready} close={() => show(undefined)} />;
+  if (!creating && selected)
     return (
       <Detail
         id={selected}
@@ -476,6 +465,7 @@ export function PsychologistTriageInvitesScreen({
         </button>
       }
     >
+      {invite}
       {queue.error && <Failure message={queue.error} again={queue.retry} />}
       {!queue.data && !queue.error && <p role="status">Carregando triagens…</p>}
       {queue.data &&

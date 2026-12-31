@@ -1,7 +1,7 @@
 import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { FlashList, type ListRenderItem } from "@shopify/flash-list";
-import { Ionicons } from "@expo/vector-icons";
+import { Icon, type IconName } from "../../../shared/ui/Icon";
 import { useFocusEffect } from "@react-navigation/native";
 import { useNavigation } from "expo-router";
 import {
@@ -12,7 +12,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentProps,
 } from "react";
 import {
   ActivityIndicator,
@@ -32,14 +31,9 @@ import {
 
 import { typographyContract } from "../../../shared/ui/typography";
 import {
-  createDefaultKpiDeckPreferences,
+KpiDeckCard, createDefaultKpiDeckPreferences,
   type KpiDeckCardDefinition,
 } from "../../../shared/ui/KpiStackDeck";
-import {
-  createActivitiesApiClient,
-  type ActivitiesApiClient,
-} from "../../activities/api/activitiesApiClient";
-import type { ActivityItem } from "../../activities/api/types";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
 import { authStore } from "../../auth/store/authStore";
 import { createFormsApiClient, type FormsApiClient } from "../../forms/api/formsApiClient";
@@ -82,17 +76,14 @@ import {
 
 const patientsApiClient = createPatientsApiClient();
 const notificationsApiClient = createNotificationsApiClient();
-const activitiesApiClient = createActivitiesApiClient();
 const formsApiClient = createFormsApiClient();
 const sessionsApiClient = createSessionsApiClient();
 const PATIENTS_PULL_HINT_SEEN_STORAGE_KEY = "patients.pull_hint_seen.v1";
 
 type PatientsStep = "list" | "detail";
-type IoniconName = ComponentProps<typeof Ionicons>["name"];
 type PatientOverviewCardId =
   | "completed_sessions"
   | "upcoming_sessions"
-  | "assigned_activities"
   | "patient_journey_days";
 type TimelineCategoryFilter =
   | NotificationCategory
@@ -113,14 +104,12 @@ interface PatientChangePreview {
 interface PsychologistPatientsScreenProps {
   apiClient?: PatientsApiClient;
   notificationsClient?: NotificationsApiClient;
-  activitiesClient?: ActivitiesApiClient;
   formsClient?: FormsApiClient;
   sessionsClient?: SessionsApiClient;
 }
 
 const TIMELINE_CATEGORY_FILTERS: TimelineCategoryFilter[] = [
   "sessions",
-  "activities",
   ...(Platform.OS === "web" ? [] : ["forms" as const]),
   "documents",
   "notifications",
@@ -132,7 +121,6 @@ const TIMELINE_CATEGORY_FILTERS: TimelineCategoryFilter[] = [
 
 const TIMELINE_CATEGORY_LABEL: Record<TimelineCategoryFilter, string> = {
   sessions: "Sessoes",
-  activities: "Atividades",
   forms: "Formularios",
   documents: "Documentos",
   notifications: "Notificacoes",
@@ -144,7 +132,6 @@ const TIMELINE_CATEGORY_LABEL: Record<TimelineCategoryFilter, string> = {
 
 const TIMELINE_ACCENT_COLOR: Record<TimelineCategoryFilter, string> = {
   sessions: "#0284C7",
-  activities: "#7C3AED",
   forms: "#4F46E5",
   documents: "#0EA5E9",
   notifications: "#EA580C",
@@ -154,9 +141,8 @@ const TIMELINE_ACCENT_COLOR: Record<TimelineCategoryFilter, string> = {
   payments: "#16A34A",
 };
 
-const TIMELINE_CATEGORY_ICON: Record<TimelineCategoryFilter, IoniconName> = {
+const TIMELINE_CATEGORY_ICON: Record<TimelineCategoryFilter, IconName> = {
   sessions: "calendar-outline",
-  activities: "pulse-outline",
   forms: "document-text-outline",
   documents: "document-attach-outline",
   notifications: "notifications-outline",
@@ -182,7 +168,6 @@ interface PatientCardListItem {
 }
 
 interface WorkspaceCollections {
-  activities: ActivityItem[];
   forms: ClinicalFormListItem[];
 }
 
@@ -201,7 +186,6 @@ const DETAIL_WORKSPACE_LOAD_DEFER_MS =
 const OVERVIEW_DECK_PREFERENCES = createDefaultKpiDeckPreferences<PatientOverviewCardId>([
   "completed_sessions",
   "upcoming_sessions",
-  "assigned_activities",
   "patient_journey_days",
 ]);
 
@@ -529,14 +513,9 @@ async function loadPatientSessionsFromYearRange(params: {
 }
 
 function processWorkspaceCollections(
-  activities: ActivityItem[],
   forms: ClinicalFormListItem[],
   patientId: string,
 ): WorkspaceCollections {
-  const filteredActivities = activities.filter((item) => item.patientId === patientId);
-  filteredActivities.sort(
-    (left, right) => new Date(right.assignedAt).getTime() - new Date(left.assignedAt).getTime(),
-  );
 
   const filteredForms = forms.filter((item) => item.patientId === patientId);
   filteredForms.sort((left, right) => {
@@ -546,7 +525,6 @@ function processWorkspaceCollections(
   });
 
   return {
-    activities: filteredActivities,
     forms: filteredForms,
   };
 }
@@ -554,7 +532,6 @@ function processWorkspaceCollections(
 export function PsychologistPatientsScreen({
   apiClient = patientsApiClient,
   notificationsClient = notificationsApiClient,
-  activitiesClient = activitiesApiClient,
   formsClient = formsApiClient,
   sessionsClient = sessionsApiClient,
 }: PsychologistPatientsScreenProps) {
@@ -591,7 +568,6 @@ export function PsychologistPatientsScreen({
   const [selectedDeliveries, setSelectedDeliveries] = useState<NotificationDelivery[]>([]);
   const [, setSelectedNotificationPreferences] =
     useState<NotificationPreferences | null>(null);
-  const [selectedActivities, setSelectedActivities] = useState<ActivityItem[]>([]);
   const [selectedForms, setSelectedForms] = useState<ClinicalFormListItem[]>([]);
   const [selectedSessions, setSelectedSessions] = useState<SessionAgendaItem[]>([]);
   const [selectedOverviewKpis, setSelectedOverviewKpis] = useState<PatientOverviewKpis | null>(null);
@@ -614,7 +590,6 @@ export function PsychologistPatientsScreen({
 
   const [timelineFilters, setTimelineFilters] = useState<Record<TimelineCategoryFilter, boolean>>({
     sessions: true,
-    activities: true,
     forms: Platform.OS !== "web",
     documents: true,
     notifications: true,
@@ -801,12 +776,12 @@ export function PsychologistPatientsScreen({
   }, []);
 
   const processWorkspaceCollectionsOnRuntime = useCallback(
-    async (activities: ActivityItem[], forms: ClinicalFormListItem[], patientId: string) => {
+    async (forms: ClinicalFormListItem[], patientId: string) => {
       // 🚀 PERFORMANCE: pré-processamento pesado é adiado para o próximo tick, evitando disputar o mesmo frame da navegação.
       await new Promise<void>((resolve) => {
         setTimeout(resolve, 0);
       });
-      return processWorkspaceCollections(activities, forms, patientId);
+      return processWorkspaceCollections(forms, patientId);
     },
     [],
   );
@@ -996,7 +971,6 @@ export function PsychologistPatientsScreen({
 
       const timelineCategories: NotificationCategory[] = [
         "sessions",
-        "activities",
         ...(Platform.OS === "web" ? [] : ["forms" as const]),
         "documents",
         "notifications",
@@ -1032,7 +1006,6 @@ export function PsychologistPatientsScreen({
           setSelectedUnifiedTimeline([]);
           setSelectedDeliveries([]);
           setSelectedNotificationPreferences(null);
-          setSelectedActivities([]);
           setSelectedForms([]);
           setSelectedSessions([]);
           setSelectedOverviewKpis(null);
@@ -1057,7 +1030,6 @@ export function PsychologistPatientsScreen({
           unifiedTimelineResult,
           deliveriesResult,
           preferencesResult,
-          activitiesResult,
           formsResult,
           overviewKpisResult,
         ] = await Promise.allSettled([
@@ -1079,7 +1051,6 @@ export function PsychologistPatientsScreen({
             (token) => notificationsClient.getPatientPreferences(token, patientId),
             controller.signal,
           ),
-          runWithTokenRetry((token) => activitiesClient.listActivities(token, { limit: 500 }), controller.signal),
           Platform.OS === "web" ? Promise.resolve([]) : runWithTokenRetry((token) => formsClient.listForms(token, { limit: 500 }), controller.signal),
           overviewKpisPromise,
         ]);
@@ -1104,10 +1075,8 @@ export function PsychologistPatientsScreen({
               })
             : [];
 
-        const rawActivities = activitiesResult.status === "fulfilled" ? activitiesResult.value : [];
         const rawForms = formsResult.status === "fulfilled" ? formsResult.value : [];
         const nextCollections = await processWorkspaceCollectionsOnRuntime(
-          rawActivities,
           rawForms,
           patientId,
         );
@@ -1143,7 +1112,6 @@ export function PsychologistPatientsScreen({
           unifiedTimelineResult,
           deliveriesResult,
           preferencesResult,
-          activitiesResult,
           formsResult,
           overviewKpisResult,
         ].some((result) => result.status === "rejected");
@@ -1162,7 +1130,6 @@ export function PsychologistPatientsScreen({
           setSelectedNotificationPreferences(
             preferencesResult.status === "fulfilled" ? preferencesResult.value : null,
           );
-          setSelectedActivities(nextCollections.activities);
           setSelectedForms(nextCollections.forms);
           setSelectedSessions(nextSessions);
           setSelectedOverviewKpis(
@@ -1194,7 +1161,6 @@ export function PsychologistPatientsScreen({
     },
     [
       accessToken,
-      activitiesClient,
       apiClient,
       formsClient,
       notificationsClient,
@@ -1229,7 +1195,7 @@ export function PsychologistPatientsScreen({
         step === "list"
           ? () => (
               <View style={[styles.headerSearchWrap, { width: headerSearchWidth }]}>
-                <Ionicons name="search-outline" size={14} color="#64748B" />
+                <Icon name="search-outline" size={14} color="#64748B" />
                 <TextInput
                   value={searchQuery}
                   onChangeText={setSearchQuery}
@@ -1316,7 +1282,6 @@ export function PsychologistPatientsScreen({
     }).length;
   }, [selectedSessions]);
 
-  const assignedActivitiesCount = selectedActivities.length;
 
   const patientJourneyDays = useMemo(() => {
     const createdAtRaw = detailPatient?.createdAt ?? null;
@@ -1350,7 +1315,6 @@ export function PsychologistPatientsScreen({
       if (
         card.key === "completed_sessions" ||
         card.key === "upcoming_sessions" ||
-        card.key === "assigned_activities" ||
         card.key === "patient_journey_days"
       ) {
         byKey.set(card.key, card);
@@ -1393,22 +1357,6 @@ export function PsychologistPatientsScreen({
     };
   }, [overviewCardsByKey, upcomingSessionsCount]);
 
-  const assignedActivitiesOverviewDefinition = useMemo<
-    KpiDeckCardDefinition<PatientOverviewCardId>
-  >(() => {
-    const card = overviewCardsByKey.get("assigned_activities") ?? null;
-    return {
-      id: "assigned_activities",
-      title: "Atividades atribuidas",
-      format: "count",
-      value: card?.currentValue ?? assignedActivitiesCount,
-      comparisonValues: resolveOverviewComparisonValues(card),
-      nounSingular: "atividade",
-      nounPlural: "atividades",
-      emptyValueText: "0",
-      noCurrentDataText: "Sem atividades atribuídas.",
-    };
-  }, [assignedActivitiesCount, overviewCardsByKey]);
 
   const patientJourneyOverviewDefinition = useMemo<
     KpiDeckCardDefinition<PatientOverviewCardId>
@@ -1530,18 +1478,6 @@ export function PsychologistPatientsScreen({
         });
       }
 
-      for (const activity of selectedActivities) {
-        items.push({
-          id: `activity-fallback-${activity.id}`,
-          category: "activities",
-          categoryLabel: TIMELINE_CATEGORY_LABEL.activities,
-          title: activity.title,
-          eventLabel: `Status ${formatTimelineEventLabel(activity.status)}`,
-          detail: `Prazo ${formatDateTimePtBr(activity.dueAt)}.`,
-          occurredAt: activity.assignedAt,
-          accentColor: TIMELINE_ACCENT_COLOR.activities,
-        });
-      }
 
       for (const form of selectedForms) {
         const referenceDate =
@@ -1581,7 +1517,6 @@ export function PsychologistPatientsScreen({
       (left, right) => new Date(right.occurredAt).getTime() - new Date(left.occurredAt).getTime(),
     );
   }, [
-    selectedActivities,
     selectedDeliveries,
     detailPatient,
     selectedForms,
@@ -1633,24 +1568,6 @@ export function PsychologistPatientsScreen({
     type CandidateItem = PatientWorkspaceFeedItem & { sortAtMs: number };
     const candidates: CandidateItem[] = [];
 
-    for (const activity of selectedActivities) {
-      const dueAtMs = new Date(activity.dueAt).getTime();
-      const assignedAtMs = new Date(activity.assignedAt).getTime();
-      const sortAtMs = Number.isFinite(dueAtMs)
-        ? dueAtMs
-        : Number.isFinite(assignedAtMs)
-          ? assignedAtMs
-          : 0;
-      candidates.push({
-        id: `activity-${activity.id}`,
-        kind: "activity",
-        title: activity.title,
-        status: activity.status,
-        whenLabel: `Prazo ${formatDateTimePtBr(activity.dueAt)}`,
-        accentColor: "#7C3AED",
-        sortAtMs,
-      });
-    }
 
     for (const form of selectedForms) {
       const scheduleMs = form.scheduledSendAt ? new Date(form.scheduledSendAt).getTime() : Number.NaN;
@@ -1686,7 +1603,7 @@ export function PsychologistPatientsScreen({
         whenLabel: item.whenLabel,
         accentColor: item.accentColor,
       }));
-  }, [selectedActivities, selectedForms]);
+  }, [selectedForms]);
 
   const workspaceTotalPages = useMemo(
     () => Math.max(1, Math.ceil(workspaceFeedItems.length / WORKSPACE_PAGE_SIZE)),
@@ -1719,7 +1636,6 @@ export function PsychologistPatientsScreen({
       // 🚀 PERFORMANCE: mantém abertura responsiva; apenas estados visíveis na visão inicial são resetados imediatamente.
       startTransition(() => {
         setSelectedPatientDetail(cachedDetail);
-        setSelectedActivities([]);
         setSelectedForms([]);
         setSelectedSessions([]);
         setSelectedOverviewKpis(null);
@@ -1762,7 +1678,6 @@ export function PsychologistPatientsScreen({
         setSelectedUnifiedTimeline([]);
         setSelectedDeliveries([]);
         setSelectedNotificationPreferences(null);
-        setSelectedActivities([]);
         setSelectedForms([]);
         setSelectedSessions([]);
         setSelectedOverviewKpis(null);
@@ -1875,7 +1790,6 @@ export function PsychologistPatientsScreen({
     startTransition(() => {
       setTimelineFilters({
         sessions: true,
-        activities: true,
         forms: Platform.OS !== "web",
         documents: true,
         notifications: true,
@@ -2147,14 +2061,12 @@ export function PsychologistPatientsScreen({
                         />
                       </View>
                       <View style={styles.overviewDeckColumn}>
-                        <PatientOverviewKpiCarousel
-                          primaryDefinition={assignedActivitiesOverviewDefinition}
-                          secondaryDefinition={patientJourneyOverviewDefinition}
-                          primaryPreferences={OVERVIEW_DECK_PREFERENCES.assigned_activities}
-                          secondaryPreferences={OVERVIEW_DECK_PREFERENCES.patient_journey_days}
+<KpiDeckCard
+definition={patientJourneyOverviewDefinition}
+preferences={OVERVIEW_DECK_PREFERENCES.patient_journey_days}
                           loading={detailLoading}
                           comparisonError={null}
-                          deckHeight={overviewDeckHeight}
+cardStyle={{minHeight:overviewDeckHeight}}
                         />
                       </View>
                     </View>
@@ -2214,19 +2126,19 @@ export function PsychologistPatientsScreen({
                     <Text style={styles.sectionHeading}>Detalhes do contato</Text>
                     <View style={styles.contactInfoList}>
                       <View style={styles.contactInfoRow}>
-                        <Ionicons name="call-outline" size={16} color="#1D4ED8" />
+                        <Icon name="call-outline" size={16} color="#1D4ED8" />
                         <Text style={styles.contactInfoText}>
                           {`Telefone principal: ${detailPatient.phone ?? "Nao informado"}`}
                         </Text>
                       </View>
                       <View style={styles.contactInfoRow}>
-                        <Ionicons name="person-outline" size={16} color="#475467" />
+                        <Icon name="person-outline" size={16} color="#475467" />
                         <Text style={styles.contactInfoText}>
                           {`Contato de emergencia: ${detailPatient.emergencyContactName ?? "Nao informado"}`}
                         </Text>
                       </View>
                       <View style={styles.contactInfoRow}>
-                        <Ionicons name="alert-circle-outline" size={16} color="#DC2626" />
+                        <Icon name="alert-circle-outline" size={16} color="#DC2626" />
                         <Text style={styles.contactInfoText}>
                           {`Telefone de emergencia: ${detailPatient.emergencyContactPhone ?? "Nao informado"}`}
                         </Text>
@@ -2235,7 +2147,7 @@ export function PsychologistPatientsScreen({
                   </View>
 
                   <View style={styles.detailSection}>
-                    <Text style={styles.sectionHeading}>{Platform.OS === "web" ? "Atividades" : "Atividades + Formularios"}</Text>
+<Text style={styles.sectionHeading}>Formulários</Text>
                     <PatientWorkspaceFeed items={pagedWorkspaceFeedItems} />
 
                     {workspaceFeedItems.length > WORKSPACE_PAGE_SIZE ? (

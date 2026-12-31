@@ -1,3 +1,5 @@
+import { ScreenAction } from "./ActionDock.web";
+import { Landscape } from "./Landscape.web";
 import { useCallback, useState } from "react";
 import { authStore } from "../auth/store/authStore";
 import { createPracticeProfileApiClient } from "../practice-profile/api/practiceProfileApiClient";
@@ -99,39 +101,42 @@ function ProfileEditor({
       },
     };
   }
-  if (!editing)
-    return (
-      <section className="co-config">
-        <header>
-          <h1>Consultório</h1>
-          <button
-            className="co-primary"
-            onClick={() => {
-              reset();
-              warn("");
-              setDraft(saved);
-              edit(true);
-            }}
-          >
-            <Icon name="pencil-outline" />
-            Editar consultório
-          </button>
-        </header>
-        {notice}
-        <div className="co-sheet">
-          <Summary draft={saved} />
-          <div className="co-info-line">
-            <span>Valores de referência</span>
-            <Info label="Valores do consultório">
-              O financeiro usa os lançamentos de cada consulta. As tarifas e taxas deste perfil
-              servem de referência.
-            </Info>
-          </div>
+  const summary = !first && (
+    <section className="co-config">
+      <header className="co-vista">
+        <Landscape scene="practice" />
+        <h1>Consultório</h1>
+      </header>
+      <ScreenAction>
+        <button
+          className="co-primary"
+          onClick={() => {
+            reset();
+            warn("");
+            setDraft(saved);
+            edit(true);
+          }}
+        >
+          <Icon name="pencil-outline" />
+          Editar consultório
+        </button>
+      </ScreenAction>
+      {!editing && notice}
+      <div className="co-sheet">
+        <Summary draft={saved} />
+        <div className="co-info-line">
+          <span>Valores de referência</span>
+          <Info label="Valores do consultório">
+            O financeiro usa os lançamentos de cada consulta. As tarifas e taxas deste perfil servem
+            de referência.
+          </Info>
         </div>
-      </section>
-    );
+      </div>
+    </section>
+  );
+  if (!editing) return summary;
 
-  return (
+  const form = (
     <StepForm
       steps={[
         {
@@ -391,7 +396,7 @@ function ProfileEditor({
               edit(false);
             }
       }
-      onSubmit={(e) => {
+      onSubmit={(e, dismiss) => {
         e.preventDefault();
         const payload = toPracticeProfileUpsertPayload(draft);
         if (!payload) {
@@ -403,10 +408,16 @@ function ProfileEditor({
           if (first) await authStore.actions.setOnboardingCompleted(updated.onboardingCompleted);
           else {
             setSaved(draftFromPracticeProfile(updated));
-            edit(false);
+            dismiss(() => edit(false));
           }
         });
       }}
     />
+  );
+  return (
+    <>
+      {summary}
+      {form}
+    </>
   );
 }

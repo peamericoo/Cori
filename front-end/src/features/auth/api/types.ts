@@ -34,7 +34,7 @@ export interface ProfileResponse {
 
 export interface AuthTokens {
   accessToken: string;
-  refreshToken: string;
+  refreshToken: string | null;
   accessExpiresIn: number;
   refreshExpiresIn: number;
 }

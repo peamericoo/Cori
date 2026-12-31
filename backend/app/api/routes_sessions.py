@@ -20,6 +20,7 @@ from app.schemas.session import (
     SessionDetailResponse,
     SessionLocationMode,
     SessionPublicConfirmResponse,
+    SessionPublicItem,
     SessionPublicListResponse,
     SessionReminderRunResponse,
     SessionStatus,
@@ -31,44 +32,45 @@ from app.services.session_service import SessionServiceError, session_service
 router = APIRouter(tags=["sessions"])
 
 
-def _to_agenda_item(clinical_session: ClinicalSession) -> SessionAgendaItemResponse:
-    patient_name = clinical_session.patient.full_name if clinical_session.patient else "Paciente"
-    return SessionAgendaItemResponse(
-        id=str(clinical_session.id),
-        updated_at=clinical_session.updated_at,
-        patient_id=str(clinical_session.patient_id),
-        patient_name=patient_name,
-        psychologist_id=str(clinical_session.psychologist_id),
-        status=cast(SessionStatus, clinical_session.status),
-        location_mode=cast(SessionLocationMode, clinical_session.location_mode),
-        scheduled_start_at=clinical_session.scheduled_start_at,
-        scheduled_end_at=clinical_session.scheduled_end_at,
-        confirmation_token_expires_at=clinical_session.confirmation_token_expires_at,
+def _public_item(visit: ClinicalSession) -> SessionPublicItem:
+    return SessionPublicItem(
+        id=str(visit.id),
+        updated_at=visit.updated_at,
+        patient_id=str(visit.patient_id),
+        patient_name=visit.patient.full_name if visit.patient else "Paciente",
+        psychologist_id=str(visit.psychologist_id),
+        status=cast(SessionStatus, visit.status),
+        location_mode=cast(SessionLocationMode, visit.location_mode),
+        scheduled_start_at=visit.scheduled_start_at,
+        scheduled_end_at=visit.scheduled_end_at,
+        confirmation_token_expires_at=visit.confirmation_token_expires_at,
     )
 
 
-def _to_detail(clinical_session: ClinicalSession) -> SessionDetailResponse:
-    patient_name = clinical_session.patient.full_name if clinical_session.patient else "Paciente"
+def _to_agenda_item(visit: ClinicalSession) -> SessionAgendaItemResponse:
+    return SessionAgendaItemResponse(
+        **_public_item(visit).model_dump(),
+        patient_response=visit.patient_response,
+        patient_responded_at=visit.patient_responded_at,
+        has_patient_observation=bool(visit.patient_observation),
+        absence_justified_at=visit.absence_justified_at,
+    )
+
+
+def _to_detail(visit: ClinicalSession) -> SessionDetailResponse:
     return SessionDetailResponse(
-        id=str(clinical_session.id),
-        tenant_id=str(clinical_session.tenant_id),
-        patient_id=str(clinical_session.patient_id),
-        patient_name=patient_name,
-        psychologist_id=str(clinical_session.psychologist_id),
-        status=cast(SessionStatus, clinical_session.status),
-        location_mode=cast(SessionLocationMode, clinical_session.location_mode),
-        scheduled_start_at=clinical_session.scheduled_start_at,
-        scheduled_end_at=clinical_session.scheduled_end_at,
-        meeting_link=clinical_session.meeting_link,
-        notes=clinical_session.notes,
-        cancellation_reason=clinical_session.cancellation_reason,
-        canceled_at=clinical_session.canceled_at,
-        confirmed_at=clinical_session.confirmed_at,
-        confirmed_by=clinical_session.confirmed_by,
-        rescheduled_at=clinical_session.rescheduled_at,
-        confirmation_token_expires_at=clinical_session.confirmation_token_expires_at,
-        created_at=clinical_session.created_at,
-        updated_at=clinical_session.updated_at,
+        **_to_agenda_item(visit).model_dump(),
+        tenant_id=str(visit.tenant_id),
+        patient_observation=visit.patient_observation,
+        absence_justification=visit.absence_justification,
+        meeting_link=visit.meeting_link,
+        notes=visit.notes,
+        cancellation_reason=visit.cancellation_reason,
+        canceled_at=visit.canceled_at,
+        confirmed_at=visit.confirmed_at,
+        confirmed_by=visit.confirmed_by,
+        rescheduled_at=visit.rescheduled_at,
+        created_at=visit.created_at,
     )
 
 
@@ -107,7 +109,7 @@ def create_session(
         tenant_id=context.tenant_id,
         patient_id=created.session.patient_id,
         event_type="session_created",
-        title="Nova sessao agendada",
+        title="Nova consulta para confirmar",
         body="Você tem uma atualização no Cori.",
         metadata={"session_id": str(created.session.id)},
     )
@@ -135,6 +137,7 @@ def list_agenda(
     sessions = session_service.list_agenda(
         db,
         tenant_id=context.tenant_id,
+        actor_user_id=context.user_id,
         view=view,
         reference_date=reference_date or datetime.now(tz).date(),
         tz=tz,
@@ -152,6 +155,7 @@ def get_session_detail(
         db,
         tenant_id=context.tenant_id,
         session_id=session_id,
+        actor_user_id=context.user_id,
     )
     if clinical_session is None:
         raise HTTPException(status_code=404, detail="Sessao nao encontrada.")
@@ -181,7 +185,13 @@ def apply_session_action(
         tenant_id=context.tenant_id,
         patient_id=clinical_session.patient_id,
         event_type=f"session_{payload.action}",
-        title="Sessao atualizada",
+        title={
+            "confirm": "Consulta confirmada",
+            "reschedule": "Novo horário para confirmar",
+            "cancel": "Consulta cancelada",
+            "no_show": "Falta registrada",
+            "complete": "Consulta realizada",
+        }[payload.action],
         body="Você tem uma atualização no Cori.",
         metadata={"session_id": str(clinical_session.id), "status": clinical_session.status},
     )
@@ -199,6 +209,7 @@ def list_session_timeline_events(
         db,
         tenant_id=context.tenant_id,
         session_id=session_id,
+        actor_user_id=context.user_id,
     )
     if clinical_session is None:
         raise HTTPException(status_code=404, detail="Sessao nao encontrada.")
@@ -232,7 +243,7 @@ def public_list_sessions(
     return SessionPublicListResponse(
         patient_id=str(patient.id),
         patient_name=patient.full_name,
-        sessions=[_to_agenda_item(item) for item in sessions],
+        sessions=[_public_item(item) for item in sessions],
     )
 
 

@@ -1,3 +1,5 @@
+import { Disclosure } from "../office/Disclosure.web";
+import { DeviceAccess } from "../auth/screens/DeviceAccess.web";
 import { Info } from "../office/Flow.web";
 import { ThemeChoices } from "../office/ThemeChoices.web";
 import { SoundSettings } from "../sounds/SoundSettings.web";
@@ -45,15 +47,15 @@ export function Account({
         <InstallApp compact />
       </section>
       {guide}
-      <details name="settings">
+      <Disclosure name="settings">
         <summary>Aparência</summary>
         <ThemeChoices compact />
-      </details>
-      <details name="settings">
+      </Disclosure>
+      <Disclosure name="settings">
         <summary>Sons da Cori</summary>
         <SoundSettings inline />
-      </details>
-      <details name="settings">
+      </Disclosure>
+      <Disclosure name="settings">
         <summary>Avisos neste aparelho</summary>
         <PushSettings patient key={String(data.push_enabled)} token={token} onChange={refresh} />
         {data.push_enabled && (
@@ -74,14 +76,15 @@ export function Account({
             Desativar em todos os aparelhos
           </button>
         )}
-      </details>
-      <details name="settings">
+      </Disclosure>
+      <DeviceAccess />
+      <Disclosure name="settings">
         <summary>Meus acessos</summary>
         <div className="pt-row">
           <span>Encerre os acessos desconhecidos.</span>
           <Info label="Sobre meus acessos">
-            As datas mostram quando as sessões expiram. Se sair sem internet, encerre o acesso
-            anterior aqui e confira as permissões do navegador.
+            As datas mostram quando as sessões expiram. Se a saída falhar, encerre o acesso anterior
+            aqui e confira as permissões do navegador.
           </Info>
         </div>
         {error ? (
@@ -116,8 +119,8 @@ export function Account({
             </div>
           ))
         )}
-      </details>
-      <details name="settings">
+      </Disclosure>
+      <Disclosure name="settings">
         <summary>Dados e privacidade</summary>
         <div className="pt-stack">
           <div className="pt-row">
@@ -160,10 +163,10 @@ export function Account({
             Solicitar análise
           </button>
         </div>
-      </details>
+      </Disclosure>
       {!navigator.onLine && (
         <p role="alert">
-          Ao sair sem internet, o acesso pode ficar ativo. Encerre a sessão anterior ao voltar.
+          Se a saída falhar, o acesso pode ficar ativo. Encerre a sessão anterior ao voltar.
         </p>
       )}
       <button onClick={() => void authStore.actions.logout()}>

@@ -8,7 +8,7 @@ from fastapi import status
 from sqlalchemy import Select, delete, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DBSession
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import aliased, joinedload
 
 from app.models import (
     Patient,
@@ -20,9 +20,13 @@ from app.models import (
 from app.models import (
     Session as ClinicalSession,
 )
-from app.schemas.session import AgendaView, SessionActionRequest, SessionCreateRequest
-from app.services.availability import changes_published_slots, check_availability
-from app.services.notification_outbox import invalidate_slots
+from app.schemas.session import (
+    AgendaView,
+    PatientSessionAction,
+    SessionActionRequest,
+    SessionCreateRequest,
+)
+from app.services.availability import check_availability
 from app.services.patient_link_scope import bind_active_patient
 from app.services.timeline_service import append_timeline_event
 
@@ -188,11 +192,13 @@ class SessionService:
         *,
         tenant_id: UUID,
         session_id: UUID,
+        actor_user_id: UUID,
     ) -> ClinicalSession | None:
         return db.scalar(
             select(ClinicalSession).where(
                 ClinicalSession.tenant_id == tenant_id,
                 ClinicalSession.id == session_id,
+                ClinicalSession.psychologist.has(Psychologist.user_id == actor_user_id),
             )
         )
 
@@ -204,7 +210,6 @@ class SessionService:
         actor_user_id: UUID,
         payload: SessionCreateRequest,
         patient_sessions_base_url: str,
-        actor_patient_id: UUID | None = None,
     ) -> SessionCreationResult:
         try:
             patient_uuid = UUID(payload.patient_id)
@@ -218,8 +223,6 @@ class SessionService:
             payload.scheduled_start_at,
             payload.scheduled_end_at,
         )
-        if actor_patient_id is not None and actor_patient_id != patient_uuid:
-            raise SessionServiceError(status_code=404, detail="Paciente não encontrado.")
         patient = self._get_patient_for_tenant(db, tenant_id=tenant_id, patient_id=patient_uuid)
         psychologist = self.get_psychologist_for_user(
             db,
@@ -235,8 +238,8 @@ class SessionService:
             tenant_id=tenant_id,
             patient_id=patient.id,
             psychologist_id=psychologist.id,
-            created_by_user_id=actor_user_id if actor_patient_id is None else None,
-            updated_by_user_id=actor_user_id if actor_patient_id is None else None,
+            created_by_user_id=actor_user_id,
+            updated_by_user_id=actor_user_id,
             scheduled_start_at=start_at,
             scheduled_end_at=end_at,
             status="scheduled",
@@ -254,8 +257,8 @@ class SessionService:
             tenant_id=tenant_id,
             patient_id=patient.id,
             session_id=clinical_session.id,
-            actor_type="patient" if actor_patient_id is not None else "psychologist",
-            actor_id=actor_patient_id or actor_user_id,
+            actor_type="psychologist",
+            actor_id=actor_user_id,
             event_type="session_created",
             payload={
                 "scheduled_start_at": start_at.isoformat(),
@@ -265,8 +268,6 @@ class SessionService:
         )
 
         self.schedule_reminders_for_session(db, session=clinical_session)
-        if changes_published_slots(db, clinical_session, None):
-            invalidate_slots(db, tenant_id)
         confirmation_link = f"{patient_sessions_base_url.rstrip('/')}#token={confirmation_token}"
         return SessionCreationResult(
             session=clinical_session,
@@ -279,6 +280,7 @@ class SessionService:
         db: DBSession,
         *,
         tenant_id: UUID,
+        actor_user_id: UUID,
         view: AgendaView,
         reference_date: date,
         tz: tzinfo = UTC,
@@ -286,9 +288,11 @@ class SessionService:
         start_at, end_at = _range_from_view(view, reference_date, tz)
         query: Select[tuple[ClinicalSession]] = select(ClinicalSession).where(
             ClinicalSession.tenant_id == tenant_id,
+            ClinicalSession.psychologist.has(Psychologist.user_id == actor_user_id),
             ClinicalSession.scheduled_start_at >= start_at,
             ClinicalSession.scheduled_start_at < end_at,
         )
+        query = query.options(joinedload(ClinicalSession.patient).load_only(Patient.full_name))
         query = query.order_by(ClinicalSession.scheduled_start_at.asc())
         return list(db.scalars(query).all())
 
@@ -300,16 +304,12 @@ class SessionService:
         actor_user_id: UUID,
         session_id: UUID,
         payload: SessionActionRequest,
-        actor_patient_id: UUID | None = None,
     ) -> ClinicalSession:
         query = select(ClinicalSession).where(
             ClinicalSession.tenant_id == tenant_id,
             ClinicalSession.id == session_id,
         )
-        if actor_patient_id is not None:
-            query = query.where(ClinicalSession.patient_id == actor_patient_id)
-            if payload.action not in {"reschedule", "cancel", "confirm"}:
-                raise SessionServiceError(status_code=403, detail="Ação não permitida.")
+        query = query.where(ClinicalSession.psychologist.has(Psychologist.user_id == actor_user_id))
         if payload.action == "reschedule":
             if payload.scheduled_start_at is None or payload.scheduled_end_at is None:
                 raise SessionServiceError(
@@ -345,17 +345,24 @@ class SessionService:
         if clinical_session.status in TERMINAL_STATUSES:
             raise SessionServiceError(status_code=409, detail="A consulta já foi encerrada.")
 
-        actor_type = "patient" if actor_patient_id is not None else "psychologist"
         event_payload: dict[str, object] = {}
-        previous = (clinical_session.scheduled_start_at, clinical_session.scheduled_end_at)
         if payload.action == "confirm":
+            if clinical_session.patient_response == "declined":
+                raise SessionServiceError(
+                    status_code=409,
+                    detail="O paciente recusou este horário. Reagende ou cancele a consulta.",
+                )
             if clinical_session.status == "confirmed":
                 raise SessionServiceError(status_code=409, detail="Consulta já confirmada.")
             clinical_session.status = "confirmed"
             clinical_session.confirmed_at = _utcnow()
-            clinical_session.confirmed_by = actor_type
-            event_type = f"session_confirmed_by_{actor_type}"
+            clinical_session.confirmed_by = "psychologist"
+            event_type = "session_confirmed_by_psychologist"
         elif payload.action == "reschedule":
+            if start_at <= _utcnow() or clinical_session.scheduled_start_at <= _utcnow():
+                raise SessionServiceError(
+                    status_code=409, detail="Reagende apenas consultas futuras."
+                )
             old_start_at = clinical_session.scheduled_start_at
             old_end_at = clinical_session.scheduled_end_at
             if old_start_at == start_at and old_end_at == end_at:
@@ -366,6 +373,11 @@ class SessionService:
             clinical_session.rescheduled_at = _utcnow()
             clinical_session.confirmed_by = None
             clinical_session.confirmed_at = None
+            clinical_session.patient_response = None
+            clinical_session.patient_responded_at = None
+            clinical_session.patient_observation = None
+            # Old links refer to the previous proposal, even when the window later repeats.
+            clinical_session.confirmation_token_hash = _hash_token(secrets.token_urlsafe(32))
             clinical_session.confirmation_token_expires_at = max(
                 end_at + timedelta(days=30), _utcnow() + timedelta(days=2)
             )
@@ -388,31 +400,25 @@ class SessionService:
             clinical_session.cancellation_reason = reason
             event_type = "session_canceled"
             event_payload = {"reason": reason}
-        elif payload.action == "no_show":
+        else:
             if clinical_session.scheduled_start_at > _utcnow():
                 raise SessionServiceError(status_code=409, detail="Consulta ainda não iniciada.")
-            clinical_session.status = "no_show"
-            event_type = "session_no_show"
-        else:
-            clinical_session.status = "completed"
-            event_type = "session_completed"
+            clinical_session.status = "no_show" if payload.action == "no_show" else "completed"
+            event_type = f"session_{clinical_session.status}"
 
-        clinical_session.updated_by_user_id = actor_user_id if actor_patient_id is None else None
+        event_payload["scheduled_start_at"] = clinical_session.scheduled_start_at.isoformat()
+        clinical_session.updated_by_user_id = actor_user_id
         _flush_appointment(db)
         append_timeline_event(
             db,
             tenant_id=tenant_id,
             patient_id=clinical_session.patient_id,
             session_id=clinical_session.id,
-            actor_type=actor_type,
-            actor_id=actor_patient_id or actor_user_id,
+            actor_type="psychologist",
+            actor_id=actor_user_id,
             event_type=event_type,
             payload=event_payload,
         )
-        if payload.action in {"reschedule", "cancel"} and changes_published_slots(
-            db, clinical_session, previous
-        ):
-            invalidate_slots(db, tenant_id)
         if payload.action != "confirm":
             self.schedule_reminders_for_session(db, session=clinical_session)
         return clinical_session
@@ -462,20 +468,88 @@ class SessionService:
                 detail="Paciente da sessao nao encontrado.",
             )
 
-        sessions = list(
-            db.scalars(
-                select(ClinicalSession)
-                .where(
-                    ClinicalSession.tenant_id == anchor.tenant_id,
-                    ClinicalSession.patient_id == anchor.patient_id,
-                    ClinicalSession.status.in_(
-                        ["scheduled", "rescheduled", "confirmed", "completed", "no_show"]
-                    ),
+        if (
+            anchor.status in TERMINAL_STATUSES
+            or anchor.patient_response == "declined"
+            or anchor.scheduled_start_at <= _utcnow()
+        ):
+            return patient, []
+        return patient, [anchor]
+
+    def reply_to_session(
+        self,
+        db: DBSession,
+        *,
+        visit: ClinicalSession,
+        payload: PatientSessionAction,
+    ) -> str:
+        """Apply one reply under a visit lock. Only the account endpoint accepts private text."""
+        now = _utcnow()
+        if payload.expected_updated_at != visit.updated_at:
+            raise SessionServiceError(
+                status_code=409, detail="A consulta mudou. Atualize a agenda."
+            )
+        if payload.action in {"observe", "justify_absence"} and not payload.text:
+            raise SessionServiceError(status_code=422, detail="Escreva uma mensagem.")
+        if payload.action == "justify_absence":
+            if (
+                visit.status not in {"scheduled", "rescheduled", "confirmed", "no_show"}
+                or visit.scheduled_end_at > now
+                or visit.absence_justified_at is not None
+            ):
+                raise SessionServiceError(
+                    status_code=409, detail="Não é possível justificar esta consulta."
                 )
-                .order_by(ClinicalSession.scheduled_start_at.asc())
-            ).all()
+            visit.absence_justification = payload.text
+            visit.absence_justified_at = now
+            event_type = "session_absence_justified"
+        else:
+            if visit.status in TERMINAL_STATUSES or visit.scheduled_start_at <= now:
+                raise SessionServiceError(status_code=409, detail="Prazo para resposta encerrado.")
+            if payload.action == "observe":
+                event_type = "session_observation_added"
+            else:
+                if visit.patient_response is not None or visit.status not in {
+                    "scheduled",
+                    "rescheduled",
+                }:
+                    raise SessionServiceError(
+                        status_code=409, detail="Esta proposta já foi respondida."
+                    )
+                visit.patient_responded_at = now
+                if payload.action == "confirm":
+                    visit.patient_response = "confirmed"
+                    visit.status = "confirmed"
+                    visit.confirmed_at = now
+                    visit.confirmed_by = "patient"
+                    event_type = "session_confirmed_by_patient"
+                else:
+                    # A refusal never changes the reserved window or its lifecycle state.
+                    visit.patient_response = "declined"
+                    event_type = "session_declined_by_patient"
+                    db.execute(
+                        delete(SessionReminder).where(
+                            SessionReminder.session_id == visit.id,
+                            SessionReminder.status == "queued",
+                        )
+                    )
+            if payload.text:
+                visit.patient_observation = "\n".join(
+                    filter(None, [visit.patient_observation, payload.text])
+                )
+        visit.updated_by_user_id = None
+        _flush_appointment(db)
+        append_timeline_event(
+            db,
+            tenant_id=visit.tenant_id,
+            patient_id=visit.patient_id,
+            session_id=visit.id,
+            actor_type="patient",
+            actor_id=visit.patient_id,
+            event_type=event_type,
+            payload={"scheduled_start_at": visit.scheduled_start_at.isoformat()},
         )
-        return patient, sessions
+        return event_type
 
     def confirm_public_session(
         self,
@@ -489,6 +563,8 @@ class SessionService:
             select(ClinicalSession)
             .where(
                 ClinicalSession.id == session_id,
+                ClinicalSession.id == anchor.id,
+                ClinicalSession.confirmation_token_hash == _hash_token(confirmation_token),
                 ClinicalSession.tenant_id == anchor.tenant_id,
                 ClinicalSession.patient_id == anchor.patient_id,
             )
@@ -500,26 +576,19 @@ class SessionService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Sessao nao encontrada para este paciente.",
             )
-        if clinical_session.status in TERMINAL_STATUSES:
-            raise SessionServiceError(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Sessao nao pode ser confirmada neste estado.",
-            )
-        changed = clinical_session.status != "confirmed"
-        if changed:
-            clinical_session.status = "confirmed"
-            clinical_session.confirmed_at = _utcnow()
-            clinical_session.confirmed_by = "patient"
-            append_timeline_event(
-                db,
-                tenant_id=clinical_session.tenant_id,
-                patient_id=clinical_session.patient_id,
-                session_id=clinical_session.id,
-                actor_type="patient",
-                event_type="session_confirmed_by_patient",
-                payload={},
-            )
-        return clinical_session, changed
+        if (
+            clinical_session.status == "confirmed"
+            and clinical_session.patient_response == "confirmed"
+        ):
+            return clinical_session, False
+        self.reply_to_session(
+            db,
+            visit=clinical_session,
+            payload=PatientSessionAction(
+                action="confirm", expected_updated_at=clinical_session.updated_at
+            ),
+        )
+        return clinical_session, True
 
     def list_session_timeline_events(
         self,
@@ -660,6 +729,7 @@ class SessionService:
                 continue
             if (
                 clinical_session.status in TERMINAL_STATUSES
+                or clinical_session.patient_response == "declined"
                 or clinical_session.scheduled_start_at <= reference
             ):
                 reminder.status = "failed"

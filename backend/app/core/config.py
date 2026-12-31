@@ -19,8 +19,6 @@ class Settings(BaseSettings):
     redis_url: str = "redis://redis:6379/0"
     worker_heartbeat_seconds: int = 20
     worker_enable_session_reminders: bool = False
-    worker_enable_activities_overdue: bool = False
-    worker_enable_activities_dispatch: bool = False
     worker_enable_forms_dispatch: bool = False
     worker_max_jobs_per_cycle: int = 100
     worker_job_claim_timeout_seconds: int = 1
@@ -37,7 +35,6 @@ class Settings(BaseSettings):
     refresh_token_exp_days: int = 15
     patient_invite_base_url: str = "http://127.0.0.1:8090/paciente/convite"
     patient_sessions_base_url: str = "http://127.0.0.1:8090/paciente/sessoes"
-    patient_activities_base_url: str = "http://127.0.0.1:8090/paciente/atividades"
     patient_forms_base_url: str = "http://127.0.0.1:8090/paciente/formularios"
 
     def preview_expired(self) -> bool:
@@ -54,25 +51,27 @@ class Settings(BaseSettings):
         elif self.preview_ends_at is not None:
             raise ValueError("PREVIEW_ENDS_AT exige APP_ENV=preview.")
 
-        if self.app_env.lower() not in {"development", "test", "local"}:
+        local = self.app_env.lower() in {"development", "test", "local"}
+        for origin in self.web_origins:
+            parsed = urlsplit(origin)
+            loopback = parsed.hostname in {"localhost", "127.0.0.1", "::1"}
+            if (
+                (parsed.scheme != "https" and not (local and loopback and parsed.scheme == "http"))
+                or not parsed.hostname
+                or parsed.username is not None
+                or origin != f"{parsed.scheme}://{parsed.netloc}"
+                or len(origin) > 512
+                or "*" in origin
+            ):
+                raise ValueError("Use origens HTTPS explícitas ou HTTP local de teste.")
+        if not local:
             if len(self.jwt_secret_key.encode()) < 32 or self.jwt_algorithm != "HS256":
                 raise ValueError("Configure JWT_SECRET_KEY forte e HS256.")
             if not self.web_origins:
                 raise ValueError("Defina WEB_ORIGINS para a PWA.")
-            for origin in self.web_origins:
-                parsed = urlsplit(origin)
-                if (
-                    parsed.scheme != "https"
-                    or not parsed.hostname
-                    or parsed.username is not None
-                    or origin != f"https://{parsed.netloc}"
-                    or "*" in origin
-                ):
-                    raise ValueError("Use origens HTTPS explícitas.")
             for url in (
                 self.patient_invite_base_url,
                 self.patient_sessions_base_url,
-                self.patient_activities_base_url,
                 self.patient_forms_base_url,
             ):
                 parsed = urlsplit(url)

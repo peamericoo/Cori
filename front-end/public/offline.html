@@ -2,24 +2,63 @@
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="referrer" content="no-referrer" />
-    <meta name="theme-color" content="#123e38" />
-    <title>Cori · Sem conexão</title>
+    <meta name="theme-color" content="#f4f1fa" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <script src="/theme.js"></script>
+    <title>Cori · Não foi possível abrir o Cori</title>
     <style>
-      body { color: #183630; background: #f7f8f4; min-height: 100vh; margin: 0; display: grid; place-items: center; font: 17px/1.6 system-ui, sans-serif; }
-      main { max-width: 26rem; padding: 1.5rem; }
+      html {
+        --paper: var(--initial-paper, #f4f1fa);
+        --action: #554485;
+        color: #251f40;
+        background: var(--paper);
+        color-scheme: light;
+      }
+      html[data-palette="caju"] { --action: #8a3826; color: #421e19; }
+      html[data-palette="mar"] { --action: #155690; color: #142d46; }
+      html[data-theme="dark"] { --action: #d6c4ff; color-scheme: dark; color: #faf6ff; }
+      html[data-theme="dark"][data-palette="caju"] { --action: #ffba96; color: #fff6ec; }
+      html[data-theme="dark"][data-palette="mar"] { --action: #9bd2ff; color: #eff7ff; }
+      html[data-ios-standalone][data-theme="light"] {
+        background: linear-gradient(var(--action) env(safe-area-inset-top, 0px), var(--paper) 0);
+      }
+      body {
+        min-height: 100vh;
+        min-height: 100dvh;
+        margin: 0;
+        display: grid;
+        place-items: center;
+        font: 17px/1.6 system-ui, sans-serif;
+      }
+      main {
+        max-width: 26rem;
+        padding: max(1.5rem, env(safe-area-inset-top, 0px))
+          max(1.5rem, env(safe-area-inset-right, 0px))
+          max(1.5rem, env(safe-area-inset-bottom, 0px))
+          max(1.5rem, env(safe-area-inset-left, 0px));
+      }
+      img { border-radius: 24px; }
       h1 { font: 400 2.4rem/1.12 Georgia, serif; }
-      a { display: inline-block; padding: 12px 20px; background: #0d675c; color: #fff; border-radius: 12px; text-decoration: none; font-weight: 650; }
-      a:focus-visible { outline: 3px solid #dc9b33; outline-offset: 4px; }
-      @media (prefers-color-scheme:dark) { body { background: #102421; color: #f4f5ed; } img { border-radius: 24px; } }
+      a {
+        display: inline-block;
+        padding: 12px 20px;
+        background: var(--action);
+        color: var(--paper);
+        border-radius: 12px;
+        text-decoration: none;
+        font-weight: 650;
+      }
+      a:focus-visible { outline: 3px solid var(--action); outline-offset: 4px; }
     </style>
   </head>
   <body>
     <main>
       <img src="/icons/cori-192.png" width="96" height="96" alt="Cori" />
-      <h1>Sem conexão</h1>
-      <p>Para abrir sua agenda com segurança, conecte-se à internet. Quando voltar, confira suas consultas antes de repetir uma alteração.</p>
+      <h1>Não foi possível abrir o Cori</h1>
+      <p>Tente de novo em instantes. Confira a agenda antes de repetir uma alteração.</p>
       <a href="/">Tentar de novo</a>
     </main>
   </body>

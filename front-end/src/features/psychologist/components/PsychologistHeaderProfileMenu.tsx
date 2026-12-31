@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Icon } from "../../../shared/ui/Icon";
 import { useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { Modal, Platform, Pressable, StatusBar, StyleSheet, Text, View } from "react-native";
@@ -7,8 +7,7 @@ import { useAuthStore } from "../../auth/hooks/useAuthStore";
 import { authStore } from "../../auth/store/authStore";
 import { psychologistRoutes } from "../../navigation/guards";
 import { notificationsStore } from "../../notifications/store/notificationsStore";
-import { useRealtimeStore } from "../../realtime/hooks/useRealtimeStore";
-import { realtimeStore, type RealtimeConnectionStatus } from "../../realtime/store/realtimeStore";
+import { realtimeStore } from "../../realtime/store/realtimeStore";
 import { sessionStore } from "../../session/store/sessionStore";
 
 function buildInitials(fullName: string | null | undefined): string {
@@ -24,23 +23,9 @@ function buildInitials(fullName: string | null | undefined): string {
   return initials.length > 0 ? initials : "DR";
 }
 
-function statusLabel(status: RealtimeConnectionStatus): string {
-  if (status === "connected") {
-    return "Realtime conectado";
-  }
-  if (status === "connecting" || status === "reconnecting") {
-    return "Realtime reconectando";
-  }
-  if (status === "error") {
-    return "Realtime com instabilidade";
-  }
-  return "Realtime offline";
-}
-
 export function PsychologistHeaderProfileMenu() {
   const router = useRouter();
   const profile = useAuthStore((state) => state.profile);
-  const realtimeStatus = useRealtimeStore((state) => state.status);
   const [open, setOpen] = useState(false);
 
   const initials = useMemo(() => buildInitials(profile?.fullName), [profile?.fullName]);
@@ -53,11 +38,6 @@ export function PsychologistHeaderProfileMenu() {
     closeMenu();
     router.push(psychologistRoutes.settings);
   }, [closeMenu, router]);
-
-  const pingRealtime = useCallback(() => {
-    realtimeStore.actions.sendPing();
-    closeMenu();
-  }, [closeMenu]);
 
   const logout = useCallback(async () => {
     closeMenu();
@@ -97,22 +77,15 @@ export function PsychologistHeaderProfileMenu() {
                 <Text numberOfLines={1} style={styles.menuName}>
                   {profile?.fullName?.trim() || "Psicologa"}
                 </Text>
-                <Text numberOfLines={1} style={styles.menuStatus}>
-                  {statusLabel(realtimeStatus)}
-                </Text>
               </View>
             </View>
 
-            <Pressable accessibilityRole="button" onPress={pingRealtime} style={styles.menuItem}>
-              <Ionicons name="flash-outline" size={18} color="#334155" />
-              <Text style={styles.menuItemText}>Ping Realtime</Text>
-            </Pressable>
             <Pressable accessibilityRole="button" onPress={openSettings} style={styles.menuItem}>
-              <Ionicons name="settings-outline" size={18} color="#334155" />
+              <Icon name="settings-outline" size={18} color="#334155" />
               <Text style={styles.menuItemText}>Configuracoes</Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => void logout()} style={styles.menuItemDanger}>
-              <Ionicons name="log-out-outline" size={18} color="#B42318" />
+              <Icon name="log-out-outline" size={18} color="#B42318" />
               <Text style={styles.menuItemDangerText}>Encerrar sessao</Text>
             </Pressable>
           </View>
@@ -202,11 +175,6 @@ const styles = StyleSheet.create({
     color: "#101828",
     fontSize: 13,
     fontWeight: "700",
-  },
-  menuStatus: {
-    color: "#667085",
-    fontSize: 11,
-    fontWeight: "600",
   },
   menuItem: {
     minHeight: 40,

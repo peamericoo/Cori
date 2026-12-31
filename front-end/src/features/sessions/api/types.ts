@@ -1,5 +1,11 @@
 export type AgendaView = "day" | "week" | "month";
-export type SessionStatus = "scheduled" | "confirmed" | "rescheduled" | "canceled" | "completed" | "no_show";
+export type SessionStatus =
+  | "scheduled"
+  | "confirmed"
+  | "rescheduled"
+  | "canceled"
+  | "completed"
+  | "no_show";
 export type SessionLocationMode = "online" | "presential" | "hybrid";
 export type SessionAction = "confirm" | "reschedule" | "cancel" | "complete" | "no_show";
 
@@ -7,7 +13,13 @@ export interface SessionsApiErrorPayload {
   detail?: string;
 }
 
+export type PatientResponse = "confirmed" | "declined" | null;
+
 export interface SessionAgendaItem {
+  patientResponse?: PatientResponse;
+  patientRespondedAt?: string | null;
+  hasPatientObservation?: boolean;
+  absenceJustifiedAt?: string | null;
   id: string;
   patientId: string;
   patientName: string;
@@ -21,6 +33,8 @@ export interface SessionAgendaItem {
 }
 
 export interface SessionDetail extends SessionAgendaItem {
+  patientObservation?: string | null;
+  absenceJustification?: string | null;
   tenantId: string;
   meetingLink: string | null;
   notes: string | null;

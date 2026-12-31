@@ -22,7 +22,7 @@ interface NotificationPreferencesResponseBody {
   id: string | null;
   tenant_id: string;
   patient_id: string | null;
-  event_category: "all" | "sessions" | "activities" | "forms" | "documents" | "notifications" | "app_usage";
+  event_category: "all" | "sessions" | "forms" | "documents" | "notifications" | "app_usage";
   enabled: boolean;
   inbox_enabled: boolean;
   push_enabled: boolean;
@@ -35,7 +35,7 @@ interface NotificationPreferencesResponseBody {
 }
 
 interface NotificationPreferencesRequestBody {
-  event_category?: "all" | "sessions" | "activities" | "forms" | "documents" | "notifications" | "app_usage";
+  event_category?: "all" | "sessions" | "forms" | "documents" | "notifications" | "app_usage";
   enabled: boolean;
   inbox_enabled: boolean;
   push_enabled: boolean;
@@ -50,7 +50,7 @@ interface NotificationDeliveryResponseBody {
   tenant_id: string;
   patient_id: string;
   event_type: string;
-  category: "sessions" | "activities" | "forms" | "documents" | "notifications" | "app_usage";
+  category: "sessions" | "forms" | "documents" | "notifications" | "app_usage";
   category_label?: string;
   title: string;
   body: string;
@@ -75,14 +75,13 @@ interface NotificationDeliveryResponseBody {
 
 interface UnifiedTimelineEventResponseBody {
   id: string;
-  category: "sessions" | "activities" | "forms" | "documents" | "notifications" | "app_usage";
+  category: "sessions" | "forms" | "documents" | "notifications" | "app_usage";
   category_label?: string;
   event_type: string;
   actor_type: string;
   actor_label?: string;
   actor_id: string | null;
   session_id: string | null;
-  activity_id: string | null;
   form_id: string | null;
   notification_delivery_id: string | null;
   payload: Record<string, unknown>;
@@ -222,7 +221,6 @@ function mapTimelineEvent(payload: UnifiedTimelineEventResponseBody): UnifiedTim
     actorLabel: payload.actor_label,
     actorId: payload.actor_id,
     sessionId: payload.session_id,
-    activityId: payload.activity_id,
     formId: payload.form_id,
     notificationDeliveryId: payload.notification_delivery_id,
     payload: payload.payload,
@@ -254,7 +252,7 @@ export interface OfficeNotice {
   id: string;
   patient_id: string | null;
   event_type: string;
-  entity_type: "activity" | "session" | "form" | "document" | "intake";
+  entity_type: "session" | "form" | "document" | "intake";
   entity_id: string;
   created_at: string;
 }

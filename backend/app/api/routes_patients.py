@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import AuthContext, get_auth_context, get_tenant_db
 from app.models import Patient, PatientProfileChange, TimelineEvent
 from app.schemas.patient import (
+    NextSession,
     PatientChangeResponse,
     PatientChangeType,
     PatientContactChannel,
@@ -35,9 +36,10 @@ from app.services.timeline_natural_language import (
 router = APIRouter(prefix="/patients", tags=["patients"])
 
 
-def _to_list_item(patient: Patient) -> PatientListItemResponse:
+def _to_list_item(patient: Patient, upcoming: NextSession | None) -> PatientListItemResponse:
     return PatientListItemResponse(
         id=str(patient.id),
+        next_session=upcoming,
         full_name=patient.full_name,
         preferred_name=patient.preferred_name,
         email=patient.email,
@@ -49,9 +51,10 @@ def _to_list_item(patient: Patient) -> PatientListItemResponse:
     )
 
 
-def _to_detail(patient: Patient) -> PatientDetailResponse:
+def _to_detail(patient: Patient, upcoming: NextSession | None) -> PatientDetailResponse:
     return PatientDetailResponse(
         id=str(patient.id),
+        next_session=upcoming,
         tenant_id=str(patient.tenant_id),
         full_name=patient.full_name,
         preferred_name=patient.preferred_name,
@@ -92,21 +95,37 @@ def _to_change(change: PatientProfileChange) -> PatientChangeResponse:
 
 
 def _to_timeline_event(event: TimelineEvent) -> PatientTimelineEventResponse:
+    # A general timeline never includes reasons, notes, responses or clinical fields.
+    allowed = {
+        "changed_fields",
+        "profile_source",
+        "scheduled_start_at",
+        "scheduled_end_at",
+        "old_start_at",
+        "old_end_at",
+        "new_start_at",
+        "new_end_at",
+        "location_mode",
+        "amount_cents",
+        "paid",
+    }
+    payload = {k: v for k, v in event.payload.items() if k in allowed}
     resolved_category = _resolve_patient_timeline_category(event)
     natural = build_timeline_natural_content(
         category=resolved_category,
         event_type=event.event_type,
         actor_type=event.actor_type,
-        payload=event.payload,
+        payload=payload,
     )
     return PatientTimelineEventResponse(
         id=str(event.id),
+        session_id=str(event.session_id) if event.session_id else None,
         event_type=event.event_type,
         category_label=natural.category_label,
         actor_type=event.actor_type,
         actor_label=natural.actor_label,
         actor_id=str(event.actor_id) if event.actor_id is not None else None,
-        payload=event.payload,
+        payload=payload,
         natural_title=natural.title,
         natural_event_label=natural.event_label,
         natural_detail=natural.detail,
@@ -139,7 +158,7 @@ def create_patient(
     except PatientServiceError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
-    return _to_detail(patient)
+    return _to_detail(patient, None)
 
 
 @router.get("", response_model=list[PatientListItemResponse])
@@ -165,7 +184,13 @@ def list_patients(
         limit=limit,
         offset=offset,
     )
-    return [_to_list_item(patient) for patient in patients]
+    next_sessions = patient_service.next_sessions(
+        db,
+        tenant_id=context.tenant_id,
+        actor_user_id=context.user_id,
+        patient_ids=[patient.id for patient in patients],
+    )
+    return [_to_list_item(patient, next_sessions.get(patient.id)) for patient in patients]
 
 
 @router.get("/{patient_id}", response_model=PatientDetailResponse)
@@ -182,7 +207,10 @@ def get_patient_detail(
     if patient is None:
         raise HTTPException(status_code=404, detail="Paciente nao encontrado.")
 
-    return _to_detail(patient)
+    next_sessions = patient_service.next_sessions(
+        db, tenant_id=context.tenant_id, actor_user_id=context.user_id, patient_ids=[patient.id]
+    )
+    return _to_detail(patient, next_sessions.get(patient.id))
 
 
 @router.put("/{patient_id}", response_model=PatientDetailResponse)
@@ -203,7 +231,10 @@ def update_patient(
     except PatientServiceError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
-    return _to_detail(patient)
+    next_sessions = patient_service.next_sessions(
+        db, tenant_id=context.tenant_id, actor_user_id=context.user_id, patient_ids=[patient.id]
+    )
+    return _to_detail(patient, next_sessions.get(patient.id))
 
 
 @router.delete("/{patient_id}", response_model=PatientDeleteResponse)
@@ -255,6 +286,7 @@ def list_patient_changes(
 @router.get("/{patient_id}/timeline-events", response_model=list[PatientTimelineEventResponse])
 def list_patient_timeline_events(
     patient_id: UUID,
+    offset: int = Query(default=0, ge=0),
     limit: int = Query(default=120, ge=1, le=500),
     context: AuthContext = Depends(get_auth_context),
     db: Session = Depends(get_tenant_db),
@@ -270,6 +302,8 @@ def list_patient_timeline_events(
 
     events = patient_service.list_timeline_events(
         db,
+        offset=offset,
+        actor_user_id=context.user_id,
         tenant_id=context.tenant_id,
         patient_id=patient_id,
         limit=limit,

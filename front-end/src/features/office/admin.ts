@@ -41,16 +41,9 @@ interface SeriesVisit extends Omit<SeriesRequest, "patient_id" | "count"> {
 }
 
 export function officeApi(token: string) {
-  async function request(
-    path: string,
-    method = "GET",
-    payload?: unknown,
-    idempotencyKey?: string,
-    signal?: AbortSignal,
-  ) {
+  async function request(path: string, method = "GET", payload?: unknown, idempotencyKey?: string) {
     const response = await fetch(getApiBaseUrl() + path, {
       method,
-      signal,
       redirect: "error",
       headers: {
         Authorization: "Bearer " + token,
@@ -75,8 +68,6 @@ export function officeApi(token: string) {
     finance: () => json<Payment[]>("/v1/admin/finance"),
     payment: (id: string, amount_cents: number, paid: boolean) =>
       json<Payment>("/v1/admin/finance/" + encodeURIComponent(id), "PUT", { amount_cents, paid }),
-    csv: async (signal?: AbortSignal) =>
-      (await request("/v1/admin/finance.csv", "GET", undefined, undefined, signal)).blob(),
     sessions: () => json<Access[]>("/auth/sessions"),
     revoke: (id: string) =>
       json<{ success: boolean }>("/auth/sessions/" + encodeURIComponent(id), "DELETE"),
@@ -93,4 +84,13 @@ export function paymentTotals(entries: readonly Payment[]) {
     else if (entry.status !== "canceled") outstanding += entry.amount_cents;
   }
   return { received, outstanding };
+}
+
+// Work in cents from input to payload. Comma and dot are decimal separators,
+// never thousands separators.
+export function amountCents(value: string) {
+  const match = /^(\d+)(?:[,.](\d{1,2}))?$/.exec(value.trim());
+  if (!match) return null;
+  const amount = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+  return amount <= 100_000_000 ? amount : null;
 }

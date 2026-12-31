@@ -100,7 +100,9 @@ def create_access_token(
     return token, expires_at
 
 
-def create_refresh_token(*, user_id: UUID, tenant_id: UUID) -> tuple[str, datetime, UUID]:
+def create_refresh_token(
+    *, user_id: UUID, tenant_id: UUID, deadline: datetime | None = None
+) -> tuple[str, datetime, UUID]:
     refresh_jti = uuid4()
     payload, expires_at = _build_payload(
         user_id=user_id,
@@ -109,6 +111,9 @@ def create_refresh_token(*, user_id: UUID, tenant_id: UUID) -> tuple[str, dateti
         expires_delta=timedelta(days=settings.refresh_token_exp_days),
         jti=refresh_jti,
     )
+    if deadline is not None and deadline < expires_at:
+        expires_at = deadline
+        payload["exp"] = int(deadline.timestamp())
     token = jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
     return token, expires_at, refresh_jti
 

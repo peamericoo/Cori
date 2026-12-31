@@ -1,16 +1,15 @@
-import { Ionicons } from "@expo/vector-icons";
-import { memo, useCallback, useMemo, useRef, useState, type ComponentProps } from "react";
+import { Icon, type IconName } from "../../../../shared/ui/Icon";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { typographyContract } from "../../../../shared/ui/typography";
 
-type IoniconName = ComponentProps<typeof Ionicons>["name"];
 
 interface FilterChipItem {
   key: string;
   label: string;
   active: boolean;
-  icon: IoniconName;
+  icon: IconName;
   tintColor: string;
 }
 
@@ -62,9 +61,9 @@ export const PatientTimelineFilterChips = memo(function PatientTimelineFilterChi
           onPress={() => (expanded ? closePanel() : openPanel())}
           style={[styles.filterButton, expanded ? styles.filterButtonActive : null]}
         >
-          <Ionicons name="funnel-outline" size={17} color="#0F766E" />
+          <Icon name="funnel-outline" size={17} color="#0F766E" />
           <Text style={styles.filterButtonText}>Filtros ({selectedCount}/{chips.length})</Text>
-          <Ionicons
+          <Icon
             name={expanded ? "chevron-up-outline" : "chevron-down-outline"}
             size={15}
             color="#0F766E"
@@ -114,7 +113,7 @@ export const PatientTimelineFilterChips = memo(function PatientTimelineFilterChi
                     <Text style={styles.checkAllButtonText}>Check All</Text>
                   </Pressable>
                   <Pressable accessibilityRole="button" onPress={closePanel} style={styles.panelCloseButton}>
-                    <Ionicons name="close" size={16} color="#334155" />
+                    <Icon name="close" size={16} color="#334155" />
                   </Pressable>
                 </View>
               </View>
@@ -128,13 +127,13 @@ export const PatientTimelineFilterChips = memo(function PatientTimelineFilterChi
                 >
                   <View style={styles.optionLeft}>
                     <View style={[styles.optionIconWrap, { backgroundColor: `${chip.tintColor}1A` }]}>
-                      <Ionicons name={chip.icon} size={15} color={chip.tintColor} />
+                      <Icon name={chip.icon} size={15} color={chip.tintColor} />
                     </View>
                     <Text style={styles.optionLabel}>{chip.label}</Text>
                   </View>
 
                   <View style={[styles.checkbox, chip.active ? styles.checkboxActive : null]}>
-                    {chip.active ? <Ionicons name="checkmark" size={13} color="#FFFFFF" /> : null}
+                    {chip.active ? <Icon name="checkmark" size={13} color="#FFFFFF" /> : null}
                   </View>
                 </Pressable>
               ))}

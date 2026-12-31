@@ -1,3 +1,5 @@
+import { ScreenAction } from "../../../features/office/ActionDock.web";
+import { Landscape } from "../../../features/office/Landscape.web";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { PsychologistPatientsScreen } from "../../../features/patients/screens/PsychologistPatientsScreen";
@@ -9,6 +11,7 @@ import type {
 } from "../../../features/patients/api/types";
 import {
   Icon,
+  Dialog,
   Failure,
   Go,
   useResource,
@@ -16,6 +19,10 @@ import {
   useSubmit,
 } from "../../../features/office/ui.web";
 
+import { Presence } from "../../../features/office/Motion.web";
+import { Timeline } from "../../../features/office/Timeline.web";
+import { localTime, dateLabel } from "../../../features/office/dates";
+import { officeApi } from "../../../features/office/admin";
 import { Review, StepForm } from "../../../features/office/Flow.web";
 import "../../../features/office/officeFields.css";
 import "../../../features/patients/directory.css";
@@ -174,7 +181,7 @@ function Contact({ id, close, done }: { id: string; close: () => void; done: () 
           },
         },
       ]}
-      onSubmit={(e) => {
+      onSubmit={(e, dismiss) => {
         e.preventDefault();
         const values = new FormData(e.currentTarget);
         const text = (name: string) => values.get(name)?.toString().trim() || undefined;
@@ -193,7 +200,7 @@ function Contact({ id, close, done }: { id: string; close: () => void; done: () 
         void run(async () => {
           if (data) await api.update(token, id, payload);
           else await api.create(token, payload);
-          done();
+          dismiss(done);
         });
       }}
     />
@@ -228,42 +235,6 @@ function maskedContact(person: PatientListItem) {
     return person.email ? person.email.slice(0, 1) + "•••@•••" : "Sem e-mail";
   const phone = person.phone?.replace(/\D/g, "");
   return phone ? "•••• " + phone.slice(-4) : "Sem telefone";
-}
-
-function History({ id }: { id: string }) {
-  const token = useToken();
-  const changes = {
-    created: "Cadastro criado",
-    updated: "Dados atualizados",
-    overwritten: "Cadastro substituído",
-    archived: "Cadastro arquivado",
-  };
-  const { data, error, retry } = useResource(
-    useCallback(async () => {
-      // Keep the audit trail, never retain the old and new profiles for display.
-      const rows = await api.listChanges(token, id, 10);
-      return rows.map(({ id, changeType, createdAt }) => ({ id, changeType, createdAt }));
-    }, [token, id]),
-    false,
-  );
-  if (error) return <Failure message={error} again={retry} />;
-  if (!data) return <p role="status">Buscando histórico…</p>;
-  if (!data.length) return <p role="status">Nenhuma alteração registrada.</p>;
-  return (
-    <ol className="pd-history" aria-label="Últimas alterações no cadastro">
-      {data.map((row) => (
-        <li key={row.id}>
-          <span>{changes[row.changeType]}</span>
-          <time dateTime={row.createdAt}>
-            {new Date(row.createdAt).toLocaleString("pt-BR", {
-              dateStyle: "short",
-              timeStyle: "short",
-            })}
-          </time>
-        </li>
-      ))}
-    </ol>
-  );
 }
 
 function Archive({
@@ -303,11 +274,11 @@ function Archive({
           help: "Feche esta tela para manter o cadastro ativo.",
         },
       ]}
-      onSubmit={(e) => {
+      onSubmit={(e, dismiss) => {
         e.preventDefault();
         void run(async () => {
           await api.archive(token, person.id);
-          done();
+          dismiss(done);
         });
       }}
     />
@@ -319,160 +290,156 @@ function Card({
   panel,
   show,
   start,
+  tz,
 }: {
   person: PatientListItem;
   panel?: Panel;
   show: (panel?: Panel) => void;
   start: (task: Task) => void;
+  tz?: string;
 }) {
   const id = useId();
   const menu = useRef<HTMLButtonElement>(null);
   const contact = useRef<HTMLButtonElement>(null);
-  const card = useRef<HTMLElement>(null);
   const preferred = person.preferredContactChannel;
-  const tone = person.id.charCodeAt(person.id.length - 1) % 3;
   const nickname = person.preferredName?.trim();
   const edit = () => start({ kind: "edit", id: person.id });
-  const editLabel = "Editar contato de " + person.fullName;
   const history = panel === "history";
   const revealed = panel === "contact";
-  const actions = panel === "actions";
+  const actions = panel === "actions" || history;
+  const visit = person.nextSession;
+  const next = visit && tz && localTime(visit.scheduledStartAt, tz);
   function close() {
     show();
     (revealed ? contact : menu).current?.focus({ preventScroll: true });
   }
-  useEffect(() => {
-    if (!panel) return;
-    card.current?.scrollIntoView({ block: "nearest" });
-    if (history)
-      card.current
-        ?.querySelector<HTMLButtonElement>(".pd-history-back")
-        ?.focus({ preventScroll: true });
-  }, [panel, history]);
+
   return (
     <article
-      ref={card}
       aria-labelledby={id}
       className="pd-card"
       data-open={!!panel}
       onKeyDown={(e) => {
-        if (panel && e.key === "Escape") {
+        if (panel && !history && e.key === "Escape") {
           e.preventDefault();
           close();
         }
       }}
     >
       <div className="pd-person">
-        <span aria-hidden="true" data-tone={tone} className="pd-avatar">
-          {initials(person.fullName)}
-        </span>
-        <div>
-          <strong id={id}>{person.fullName}</strong>
-          {nickname && nickname !== person.fullName && (
-            <span className="pd-nickname">Prefere {nickname}</span>
-          )}
-          <div className="pd-meta">
-            <span>Cadastro ativo</span>
-          </div>
-        </div>
         <button
           className="pd-toggle"
           ref={menu}
           aria-label={"Ações de " + person.fullName}
-          aria-expanded={actions || history}
+          aria-expanded={actions}
           aria-controls={id + "-actions"}
-          onClick={() => (actions || history ? close() : show("actions"))}
+          onClick={() => (actions ? close() : show("actions"))}
         >
-          <Icon name={actions || history ? "close-outline" : "ellipsis-horizontal"} size={23} />
+          <span aria-hidden="true" className="pd-avatar">
+            {initials(person.fullName)}
+          </span>
+          <span className="pd-identity">
+            <strong id={id}>{person.fullName}</strong>
+            {nickname && nickname !== person.fullName && <span>Prefere {nickname}</span>}
+          </span>
+          <span className="pd-next">
+            {next && visit ? (
+              <>
+                <Icon name="calendar-outline" size={15} />
+                <span className="co-sr">Próxima consulta</span>
+                <time dateTime={visit.scheduledStartAt}>
+                  {dateLabel(next.slice(0, 10), { day: "numeric", month: "short" })} ·{" "}
+                  {next.slice(11)}
+                </time>
+                {visit.patientResponse === "declined" && (
+                  <span className="vs-declined">Paciente recusou</span>
+                )}
+              </>
+            ) : (
+              <span>{visit ? "Consulta agendada" : "Sem consulta marcada"}</span>
+            )}
+          </span>
+          <Icon name="chevron-down-outline" size={18} />
+        </button>
+        <button
+          className="pd-contact"
+          ref={contact}
+          aria-expanded={revealed}
+          aria-controls={id + "-contact"}
+          aria-label={(revealed ? "Ocultar contato de " : "Ver contato de ") + person.fullName}
+          onClick={() => (revealed ? close() : show("contact"))}
+        >
+          <Icon
+            name={
+              preferred === "email"
+                ? "mail-outline"
+                : preferred === "whatsapp"
+                  ? "logo-whatsapp"
+                  : "call-outline"
+            }
+            size={18}
+          />
+          <span>{channels[preferred]}</span>
+          <span>{maskedContact(person)}</span>
+          <Icon name={revealed ? "eye-off-outline" : "eye-outline"} size={19} />
         </button>
       </div>
       <div id={id + "-actions"}>
-        {actions && (
-          <div className="pd-menu" role="group" aria-label="Ações do cadastro">
-            <button onClick={edit} aria-label={editLabel}>
-              <Icon name="pencil-outline" />
-              Editar contato
-              <Icon name="chevron-forward-outline" size={16} />
-            </button>
-            <button onClick={() => show("history")}>
-              <Icon name="time-outline" />
-              Histórico
-              <Icon name="chevron-forward-outline" size={16} />
-            </button>
-            <button className="danger" onClick={() => start({ kind: "archive", person })}>
-              <Icon name="archive-outline" />
-              Arquivar contato
-              <Icon name="chevron-forward-outline" size={16} />
-            </button>
-          </div>
-        )}
-        {history && (
-          <div className="pd-audit">
-            <button
-              className="pd-history-back"
-              onClick={() => {
-                show("actions");
-                menu.current?.focus();
-              }}
-            >
-              <Icon name="arrow-back-outline" />
-              Histórico do cadastro
-            </button>
-            <History id={person.id} />
-          </div>
-        )}
+        <Presence show={actions} mode="expand">
+          {actions && (
+            <div className="pd-menu" role="group" aria-label="Ações do cadastro">
+              <button onClick={() => show("history")} aria-haspopup="dialog">
+                <Icon name="time-outline" /> Histórico do paciente
+              </button>
+              <button onClick={edit} aria-label={"Editar contato de " + person.fullName}>
+                <Icon name="pencil-outline" /> Editar contato
+              </button>
+              <button className="danger" onClick={() => start({ kind: "archive", person })}>
+                <Icon name="archive-outline" /> Arquivar contato
+              </button>
+            </div>
+          )}
+        </Presence>
       </div>
-      {!actions && !history && (
-        <>
-          <button
-            className="pd-contact"
-            ref={contact}
-            aria-expanded={revealed}
-            aria-controls={id + "-contact"}
-            aria-describedby={id + "-channel"}
-            aria-label={(revealed ? "Ocultar contato de " : "Ver contato de ") + person.fullName}
-            onClick={() => show(revealed ? undefined : "contact")}
-          >
-            <Icon
-              name={
-                preferred === "email"
-                  ? "mail-outline"
-                  : preferred === "whatsapp"
-                    ? "logo-whatsapp"
-                    : "call-outline"
-              }
-              size={18}
-            />
-            <span id={id + "-channel"}>{channels[preferred]}</span>
-            <span>{revealed ? "Preferencial" : maskedContact(person)}</span>
-            <Icon name={revealed ? "eye-off-outline" : "eye-outline"} size={20} />
-          </button>
-          <div id={id + "-contact"}>
-            {revealed && (
-              <div className="pd-reveal">
-                <dl>
-                  <div>
-                    <dt>Origem</dt>
-                    <dd>{person.profileSource === "intake" ? "Triagem" : "Cadastro manual"}</dd>
-                  </div>
-                  <div>
-                    <dt>Telefone</dt>
-                    <dd>{person.phone || "Não informado"}</dd>
-                  </div>
-                  <div>
-                    <dt>E-mail</dt>
-                    <dd>{person.email || "Não informado"}</dd>
-                  </div>
-                </dl>
-                <button aria-label={editLabel} onClick={edit}>
-                  <Icon name="pencil-outline" />
-                  Editar contato
-                </button>
-              </div>
-            )}
-          </div>
-        </>
-      )}
+      <div id={id + "-contact"}>
+        <Presence show={revealed} mode="expand">
+          {revealed && (
+            <div className="pd-reveal">
+              <dl>
+                <div>
+                  <dt>Telefone</dt>
+                  <dd>{person.phone || "Não informado"}</dd>
+                </div>
+                <div>
+                  <dt>E-mail</dt>
+                  <dd>{person.email || "Não informado"}</dd>
+                </div>
+                <div>
+                  <dt>Origem</dt>
+                  <dd>{person.profileSource === "intake" ? "Triagem" : "Cadastro manual"}</dd>
+                </div>
+              </dl>
+              <button onClick={edit} aria-label={"Editar contato de " + person.fullName}>
+                <Icon name="pencil-outline" /> Editar contato
+              </button>
+            </div>
+          )}
+        </Presence>
+      </div>
+      <Presence show={history} mode="panel">
+        {history && (
+          <Dialog title="Histórico do paciente" close={() => show("actions")}>
+            <div className="pd-timeline">
+              <strong>{person.fullName}</strong>
+              {tz ? (
+                <Timeline scope={{ patientId: person.id }} tz={tz} />
+              ) : (
+                <p role="status">Buscando fuso do consultório…</p>
+              )}
+            </div>
+          </Dialog>
+        )}
+      </Presence>
     </article>
   );
 }
@@ -495,6 +462,10 @@ function Directory() {
     true,
     "directory",
   );
+  const zone = useResource(
+    useCallback(async () => (await officeApi(token).availability()).timezone, [token]),
+    false,
+  );
   const results = useMemo(() => {
     const query = normalize(search);
     const phone = /^[\d+().\s-]+$/.test(query) ? query.replace(/\D/g, "") : "";
@@ -510,6 +481,12 @@ function Directory() {
     if (order === "name") {
       const names = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
       visible.sort((a, b) => names.compare(a.fullName, b.fullName));
+    } else if (order === "next") {
+      visible.sort(
+        (a, b) =>
+          (a.nextSession ? Date.parse(a.nextSession.scheduledStartAt) : Infinity) -
+          (b.nextSession ? Date.parse(b.nextSession.scheduledStartAt) : Infinity),
+      );
     } else visible.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
     return visible;
   }, [data, search, channel, order]);
@@ -558,7 +535,8 @@ function Directory() {
   useEffect(() => {
     if (!open || task) return;
     function away(e: Event) {
-      if (e.target instanceof Element && !e.target.closest(".pd-card")) setOpen(undefined);
+      if (e.target instanceof Element && !e.target.closest(".pd-card[data-open=true]"))
+        setOpen(undefined);
     }
     function hide() {
       if (document.hidden) setOpen(undefined);
@@ -575,15 +553,16 @@ function Directory() {
   const filtered = !!search.trim() || !!channel;
   return (
     <section className="pd-directory">
-      <header>
+      <header className="co-vista">
+        <Landscape scene="directory" />
         <h1>Pacientes</h1>
+      </header>
+      <ScreenAction>
         <button className="co-primary" onClick={create} aria-label="Novo paciente">
           <Icon name="person-add-outline" size={18} />
-          <span>
-            Novo<span> paciente</span>
-          </span>
+          Novo paciente
         </button>
-      </header>
+      </ScreenAction>
       <div role="search" className="pd-search">
         <div>
           <Icon name="search-outline" size={21} />
@@ -646,6 +625,7 @@ function Directory() {
         </button>
       )}
       {error && <Failure message={error} again={retry} />}
+      {zone.error && <Failure message={zone.error} again={zone.retry} />}
       {saved && (
         <p className="co-success" role="status">
           <Icon name="checkmark-circle-outline" />
@@ -656,11 +636,11 @@ function Directory() {
         <>
           <div className="pd-tools">
             <span role="status">
-              {results.length === 1 ? "1 paciente" : results.length + " pacientes"}
+              {results.length === 1 ? "1 paciente ativo" : results.length + " pacientes ativos"}
             </span>
             <label className="pd-sort">
               <Icon name="swap-vertical-outline" size={16} />
-              {order === "name" ? "Nome A–Z" : "Recentes"}
+              {order === "name" ? "Nome A–Z" : order === "next" ? "Próxima consulta" : "Recentes"}
               <Icon name="chevron-down" size={14} />
               <select
                 aria-label="Ordenar pacientes"
@@ -671,6 +651,7 @@ function Directory() {
                 }}
               >
                 <option value="name">Nome A–Z</option>
+                <option value="next">Próxima consulta</option>
                 <option value="updated">Atualizados recentemente</option>
               </select>
             </label>
@@ -695,6 +676,7 @@ function Directory() {
                 <Card
                   key={person.id}
                   person={person}
+                  tz={zone.data}
                   start={start}
                   panel={open?.id === person.id ? open.panel : undefined}
                   show={(panel) => setOpen(panel ? { id: person.id, panel } : undefined)}

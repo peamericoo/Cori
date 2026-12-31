@@ -29,6 +29,7 @@ export function ScreenFadeIn({ children, style }: ScreenFadeInProps) {
       }
     | undefined;
   const canAnimate =
+    typeof document === "undefined" &&
     typeof animatedApi?.Value === "function" &&
     typeof animatedApi?.timing === "function";
   const progressRef = useRef<Animated.Value | null>(

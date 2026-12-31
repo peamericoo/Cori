@@ -1,0 +1,103 @@
+.co.da-choice {
+  display: grid;
+  padding: max(24px, env(safe-area-inset-top)) clamp(16px, 5vw, 40px)
+    max(24px, env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at 85% 0, var(--mint), transparent 66%), var(--paper);
+}
+.da-choice > section {
+  width: min(100%, 420px);
+  min-width: 0;
+  display: grid;
+  margin: auto;
+  gap: 12px;
+}
+.da-choice .co-mark {
+  margin-bottom: 12px;
+}
+.co.da-choice h1 {
+  font-size: clamp(29px, 6.7vw, 39px);
+  margin-bottom: 8px;
+  outline: 0;
+}
+.co.da-choice .da-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: clamp(9px, 3vw, 14px);
+  padding: 17px clamp(11px, 3.8vw, 18px);
+  border-radius: 18px;
+  text-align: start;
+  background: var(--surface);
+  font-size: 16px;
+  box-shadow: var(--shade);
+}
+.co.da-choice .da-option:enabled:hover {
+  border-color: var(--green);
+}
+.co.da-choice .da-option small {
+  display: block;
+  text-transform: none;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: normal;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.co.da-choice [role="alert"],
+.co .da-settings [role="alert"] {
+  color: var(--red);
+  font-size: 14px;
+}
+.co.da-choice .co-quiet {
+  font-size: 16px;
+}
+.co .da-access {
+  min-width: 0;
+}
+.co-office .da-access > summary {
+  display: flex;
+  min-height: 48px;
+  padding: 12px 0;
+  cursor: pointer;
+  list-style: none;
+  gap: 10px;
+  align-items: center;
+  color: var(--green);
+  font-size: 15px;
+  font-weight: 600;
+}
+.co-office .da-access summary::-webkit-details-marker {
+  display: none;
+}
+.da-access summary .co-icon:last-child {
+  margin-left: auto;
+}
+.da-access[open] summary .co-icon:last-child {
+  transform: rotate(180deg);
+}
+.da-settings,
+.da-settings > div,
+.da-row {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.da-settings {
+  padding: 4px 0 16px;
+}
+.da-settings > div + div,
+.da-row {
+  border-top: 1px solid var(--stroke);
+  margin-top: 8px;
+  padding-top: 12px;
+}
+.da-settings button {
+  justify-self: start;
+  max-width: 100%;
+}
+.da-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

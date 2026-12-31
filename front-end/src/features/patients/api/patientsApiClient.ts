@@ -1,6 +1,7 @@
 import { getApiBaseUrl } from "../../../shared/config/env";
 import type {
   ListPatientsOptions,
+  NextSession,
   PatientArchiveResult,
   PatientChange,
   PatientCreatePayload,
@@ -22,7 +23,15 @@ export class PatientsApiError extends Error {
   }
 }
 
+interface NextSessionBody {
+  id: string;
+  scheduled_start_at: string;
+  status: NextSession["status"];
+  patient_response: NextSession["patientResponse"];
+}
+
 interface PatientListItemResponseBody {
+  next_session?: NextSessionBody | null;
   id: string;
   full_name: string;
   preferred_name: string | null;
@@ -35,6 +44,7 @@ interface PatientListItemResponseBody {
 }
 
 interface PatientDetailResponseBody {
+  next_session?: NextSessionBody | null;
   id: string;
   tenant_id: string;
   full_name: string;
@@ -84,6 +94,7 @@ interface PatientChangeResponseBody {
 }
 
 interface PatientTimelineEventResponseBody {
+  session_id?: string | null;
   id: string;
   event_type: string;
   category_label?: string;
@@ -116,7 +127,7 @@ interface PatientOverviewKpiComparisonResponseBody {
 }
 
 interface PatientOverviewKpiCardResponseBody {
-  key: "completed_sessions" | "upcoming_sessions" | "assigned_activities" | "patient_journey_days";
+  key: "completed_sessions" | "upcoming_sessions" | "patient_journey_days";
   unit: "count";
   current_value: number | null;
   window_start_at: string;
@@ -147,6 +158,7 @@ export interface PatientsApiClient {
     accessToken: string,
     patientId: string,
     limit?: number,
+    offset?: number,
   ) => Promise<PatientTimelineEvent[]>;
   getOverviewKpis?: (
     accessToken: string,
@@ -179,16 +191,31 @@ async function requestJson<TResponse>(
 
   if (!response.ok) {
     const payload = (parsedBody ?? {}) as PatientsApiErrorPayload;
-    throw new PatientsApiError(payload.detail ?? "Falha na requisicao de pacientes.", response.status);
+    throw new PatientsApiError(
+      payload.detail ?? "Falha na requisicao de pacientes.",
+      response.status,
+    );
   }
 
   return parsedBody as TResponse;
+}
+
+function mapNextSession(visit?: NextSessionBody | null): NextSession | null {
+  return visit
+    ? {
+        id: visit.id,
+        scheduledStartAt: visit.scheduled_start_at,
+        status: visit.status,
+        patientResponse: visit.patient_response,
+      }
+    : null;
 }
 
 function mapListItem(payload: PatientListItemResponseBody): PatientListItem {
   return {
     id: payload.id,
     fullName: payload.full_name,
+    nextSession: mapNextSession(payload.next_session),
     preferredName: payload.preferred_name,
     email: payload.email,
     phone: payload.phone,
@@ -204,6 +231,7 @@ function mapPatientDetail(payload: PatientDetailResponseBody): PatientDetail {
     id: payload.id,
     tenantId: payload.tenant_id,
     fullName: payload.full_name,
+    nextSession: mapNextSession(payload.next_session),
     preferredName: payload.preferred_name,
     email: payload.email,
     phone: payload.phone,
@@ -273,6 +301,7 @@ function mapTimelineEvent(payload: PatientTimelineEventResponseBody): PatientTim
   return {
     id: payload.id,
     eventType: payload.event_type,
+    sessionId: payload.session_id,
     categoryLabel: payload.category_label,
     actorType: payload.actor_type,
     actorLabel: payload.actor_label,
@@ -367,13 +396,18 @@ export function createPatientsApiClient(
     },
 
     async create(accessToken: string, payload: PatientCreatePayload): Promise<PatientDetail> {
-      const response = await requestJson<PatientDetailResponseBody>(fetchImpl, baseUrl, "/patients", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
+      const response = await requestJson<PatientDetailResponseBody>(
+        fetchImpl,
+        baseUrl,
+        "/patients",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify(mapCreatePayload(payload)),
         },
-        body: JSON.stringify(mapCreatePayload(payload)),
-      });
+      );
       return mapPatientDetail(response);
     },
 
@@ -450,11 +484,12 @@ export function createPatientsApiClient(
       accessToken: string,
       patientId: string,
       limit = 120,
+      offset = 0,
     ): Promise<PatientTimelineEvent[]> {
       const response = await requestJson<PatientTimelineEventResponseBody[]>(
         fetchImpl,
         baseUrl,
-        `/patients/${patientId}/timeline-events?limit=${limit}`,
+        `/patients/${patientId}/timeline-events?limit=${limit}${offset ? "&offset=" + offset : ""}`,
         {
           method: "GET",
           headers: {

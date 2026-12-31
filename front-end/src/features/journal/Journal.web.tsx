@@ -1,3 +1,5 @@
+import { useCascade } from "../office/Cascade.web";
+import { AppBar } from "../office/Navigation.web";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cue } from "../sounds/cues";
 import { Info } from "../office/Flow.web";
@@ -176,6 +178,7 @@ export function Journal({ owner, token, initialMood, leave }: Props) {
   const [mode, setMode] = useState<Mode>(
     initialMood === undefined ? (temporary ? "list" : "lock") : "feel",
   );
+  useCascade(".jr-shell > main", mode);
   const [previous, remember] = useState<Mode>("write");
   const [loading, load] = useState(true);
   const [boxes, setBoxes] = useState<Box[]>([]);
@@ -467,7 +470,7 @@ export function Journal({ owner, token, initialMood, leave }: Props) {
     panel = (
       <>
         <Week entries={rows} />
-        <div className="jr-pair">
+        <div className="jr-pair co-action-group">
           <button onClick={() => start(2)}>
             <Icon name="sunny-outline" />
             Meu humor
@@ -555,7 +558,7 @@ export function Journal({ owner, token, initialMood, leave }: Props) {
         <>
           <Summary page={current} />
           {!current.archived && (
-            <div className="jr-pair">
+            <div className="jr-pair co-action-group">
               <button
                 onClick={() =>
                   persist(
@@ -663,7 +666,7 @@ export function Journal({ owner, token, initialMood, leave }: Props) {
   const help = mode === "lock" && current ? "Proteja seu registro" : titles[mode];
   return (
     <div className="co jr-shell">
-      <header>
+      <AppBar>
         <button
           disabled={busy || listening}
           onClick={back}
@@ -683,10 +686,9 @@ export function Journal({ owner, token, initialMood, leave }: Props) {
           )}
         </span>
         <ThemeSwitch />
-      </header>
+      </AppBar>
       <main>
         <div className="jr-content">
-          {(locked || mode === "list" || mode === "feel") && <Landscape compact />}
           {idx >= 0 && (
             <div className="jr-path">
               {steps.map((step, i) => (
@@ -694,9 +696,12 @@ export function Journal({ owner, token, initialMood, leave }: Props) {
               ))}
             </div>
           )}
-          <h1 tabIndex={-1} ref={heading}>
-            {help}
-          </h1>
+          <div className="co-vista">
+            {(locked || mode === "list" || mode === "feel") && <Landscape scene="diary" />}
+            <h1 tabIndex={-1} ref={heading}>
+              {help}
+            </h1>
+          </div>
           {temporary && ["list", "review"].includes(mode) && (
             <p className="jr-hint">Os registros somem ao fechar ou trocar de app.</p>
           )}

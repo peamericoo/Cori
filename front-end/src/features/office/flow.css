@@ -17,7 +17,7 @@ button.co-owl-button {
   padding: 0;
   background: linear-gradient(165deg, var(--cream), var(--mint));
   color: var(--ink);
-  box-shadow: 0 3px 12px #23453912;
+  box-shadow: 0 3px 12px #312c4d12;
   cursor: pointer;
 }
 .co-owl-button img {
@@ -25,7 +25,7 @@ button.co-owl-button {
   width: 44px;
   height: 44px;
   object-fit: contain;
-  transition: transform 0.23s ease;
+  transition: transform var(--co-expand) var(--co-ease);
 }
 .co-owl-button:is(:hover, :focus-visible, [aria-expanded="true"]) img {
   transform: translateY(-2px) rotate(6deg) scale(1.06);
@@ -39,26 +39,27 @@ button.co-owl-button {
 }
 .co.co-help {
   z-index: 1210;
-  inset: auto 0 max(12px, env(safe-area-inset-bottom)) 0;
+  inset: auto var(--co-safe-right) max(12px, var(--co-safe-bottom)) var(--co-safe-left);
   display: grid;
   grid-template-columns: clamp(60px, 19vw, 92px) minmax(0, 1fr);
   align-items: center;
   gap: 6px 14px;
-  width: min(490px, calc(100% - 20px));
+  width: min(490px, calc(100% - var(--co-safe-left) - var(--co-safe-right) - 20px));
   margin: auto;
   max-height: 72dvh;
   height: auto;
   overflow: auto;
   padding: 16px;
   border: 1px solid var(--stroke);
-  border-radius: 28px;
-  box-shadow: 0 14px 56px #0a302431;
+  border-radius: 20px;
+  box-shadow: 0 14px 56px #19183331;
   background: color-mix(in srgb, var(--surface) 95%, transparent);
-  backdrop-filter: blur(18px);
-  animation: co-rise 0.28s cubic-bezier(0.16, 0.8, 0.25, 1);
+  backdrop-filter: blur(8px);
 }
 .co-help > img {
   width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
   align-self: start;
 }
 .co-says {
@@ -79,12 +80,11 @@ button.co-owl-button {
 }
 .co-help-actions button.co-primary {
   padding: 9px 15px;
-  border-radius: 99px;
 }
 .co.co-journey {
-  inset: var(--pan, 0) 0 auto;
-  width: 100%;
-  height: var(--usable, 100dvh);
+  inset: var(--pan, 0) var(--co-safe-right) auto var(--co-safe-left);
+  width: auto;
+  height: min(100dvh, var(--usable, 100dvh));
   overflow: hidden;
   grid-template-rows: minmax(0, 1fr);
   display: grid;
@@ -92,10 +92,9 @@ button.co-owl-button {
   background:
     radial-gradient(ellipse at 10% 0, var(--cream), transparent 53%),
     radial-gradient(ellipse at 99% 80%, var(--mint), transparent 64%), var(--paper);
-  animation: co-rise 0.22s ease-out;
 }
 .co-journey > form {
-  --edge: clamp(18px, 5vw, 32px);
+  --edge: var(--co-edge);
   align-self: stretch;
   display: flex;
   flex-direction: column;
@@ -104,7 +103,7 @@ button.co-owl-button {
   width: min(100%, 560px);
   min-width: 0;
   overflow: hidden;
-  padding: calc(10px + env(safe-area-inset-top)) var(--edge) 0;
+  padding: 0 var(--edge);
 }
 .co-journey-top,
 .co-question-title,
@@ -133,13 +132,13 @@ button.co-owl-button {
   height: 5px;
   background: color-mix(in srgb, var(--ink) 12%, transparent);
   border-radius: 8px;
-  transition: background 0.2s;
+  transition: background-color var(--co-expand);
 }
 .co-progress i[data-done="true"] {
   background: var(--green);
 }
 .co-question {
-  padding: clamp(20px, 3.5svh, 36px) var(--edge) 32px;
+  padding: 0 var(--edge) 32px;
   margin-inline: calc(-1 * var(--edge));
   min-height: 0;
   overflow-y: auto;
@@ -161,9 +160,36 @@ button.co-owl-button {
 .co-answer[hidden] {
   display: none !important;
 }
-.co-answer,
-.co-question-title {
-  animation: co-enter 0.23s ease-out;
+/* The landscape, progress and action row stay in place as the active answer
+   changes. Each title and field group moves as one typographic unit. */
+@media (prefers-reduced-motion: no-preference) {
+  .co-question:not([data-backwards]) {
+    --co-intro: calc(3 * var(--co-stagger));
+  }
+  .co-question[data-backwards="true"] {
+    --co-step-x: -7px;
+  }
+  .co-says .co-fit > div > span,
+  .co-question-title h1,
+  .co-answer:not([hidden]) {
+    animation: co-step var(--co-expand) var(--co-ease) var(--co-intro, 0ms) backwards;
+  }
+  .co-answer:not([hidden]) {
+    animation-delay: calc(var(--co-intro, 0ms) + var(--co-stagger));
+  }
+  .co-flow-actions {
+    animation: co-step var(--co-expand) var(--co-ease) calc(4 * var(--co-stagger)) backwards;
+    --co-step-x: 0px;
+  }
+}
+@keyframes co-step {
+  from {
+    opacity: 0;
+    translate: var(--co-step-x, 7px) 0;
+  }
+}
+.co-says .co-fit > div > span {
+  display: block;
 }
 .co-answer {
   display: grid;
@@ -172,7 +198,7 @@ button.co-owl-button {
 .co-answer :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
   min-height: 56px;
   padding: 14px;
-  border-radius: 16px;
+  border-radius: var(--co-radius);
 }
 .co-answer :is(input, select, textarea):focus {
   outline: 2px solid var(--green);
@@ -185,18 +211,19 @@ button.co-owl-button {
 .co-flow-actions {
   position: relative;
   flex-wrap: nowrap;
+  align-items: stretch;
   z-index: 1;
   justify-content: flex-end;
   gap: 10px;
   margin: 0 calc(-1 * var(--edge));
-  padding: 12px var(--edge) max(16px, env(safe-area-inset-bottom));
+  padding: 12px var(--edge) max(16px, var(--co-safe-bottom));
   border-top: 1px solid color-mix(in srgb, var(--stroke) 65%, transparent);
   background: color-mix(in srgb, var(--surface) 73%, transparent);
-  backdrop-filter: blur(20px);
+  backdrop-filter: blur(8px);
 }
 .co-flow-actions button {
   min-height: 52px;
-  border-radius: 18px;
+  border-radius: var(--co-radius);
 }
 .co-flow-actions button.co-primary {
   flex: 1;
@@ -235,12 +262,6 @@ button.co-owl-button {
   margin: 0;
   font-weight: 600;
 }
-@keyframes co-rise {
-  from {
-    opacity: 0;
-    transform: translateY(24px);
-  }
-}
 @keyframes co-enter {
   from {
     opacity: 0;
@@ -249,11 +270,11 @@ button.co-owl-button {
 }
 @media (min-width: 650px) and (min-height: 600px) {
   .co-journey > form {
-    margin: 4vh 0;
-    border: 1px solid var(--stroke);
-    border-radius: 36px;
+    margin: 0 0 4vh;
+    border-inline: 1px solid var(--stroke);
+    border-radius: 0 0 24px 24px;
     background: var(--paper);
-    box-shadow: 0 20px 72px #213e3514;
+    box-shadow: 0 20px 72px #26223814;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -282,18 +303,37 @@ button.co-owl-button {
 .co-journey .co-flow-actions button.co-primary:disabled {
   opacity: 0.83;
 }
+.co-flow-actions .co-back-slot {
+  display: grid;
+  grid-template-columns: 1fr;
+  margin-inline-end: calc(-1 * var(--co-gap));
+  transition:
+    grid-template-columns var(--co-expand) var(--co-ease),
+    opacity var(--co-micro) var(--co-ease);
+}
+.co-flow-actions .co-back-slot[inert] {
+  grid-template-columns: 0fr;
+  opacity: 0;
+}
+.co-back-slot > div {
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
 .co-journey .co-flow-actions .co-back {
   padding-inline: 12px;
+  margin-inline-end: var(--co-gap);
+  white-space: nowrap;
+  height: 100%;
 }
 .co-journey.co-short > form {
-  padding-top: 3px;
   margin-block: 0;
 }
 .co-journey.co-short .co-panorama {
   display: none;
 }
 .co-journey.co-short .co-question {
-  padding-block: 15px;
+  padding-block: 0 15px;
 }
 .co-journey.co-short .co-question-title {
   margin-bottom: 14px;
@@ -302,7 +342,7 @@ button.co-owl-button {
   font-size: 24px;
 }
 .co-journey.co-short .co-flow-actions {
-  padding-block: 7px;
+  padding-block: 7px max(7px, var(--co-safe-bottom));
 }
 .co-journey.co-short .co-flow-actions button {
   min-height: 44px;
@@ -330,29 +370,17 @@ button.co-owl-button {
   }
 }
 .co dialog[open] {
-  border: 1px solid color-mix(in srgb, var(--surface) 60%, transparent);
-  background: linear-gradient(
-    146deg,
-    var(--surface),
-    color-mix(in srgb, var(--paper) 83%, transparent)
-  );
+  background: var(--surface);
   color: var(--ink);
-  backdrop-filter: blur(26px) saturate(1.2);
-  -webkit-backdrop-filter: blur(26px) saturate(1.2);
-  box-shadow:
-    0 14px 62px #08273222,
-    var(--rim);
-  border-radius: 28px;
+  box-shadow: 0 14px 44px #08273220;
+  overscroll-behavior: contain;
   overflow-x: hidden;
-  animation: co-rise 0.28s cubic-bezier(0.18, 0.7, 0.25, 1);
 }
 .co dialog[open]::backdrop {
-  background: #102b3444;
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
+  background: #102b3466;
 }
 @media (max-width: 600px) {
   .co dialog[open] {
-    margin: auto auto max(10px, env(safe-area-inset-bottom));
+    margin: auto auto max(10px, var(--co-safe-bottom));
   }
 }

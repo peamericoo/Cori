@@ -1,0 +1,47 @@
+/* Animate the intrinsic track. Its inner flow contains margins, borders and
+   wrapped text, including when an ancestor dialog was display:none at mount. */
+[data-presence="expand"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-presence="expand"] > div {
+  display: flow-root;
+  min-height: 0;
+}
+[data-presence="expand"][data-moving] > div {
+  overflow: clip;
+}
+.co-fit > div {
+  display: flow-root;
+}
+
+/* A replacement occupies the old panel's slot, never a second row. */
+.vs-switch {
+  position: relative;
+  outline: none;
+}
+.vs-switch > [data-closing] {
+  position: absolute;
+  inset: 0 0 auto;
+}
+.vs-timeline:has(> .ht-loading) {
+  min-height: var(--vs-slot);
+}
+
+/* Engines that cannot target ::backdrop through WAAPI use native reversal.
+   Only one of these paths ever controls the backdrop. */
+@media (prefers-reduced-motion: no-preference) {
+  dialog[data-native-scrim][open]::backdrop {
+    opacity: 1;
+    transition: opacity var(--co-panel) var(--co-ease);
+  }
+  dialog[data-native-scrim][data-closing]::backdrop {
+    opacity: 0;
+    transition-duration: var(--co-panel-exit);
+  }
+  @starting-style {
+    dialog[data-native-scrim][open]::backdrop {
+      opacity: 0;
+    }
+  }
+}

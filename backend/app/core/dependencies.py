@@ -41,6 +41,24 @@ def get_db() -> Generator[Session, None, None]:
     flush_realtime(db)
 
 
+def has_active_profile(db: Session, account: User) -> bool:
+    if account.patient_id:
+        active = db.scalar(
+            select(Patient.id).where(
+                Patient.id == account.patient_id,
+                Patient.tenant_id == account.tenant_id,
+                Patient.archived_at.is_(None),
+            )
+        )
+    else:
+        active = db.scalar(
+            select(Psychologist.id).where(
+                Psychologist.user_id == account.id, Psychologist.tenant_id == account.tenant_id
+            )
+        )
+    return active is not None
+
+
 def resolve_account(token: str, db: Session) -> AuthContext:
     ctx = build_auth_context(token)
     db.execute(
@@ -61,21 +79,7 @@ def resolve_account(token: str, db: Session) -> AuthContext:
     )
     if account is None:
         raise TokenValidationError("Sessão encerrada.")
-    if account.patient_id:
-        active = db.scalar(
-            select(Patient.id).where(
-                Patient.id == account.patient_id,
-                Patient.tenant_id == ctx.tenant_id,
-                Patient.archived_at.is_(None),
-            )
-        )
-    else:
-        active = db.scalar(
-            select(Psychologist.id).where(
-                Psychologist.user_id == ctx.user_id, Psychologist.tenant_id == ctx.tenant_id
-            )
-        )
-    if not active:
+    if not has_active_profile(db, account):
         raise TokenValidationError("Perfil indisponível.")
     return AuthContext(ctx.user_id, ctx.tenant_id, ctx.session_id, account.patient_id)
 

@@ -5,6 +5,7 @@ export function flight(canvas: HTMLCanvasElement) {
   if (!ctx) return;
   const n = canvas.width;
   const frame = ctx.createImageData(n, n);
+  const pixels = frame.data;
   const z = new Float32Array(n * n);
   const scale = n / 255;
   const smooth = (x: number) => {
@@ -12,7 +13,7 @@ export function flight(canvas: HTMLCanvasElement) {
     return x * x * (3 - 2 * x);
   };
   return (time: number) => {
-    frame.data.fill(0);
+    pixels.fill(0);
     z.fill(-Infinity);
     const relief = smooth((time - 260) / 790);
     const turn =
@@ -79,13 +80,27 @@ export function flight(canvas: HTMLCanvasElement) {
           const i = row * n + col;
           if (oz + dz <= z[i]) continue;
           z[i] = oz + dz;
-          const nx = xx * dx + xy * dy + xz * dz,
-            ny = xy * dx + yy * dy + yz * dz,
-            nz = linear + zz * dz;
-          const norm = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
-          const diffuse = Math.max(0, (-0.49 * nx - 0.62 * ny + 0.61 * nz) * norm);
-          const rim = (1 - nz * norm) ** 3;
-          const shine = Math.max(0, (-0.27 * nx - 0.32 * ny + 0.906 * nz) * norm) ** 12;
+          let gain = 1,
+            light = 0;
+          // The opening silhouette has flat colors. Its projection and
+          // occlusion are identical, but it does not need surface lighting.
+          if (relief) {
+            const nx = xx * dx + xy * dy + xz * dz,
+              ny = xy * dx + yy * dy + yz * dz,
+              nz = linear + zz * dz;
+            const norm = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
+            const diffuse = Math.max(0, (-0.49 * nx - 0.62 * ny + 0.61 * nz) * norm);
+            // Keep the original powers for the 3D shader without per-pixel
+            // calls to Math.pow. These are the hot loops on the main thread.
+            const rimBase = 1 - nz * norm;
+            const rim = rimBase * rimBase * rimBase;
+            const specular = Math.max(0, (-0.27 * nx - 0.32 * ny + 0.906 * nz) * norm);
+            const specular3 = specular * specular * specular;
+            const specular6 = specular3 * specular3;
+            const shine = specular6 * specular6;
+            gain += relief * (0.365 * diffuse - 0.3);
+            light = relief * (rim * 47 + shine * 13);
+          }
           // A single cream heart follows the head surface, even in profile.
           let paint = 0;
           if (color === 0x75886c) {
@@ -94,15 +109,15 @@ export function flight(canvas: HTMLCanvasElement) {
             const ly = dy * u - localX * v;
             const edge = Math.sqrt(Math.max(0, 1 - ((lx - 26) / 34) ** 2));
             const top = -4 - 34 * edge;
-            const bottom = 52 - 0.14 * lx - 0.006 * lx * lx - 18 * (lx / 61) ** 9;
+            const curve = lx / 61;
+            const curve3 = curve * curve * curve;
+            const bottom = 52 - 0.14 * lx - 0.006 * lx * lx - 18 * curve3 * curve3 * curve3;
             paint = smooth(Math.min(ly - top, bottom - ly, 61 - lx, dx * s + dz * c) * 0.65);
           }
-          const gain = 1 + relief * (0.365 * diffuse - 0.3);
-          const light = relief * (rim * 47 + shine * 13);
-          frame.data[4 * i] = (red + paint * 138) * gain + light;
-          frame.data[4 * i + 1] = (green + paint * 93) * gain + light * 0.93;
-          frame.data[4 * i + 2] = (blue + paint * 89) * gain + light * 0.75;
-          frame.data[4 * i + 3] = 255;
+          pixels[4 * i] = (red + paint * 138) * gain + light;
+          pixels[4 * i + 1] = (green + paint * 93) * gain + light * 0.93;
+          pixels[4 * i + 2] = (blue + paint * 89) * gain + light * 0.75;
+          pixels[4 * i + 3] = 255;
         }
       }
     }

@@ -12,19 +12,6 @@ import { Platform, StyleSheet, View } from "react-native";
 
 import { ScreenFadeIn } from "../../../shared/ui/ScreenFadeIn";
 import { shellStyles } from "../../../shared/ui/shellStyles";
-import {
-  createActivitiesApiClient,
-  type ActivitiesApiClient,
-} from "../../activities/api/activitiesApiClient";
-import {
-  createActivityTemplatesApiClient,
-  type ActivityTemplatesApiClient,
-} from "../../activities/api/activityTemplatesApiClient";
-import type {
-  ActivityDetail,
-  ActivityItem,
-  ActivityTemplateListItem,
-} from "../../activities/api/types";
 import { authStore } from "../../auth/store/authStore";
 import { calendarMemory } from "../../office/dates";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
@@ -54,7 +41,6 @@ import {
   type AgendaCalendarEvent,
   type AppleCalendarMode,
   type AppleCalendarScope,
-  type AssignActivityDraft,
   type AssignFormDraft,
   type AssignSessionDraft,
 } from "../components/apple-calendar";
@@ -73,25 +59,20 @@ import type { SessionAgendaItem } from "../api/types";
 
 const sessionsApiClient = createSessionsApiClient();
 const patientsApiClient = createPatientsApiClient();
-const activitiesApiClient = createActivitiesApiClient();
-const activityTemplatesApiClient = createActivityTemplatesApiClient();
 const formsApiClient = createFormsApiClient();
 const formTemplatesApiClient = createFormTemplatesApiClient();
 
 const INITIAL_FLOW_STATUS: Record<AgendaAssignMode, AgendaAssignFlowStatus> = {
   session: "idle",
-  activity: "idle",
   form: "idle",
 };
 
 const INITIAL_FLOW_ERRORS: Partial<Record<AgendaAssignMode, string | null>> = {
   session: null,
-  activity: null,
   form: null,
 };
 
 const REALTIME_REFRESH_EVENTS = new Set<string>([
-  "activity_assigned",
   "form_assigned",
   "session_created",
   "session_confirm",
@@ -108,9 +89,7 @@ const REALTIME_REFRESH_EVENTS = new Set<string>([
 
 interface AgendaScreenCache {
   patients: PatientListItem[];
-  activities: ActivityItem[];
   forms: ClinicalFormListItem[];
-  activityTemplates: ActivityTemplateListItem[];
   formTemplates: FormTemplateListItem[];
   sessionsByMonth: Record<string, SessionAgendaItem[]>;
   scope: AppleCalendarScope;
@@ -141,8 +120,6 @@ function isAgendaRequestAbortedError(error: unknown): boolean {
 
 interface PsychologistAgendaScreenProps {
   apiClient?: SessionsApiClient;
-  activitiesClient?: ActivitiesApiClient;
-  activityTemplatesClient?: ActivityTemplatesApiClient;
   formsClient?: FormsApiClient;
   formTemplatesClient?: FormTemplatesApiClient;
   patientsClient?: PatientsApiClient;
@@ -158,9 +135,6 @@ function sessionColor(status: SessionAgendaItem["status"]): string {
   return "#98A2B3";
 }
 
-function resolveActivityDate(activity: ActivityItem): string {
-  return activity.scheduledSendAt ?? activity.assignedAt ?? activity.dueAt;
-}
 
 function resolveFormDate(form: ClinicalFormListItem): string | null {
   return form.scheduledSendAt ?? form.assignedAt ?? form.submittedAt ?? form.publishedAt;
@@ -208,26 +182,6 @@ function upsertById<TItem extends { id: string }>(items: TItem[], nextItem: TIte
   return nextItems;
 }
 
-function mapActivityDetailToItem(detail: ActivityDetail): ActivityItem {
-  return {
-    id: detail.id,
-    patientId: detail.patientId,
-    patientName: detail.patientName,
-    psychologistId: detail.psychologistId,
-    sourceTemplateId: detail.sourceTemplateId ?? null,
-    activityType: detail.activityType,
-    status: detail.status,
-    title: detail.title,
-    dueAt: detail.dueAt,
-    scheduledSendAt: detail.scheduledSendAt ?? null,
-    assignedAt: detail.assignedAt,
-    overdueAt: detail.overdueAt,
-    recurrenceRule: detail.recurrenceRule,
-    recurrenceInterval: detail.recurrenceInterval,
-    recurrenceEndAt: detail.recurrenceEndAt,
-    executionElapsedSeconds: detail.executionElapsedSeconds,
-  };
-}
 
 function mapFormDetailToItem(detail: ClinicalFormDetail): ClinicalFormListItem {
   return {
@@ -271,10 +225,9 @@ function mapBucketsToMap(buckets: EventsByDateBuckets): ReadonlyMap<string, Agen
 
 function buildEventsByDateBuckets(params: {
   sessionsByMonth: Record<string, SessionAgendaItem[]>;
-  activities: ActivityItem[];
   forms: ClinicalFormListItem[];
 }): EventsByDateBuckets {
-  const { sessionsByMonth, activities, forms } = params;
+  const { sessionsByMonth, forms } = params;
   const buckets: EventsByDateBuckets = {};
 
   for (const monthSessions of Object.values(sessionsByMonth)) {
@@ -297,24 +250,6 @@ function buildEventsByDateBuckets(params: {
     }
   }
 
-  for (const activity of activities) {
-    const eventDate = resolveActivityDate(activity);
-    const event: AgendaCalendarEvent = {
-      id: activity.id,
-      title: activity.title,
-      startsAt: eventDate,
-      endsAt: eventDate,
-      type: "activity",
-      color: activity.status === "scheduled" ? "#C688DD" : "#D89AE8",
-      patientName: activity.patientName,
-    };
-    const dateKey = toDateKeySafe(event.startsAt);
-    if (buckets[dateKey] === undefined) {
-      buckets[dateKey] = [event];
-    } else {
-      buckets[dateKey].push(event);
-    }
-  }
 
   for (const form of forms) {
     const formDate = resolveFormDate(form);
@@ -355,8 +290,6 @@ export function PsychologistAgendaScreen(props: PsychologistAgendaScreenProps) {
 
 function AgendaContent({
   apiClient = sessionsApiClient,
-  activitiesClient = activitiesApiClient,
-  activityTemplatesClient = activityTemplatesApiClient,
   formsClient = formsApiClient,
   formTemplatesClient = formTemplatesApiClient,
   patientsClient = patientsApiClient,
@@ -370,11 +303,7 @@ function AgendaContent({
   const lastHandledRealtimeNotificationIdRef = useRef<string | null>(null);
 
   const [patients, setPatients] = useState<PatientListItem[]>(() => agendaScreenCache?.patients ?? []);
-  const [activities, setActivities] = useState<ActivityItem[]>(() => agendaScreenCache?.activities ?? []);
   const [forms, setForms] = useState<ClinicalFormListItem[]>(() => agendaScreenCache?.forms ?? []);
-  const [activityTemplates, setActivityTemplates] = useState<ActivityTemplateListItem[]>(
-    () => agendaScreenCache?.activityTemplates ?? [],
-  );
   const [formTemplates, setFormTemplates] = useState<FormTemplateListItem[]>(
     () => agendaScreenCache?.formTemplates ?? [],
   );
@@ -418,7 +347,6 @@ function AgendaContent({
     mapBucketsToMap(
       buildEventsByDateBuckets({
         sessionsByMonth: agendaScreenCache?.sessionsByMonth ?? {},
-        activities: agendaScreenCache?.activities ?? [],
         forms: agendaScreenCache?.forms ?? [],
       }),
     ),
@@ -495,7 +423,6 @@ function AgendaContent({
   const computeEventsByDateOnRuntime = useCallback(
     async (
       nextSessionsByMonth: Record<string, SessionAgendaItem[]>,
-      nextActivities: ActivityItem[],
       nextForms: ClinicalFormListItem[],
     ) => {
       // 🚀 PERFORMANCE: agregacao pesada sai do frame atual com defer assíncrono para manter interacao fluida no Expo Go.
@@ -504,7 +431,6 @@ function AgendaContent({
       });
       return buildEventsByDateBuckets({
         sessionsByMonth: nextSessionsByMonth,
-        activities: nextActivities,
         forms: nextForms,
       });
     },
@@ -558,12 +484,11 @@ function AgendaContent({
     const requestId = ++contextLoadRequestIdRef.current;
     setLoadingContext(!contextLoadedRef.current);
     try {
-      const [patientResult, activityResult, formResult] = await Promise.allSettled([
+      const [patientResult, formResult] = await Promise.allSettled([
         patientsClient.list(accessToken, {
           sortBy: "full_name",
           sortOrder: "asc",
         }),
-        activitiesClient.listActivities(accessToken, { limit: 260 }),
         web ? Promise.resolve([]) : formsClient.listForms(accessToken, { limit: 260 }),
       ]);
 
@@ -575,7 +500,6 @@ function AgendaContent({
         // 🚀 PERFORMANCE: atualização de contexto em transição reduz re-render em cascata.
         startTransition(() => {
           setPatients(patientResult.value);
-          setActivities(activityResult.status === "fulfilled" ? activityResult.value : []);
           setForms(formResult.status === "fulfilled" ? formResult.value : []);
           setContextLoaded(true);
         });
@@ -594,7 +518,7 @@ function AgendaContent({
         setLoadingContext(false);
       }
     }
-  }, [accessToken, activitiesClient, formsClient, patientsClient]);
+  }, [accessToken, formsClient, patientsClient]);
 
   const loadAssignTemplates = useCallback(async () => {
     if (accessToken === null) {
@@ -604,8 +528,7 @@ function AgendaContent({
     const requestId = ++templatesLoadRequestIdRef.current;
     setLoadingTemplates(true);
     try {
-      const [activityTemplateResult, formTemplateResult] = await Promise.allSettled([
-        activityTemplatesClient.listTemplates(accessToken, { limit: 200 }),
+      const [formTemplateResult] = await Promise.allSettled([
         web ? Promise.resolve([]) : formTemplatesClient.listTemplates(accessToken, { limit: 200 }),
       ]);
 
@@ -615,17 +538,13 @@ function AgendaContent({
 
       // 🚀 PERFORMANCE: templates aplicados em transição para não competir com frame de interação.
       startTransition(() => {
-        setActivityTemplates(
-          activityTemplateResult.status === "fulfilled" ? activityTemplateResult.value : [],
-        );
         setFormTemplates(formTemplateResult.status === "fulfilled" ? formTemplateResult.value : []);
       });
 
       if (
-        activityTemplateResult.status === "rejected" &&
         formTemplateResult.status === "rejected"
       ) {
-        throw activityTemplateResult.reason;
+        throw formTemplateResult.reason;
       }
     } catch (requestError) {
       if (isAgendaRequestAbortedError(requestError)) {
@@ -641,7 +560,7 @@ function AgendaContent({
         setLoadingTemplates(false);
       }
     }
-  }, [accessToken, activityTemplatesClient, formTemplatesClient]);
+  }, [accessToken, formTemplatesClient]);
 
   const loadVisibleSessions = useCallback(async () => {
     if (accessToken === null) {
@@ -732,9 +651,7 @@ function AgendaContent({
   useEffect(() => {
     cache.latest = {
       patients,
-      activities,
       forms,
-      activityTemplates,
       formTemplates,
       sessionsByMonth,
       scope,
@@ -746,8 +663,6 @@ function AgendaContent({
     };
   }, [
     cache,
-    activities,
-    activityTemplates,
     calendarLoaded,
     contextLoaded,
     focusedMonth,
@@ -764,7 +679,7 @@ function AgendaContent({
     const requestId = ++eventsComputationRequestIdRef.current;
 
     const compute = async () => {
-      const buckets = await computeEventsByDateOnRuntime(sessionsByMonth, activities, forms);
+      const buckets = await computeEventsByDateOnRuntime(sessionsByMonth, forms);
       if (requestId !== eventsComputationRequestIdRef.current || !isMountedRef.current) {
         return;
       }
@@ -776,7 +691,7 @@ function AgendaContent({
     };
 
     void compute();
-  }, [activities, computeEventsByDateOnRuntime, forms, sessionsByMonth]);
+  }, [computeEventsByDateOnRuntime, forms, sessionsByMonth]);
 
   const handleFocusedMonthChange = useCallback(
     (monthDate: Date) => {
@@ -913,10 +828,10 @@ function AgendaContent({
     if (!contextLoadedRef.current) {
       void loadContextData();
     }
-    if (activityTemplates.length === 0 || (!web && formTemplates.length === 0)) {
+    if ((!web && formTemplates.length === 0)) {
       void loadAssignTemplates();
     }
-  }, [activityTemplates.length, formTemplates.length, loadAssignTemplates, loadContextData]);
+  }, [formTemplates.length, loadAssignTemplates, loadContextData]);
 
   const handleRescheduleSessionFromDayView = useCallback(
     async (sessionId: string, nextStartAtIso: string, nextEndAtIso: string): Promise<boolean> => {
@@ -1008,107 +923,6 @@ function AgendaContent({
       }
     },
     [accessToken, apiClient, loadContextData, refreshMonthSessions, updateFlowState],
-  );
-
-  const handleAssignActivity = useCallback(
-    async (draft: AssignActivityDraft) => {
-      if (accessToken === null) {
-        const message = "Sessao expirada. Entre novamente.";
-        updateFlowState("activity", "error", message);
-        return { ok: false, message };
-      }
-
-      const computedDueAt =
-        draft.skipDueDate === true
-          ? new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString()
-          : combineDateAndTime(draft.dueDateKey, draft.dueTime);
-      const dueAt = computedDueAt;
-      if (dueAt === null) {
-        const message = "Prazo invalido para atribuicao da atividade.";
-        updateFlowState("activity", "error", message);
-        return { ok: false, message };
-      }
-
-      const scheduledSendAt =
-        draft.sendMode === "scheduled"
-          ? combineDateAndTime(draft.scheduledDateKey, draft.scheduledTime)
-          : undefined;
-      if (draft.sendMode === "scheduled" && scheduledSendAt === null) {
-        const message = "Envio agendado invalido para atividade.";
-        updateFlowState("activity", "error", message);
-        return { ok: false, message };
-      }
-
-      const additionalNote = draft.additionalNote.trim();
-
-      updateFlowState("activity", "loading");
-      setInfoMessage(null);
-      try {
-        const result = await activityTemplatesClient.assignTemplate(
-          accessToken,
-          draft.templateId,
-          {
-            patientId: draft.patientId,
-            sendMode: draft.sendMode,
-            dueAt,
-            scheduledSendAt: scheduledSendAt ?? undefined,
-            overrides:
-              additionalNote.length > 0
-                ? {
-                    instructions: additionalNote,
-                  }
-                : undefined,
-          },
-          createIdempotencyKey("agenda-activity"),
-        );
-
-        setActivities((current) => upsertById(current, mapActivityDetailToItem(result.activity)));
-        updateFlowState("activity", "success");
-        const message =
-          draft.sendMode === "scheduled"
-            ? "Atividade agendada para envio com sucesso."
-            : "Atividade atribuida com sucesso.";
-        setInfoMessage(message);
-
-        const dueDateKeyToRefresh =
-          draft.skipDueDate === true ? toDateKeyFromIso(dueAt) : draft.dueDateKey;
-        const monthsToRefresh = [dueDateKeyToRefresh];
-        if (draft.sendMode === "scheduled") {
-          monthsToRefresh.push(draft.scheduledDateKey);
-        }
-
-        void Promise.all([refreshMonthsForDateKeys(monthsToRefresh), loadContextData()]).catch(
-          (requestError) => {
-            setErrorMessage(
-              resolveAsyncErrorMessage(requestError, "Falha ao sincronizar dados apos atribuir atividade."),
-            );
-          },
-        );
-
-        return { ok: true, message };
-      } catch (requestError) {
-        const message =
-          requestError instanceof Error ? requestError.message : "Falha ao atribuir atividade.";
-        updateFlowState(
-          "activity",
-          "error",
-          message,
-        );
-        return { ok: false, message };
-      } finally {
-        setFlowStatusByMode((current) => ({
-          ...current,
-          activity: current.activity === "success" ? "success" : "idle",
-        }));
-      }
-    },
-    [
-      accessToken,
-      activityTemplatesClient,
-      loadContextData,
-      refreshMonthsForDateKeys,
-      updateFlowState,
-    ],
   );
 
   const handleAssignForm = useCallback(
@@ -1233,7 +1047,7 @@ function AgendaContent({
       <View style={[shellStyles.viewContainer, styles.container]}>
         <AppleAgendaCalendar
           loading={loading}
-          loadingLabel="Sincronizando agenda..."
+          loadingLabel="Abrindo agenda…"
           statusLabel={statusLabel}
           infoMessage={infoMessage}
           errorMessage={normalizedErrorMessage}
@@ -1256,19 +1070,13 @@ function AgendaContent({
         visible={createSheetVisible}
         selectedDateKey={selectedDateKey}
         patients={patients}
-        activityTemplates={activityTemplates}
         formTemplates={formTemplates}
         loadingTemplates={loadingTemplates}
         flowStatusByMode={flowStatusByMode}
         errorMessageByMode={flowErrorsByMode}
         onClose={() => setCreateSheetVisible(false)}
         onAssignSession={handleAssignSession}
-        onAssignActivity={handleAssignActivity}
         onAssignForm={handleAssignForm}
-        onOpenActivitiesTemplates={() => {
-          setCreateSheetVisible(false);
-          router.push(psychologistRoutes.activities);
-        }}
         onOpenFormTemplates={() => {
           if (web) return;
           setCreateSheetVisible(false);

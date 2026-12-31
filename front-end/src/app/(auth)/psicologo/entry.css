@@ -1,0 +1,117 @@
+.co.co-login .co-entry {
+  gap: 12px;
+  width: min(100%, 382px);
+  align-content: center;
+}
+.co-entry h1:focus {
+  outline: none;
+}
+.co-entry .co-entry-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.co.co-login .co-entry .co-field input {
+  min-height: 54px;
+  font-size: 16px;
+  background-color: var(--surface);
+  border-radius: var(--co-frame-inner);
+}
+.co.co-login .co-entry .co-login-actions {
+  align-items: stretch;
+  gap: var(--co-gap);
+}
+.co.co-login .co-entry .co-login-actions button {
+  margin: 0;
+  height: auto;
+  min-height: 52px;
+  border-radius: var(--co-frame-inner);
+}
+.co.co-login .co-entry .co-login-actions button[aria-label="Voltar"] {
+  width: 52px;
+  padding: 0;
+}
+.co.co-login .co-entry .co-alternatives {
+  justify-self: center;
+  gap: 6px;
+  padding: 8px;
+  font-size: 14px;
+  color: var(--green);
+  font-weight: 600;
+}
+.co-entry-links {
+  display: grid;
+  gap: 0;
+}
+.co .co-entry-links > :is(button:not(.co-quiet), a, .co-entry-guide) {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--stroke);
+  padding: 4px 0;
+  min-height: 50px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  text-align: start;
+  font-weight: 550;
+  line-height: 1.35;
+  gap: 13px;
+}
+.co-entry-links .co-icon {
+  color: var(--green);
+}
+.co .co-entry-links > .co-entry-guide {
+  position: relative;
+  gap: 1px;
+}
+.co .co-entry-guide .co-info {
+  position: static;
+  display: block;
+  width: 32px;
+  margin-left: -9px;
+  margin-right: 8px;
+}
+.co .co-entry-guide .co-owl-button {
+  width: 44px;
+  height: 44px;
+  position: static;
+  background: transparent;
+  box-shadow: none;
+  border: none;
+}
+.co .co-entry-guide .co-owl-button:after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+.co .co-entry-guide .co-owl-button img {
+  width: 32px;
+  height: 32px;
+}
+.co .co-entry-links > .co-quiet {
+  justify-self: center;
+  margin-top: 8px;
+}
+@media (max-width: 850px) {
+  .co.co-login .co-landscape:not(:has(+ .is-activation)):not(:has(+ section .co-error)) {
+    height: clamp(176px, calc(100svh - 288px - env(safe-area-inset-bottom)), 65svh);
+  }
+  .co.co-login
+    .co-landscape:has(+ section .co-entry[data-options="true"]):not(:has(+ section .co-error)) {
+    height: clamp(144px, calc(100svh - 420px - env(safe-area-inset-bottom)), 55svh);
+  }
+  .co.co-login:has(.co-entry) > section {
+    align-items: center;
+    padding-block: 22px max(16px, env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .co .co-entry-links {
+    animation: none;
+  }
+}

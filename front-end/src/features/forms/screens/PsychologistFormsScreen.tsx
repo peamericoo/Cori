@@ -163,7 +163,7 @@ export function PsychologistFormsScreen({
     try {
       await operation();
     } catch {
-      setError("Não foi possível confirmar a ação. Confira a conexão antes de repetir.");
+      setError("Não foi possível confirmar a ação. Confira os dados antes de repetir.");
     } finally {
       lock.current = false;
       setBusy(false);

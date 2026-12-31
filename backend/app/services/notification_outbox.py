@@ -17,7 +17,6 @@ BATCH_SIZE = 100
 PENDING_KEY = "cori.realtime"
 # Keep legacy event labels, never the user-supplied inbox title or body.
 PUBLIC_LABELS = {
-    "activity_assigned": "Nova atividade atribuida",
     "form_assigned": "Novo formulario disponivel",
     "session_confirmed_by_patient": "Paciente confirmou presenca",
 }
@@ -51,7 +50,6 @@ def _message(delivery: NotificationDelivery) -> str:
                 for k in (
                     "source_template_id",
                     "send_mode",
-                    "activity_id",
                     "form_id",
                     "session_id",
                     "entity_type",
@@ -113,35 +111,38 @@ def _publish_batch(*, tenant_id: UUID | None, ids: set[UUID] | None) -> int:
 
 
 def invalidate_availability(db: Session, tenant_id: UUID) -> None:
-    """Ask all current clients to fetch slots after an explicit schedule policy change."""
-    db.info.setdefault("cori.availability", set()).add(tenant_id)
+    """Ask all current clients to refresh the calendar after an explicit schedule policy change."""
+    db.info.setdefault("cori.hints", set()).add(("availability_changed", tenant_id, None))
 
 
-def invalidate_slots(db: Session, tenant_id: UUID) -> None:
-    """One transient change per practice and commit, even for a weekly series."""
-    db.info.setdefault("cori.slots", set()).add(tenant_id)
+def invalidate_finance(db: Session, tenant_id: UUID, owner_id: UUID) -> None:
+    """Refresh only the owner's views. No amount, status, patient or visit on the bus."""
+    db.info.setdefault("cori.hints", set()).add(("finance_changed", tenant_id, owner_id))
 
 
 @event.listens_for(Session, "after_soft_rollback")
 def _discard_changes(db: Session, previous: SessionTransaction) -> None:
     if previous.parent is None:
-        for key in ("cori.availability", "cori.slots", PENDING_KEY):
+        for key in ("cori.hints", PENDING_KEY):
             db.info.pop(key, None)
 
 
 def flush_realtime(db: Session) -> None:
     """Best effort after a successful request commit, without the original connection."""
-    policies = db.info.pop("cori.availability", set())
-    changed_slots = db.info.pop("cori.slots", set())
-    for tenant_id in policies | changed_slots:
-        kind = "availability_changed" if tenant_id in policies else "slots_changed"
+    for kind, tenant_id, owner_id in db.info.pop("cori.hints", set()):
         try:
             publisher.publish(
                 settings.realtime_pubsub_channel,
-                json.dumps({"type": kind, "tenant_id": str(tenant_id)}),
+                json.dumps(
+                    {
+                        "type": kind,
+                        "tenant_id": str(tenant_id),
+                        "owner_id": str(owner_id) if owner_id else None,
+                    }
+                ),
             )
         except Exception as exc:
-            logger.warning("availability_hint_lost error=%s", type(exc).__name__)
+            logger.warning("realtime_hint_lost error=%s", type(exc).__name__)
     for tenant_id, ids in db.info.pop(PENDING_KEY, {}).items():
         try:
             _publish_batch(tenant_id=tenant_id, ids=ids)

@@ -167,7 +167,7 @@ export function PsychologistTriageInvitesScreen({
       await operation();
       await loadQueue();
     } catch {
-      setError("Não foi possível confirmar a ação. Confira a conexão e tente novamente.");
+      setError("Não foi possível confirmar a ação. Confira os dados e tente novamente.");
     } finally {
       lock.current = false;
       setBusy(false);

@@ -8,6 +8,11 @@ export interface Visit extends Slot {
   location_mode: string;
   status: string;
   updated_at: string;
+  patient_response?: "confirmed" | "declined" | null;
+  patient_responded_at?: string | null;
+  patient_observation?: string | null;
+  absence_justified_at?: string | null;
+  absence_justification?: string | null;
 }
 export interface Home {
   patient_id: string;
@@ -15,17 +20,14 @@ export interface Home {
   practice_name: string;
   timezone: string;
   service_modality: string;
-  notice_hours: number;
   sessions: Visit[];
-  slots: Slot[];
   notifications: {
     id: string;
     title: string;
     opened_at: string | null;
-    entity_type?: "session" | "activity" | "form" | null;
+    entity_type?: "session" | "form" | null;
     entity_id?: string | null;
   }[];
-  pending_materials?: { activities: number; forms: number };
   push_enabled: boolean;
 }
 export function format(
@@ -38,16 +40,34 @@ export function format(
 export function clock(iso: string, zone: string) {
   return format(iso, zone, { hour: "2-digit", minute: "2-digit" });
 }
-export function groupSlots(slots: Slot[], timeZone: string) {
-  const day = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone });
-  const groups = new Map<string, Slot[]>();
-  for (const slot of slots) {
-    const key = day.format(new Date(slot.scheduled_start_at));
-    const group = groups.get(key) ?? [];
-    group.push(slot);
-    groups.set(key, group);
-  }
-  return Array.from(groups.values());
+export type PatientAction = "confirm" | "decline" | "observe" | "justify_absence";
+
+const labels: Record<string, string> = {
+  scheduled: "A confirmar",
+  rescheduled: "Novo horário",
+  confirmed: "Confirmada",
+  canceled: "Cancelada",
+  no_show: "Falta registrada",
+  completed: "Realizada",
+};
+export function visitLabel(v: Visit) {
+  if (v.patient_response === "declined" && ["scheduled", "rescheduled"].includes(v.status))
+    return "Horário recusado";
+  return labels[v.status] ?? "Consulta";
+}
+export function patientOptions(v: Visit, now: number): PatientAction[] {
+  const proposed = v.status === "scheduled" || v.status === "rescheduled";
+  const active = proposed || v.status === "confirmed";
+  if (active && Date.parse(v.scheduled_start_at) > now)
+    return proposed && !v.patient_response ? ["confirm", "decline"] : ["observe"];
+  if (
+    (active || v.status === "no_show") &&
+    !v.absence_justified_at &&
+    !v.absence_justification &&
+    Date.parse(v.scheduled_end_at) <= now
+  )
+    return ["justify_absence"];
+  return [];
 }
 export function partition(visits: Visit[], now: number) {
   const future: Visit[] = [],

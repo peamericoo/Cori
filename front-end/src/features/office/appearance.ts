@@ -1,68 +1,70 @@
 export const palettes = [
-  ["mata", "Mata", "#164c45", "#efb678"],
-  ["iris", "Íris", "#504282", "#cfbdf5"],
-  ["caju", "Caju", "#863d2b", "#ffb389"],
+  ["iris", "Íris", "#554485", "#cfbdf5"],
+  ["caju", "Caju", "#8a3826", "#ffb389"],
+  ["mar", "Mar", "#155690", "#9bd2ff"],
 ] as const;
 type Palette = (typeof palettes)[number][0];
 type Mode = "light" | "dark" | "auto";
+type Appearance = { mode: Mode; palette: Palette; dark: boolean };
+
 const media = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
 const callbacks = new Set<() => void>();
-let mode: Mode = "auto";
-let palette: Palette = "mata";
-let snapshot = { mode: mode as Mode, palette: palette as Palette, dark: false };
-function apply() {
-  const dark = mode === "auto" ? Boolean(media?.matches) : mode === "dark";
+const defaultPalette = palettes[0][0];
+let snapshot: Appearance = { mode: "auto", palette: defaultPalette, dark: !!media?.matches };
+
+function apply(mode: Mode, palette: Palette) {
+  const dark = mode === "auto" ? !!media?.matches : mode === "dark";
   snapshot = { mode, palette, dark };
   if (typeof document !== "undefined") {
     const html = document.documentElement;
     html.dataset.theme = dark ? "dark" : "light";
     html.dataset.palette = palette;
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute(
-        "content",
-        getComputedStyle(html).getPropertyValue("--paper").trim() || (dark ? "#122320" : "#faf8f3"),
-      );
+    // Read the resolved palette after the data attributes change, including in standalone mode.
+    const paper = getComputedStyle(html).getPropertyValue("--paper").trim();
+    if (paper) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", paper);
   }
   callbacks.forEach((cb) => cb());
 }
+
 function load() {
+  let mode: Mode = "auto";
+  let palette: Palette = defaultPalette;
   try {
     const saved = localStorage.getItem("cori-theme");
-    mode = saved === "dark" || saved === "light" ? saved : "auto";
-    palette =
-      palettes.find(([value]) => value === localStorage.getItem("cori-palette"))?.[0] ?? "mata";
+    if (saved === "dark" || saved === "light") mode = saved;
+    const stored = localStorage.getItem("cori-palette");
+    palette = palettes.find(([value]) => value === stored)?.[0] ?? defaultPalette;
+    // Migrate retired and invalid choices without resetting an explicit light/dark preference.
+    if (stored !== null && stored !== palette) localStorage.setItem("cori-palette", palette);
   } catch {
-    /* Fall back to the current tab. */
+    // In private browsing the defaults or a successfully read preference still apply.
   }
-  apply();
+  apply(mode, palette);
 }
+
 export const appearance = {
   read: () => snapshot,
   listen(cb: () => void) {
     callbacks.add(cb);
-    return () => {
-      callbacks.delete(cb);
-    };
+    return () => callbacks.delete(cb);
   },
-  change(nextMode: Mode, nextPalette: Palette = palette) {
-    mode = nextMode;
-    palette = nextPalette;
+  change(nextMode: Mode, nextPalette: Palette = snapshot.palette) {
     try {
-      localStorage.setItem("cori-theme", mode);
-      localStorage.setItem("cori-palette", palette);
+      localStorage.setItem("cori-theme", nextMode);
+      localStorage.setItem("cori-palette", nextPalette);
     } catch {
-      /* Browser storage is optional. */
+      // The choice is also usable without browser storage.
     }
-    apply();
+    apply(nextMode, nextPalette);
   },
 };
+
 if (typeof document !== "undefined") {
   load();
   media?.addEventListener?.("change", () => {
-    if (mode === "auto") apply();
+    if (snapshot.mode === "auto") apply("auto", snapshot.palette);
   });
-  window.addEventListener("storage", (e) => {
-    if (e.key === null || e.key === "cori-theme" || e.key === "cori-palette") load();
+  window.addEventListener("storage", (event) => {
+    if (event.key === null || event.key === "cori-theme" || event.key === "cori-palette") load();
   });
 }

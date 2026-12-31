@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Icon } from "../../../../shared/ui/Icon";
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -27,13 +27,13 @@ export const PatientContactBlocks = memo(function PatientContactBlocks({
 
       <View style={styles.gridRow}>
         <View style={[styles.infoCard, styles.channelCard]}>
-          <Ionicons name="chatbubble-outline" size={28} color="#2E7D32" />
+          <Icon name="chatbubble-outline" size={28} color="#2E7D32" />
           <Text style={styles.infoTitle}>Canal Preferido</Text>
           <Text style={styles.infoSubtitle}>{preferredChannel}</Text>
         </View>
 
         <View style={[styles.infoCard, styles.phoneCard]}>
-          <Ionicons name="call-outline" size={28} color="#1D4ED8" />
+          <Icon name="call-outline" size={28} color="#1D4ED8" />
           <Text style={styles.infoTitle}>Telefone Principal</Text>
           <Text style={styles.infoSubtitle}>{primaryPhone}</Text>
         </View>
@@ -42,7 +42,7 @@ export const PatientContactBlocks = memo(function PatientContactBlocks({
       <View style={styles.emergencyCard}>
         <View style={styles.emergencyBody}>
           <View style={styles.emergencyBadgeRow}>
-            <Ionicons name="alert-circle-outline" size={26} color="#DC2626" />
+            <Icon name="alert-circle-outline" size={26} color="#DC2626" />
             <Text style={styles.emergencyBadge}>EMERGENCIA</Text>
           </View>
           <Text style={styles.emergencyName}>{emergencyName}</Text>
@@ -55,7 +55,7 @@ export const PatientContactBlocks = memo(function PatientContactBlocks({
           onPress={onPressEmergencyCall}
           style={[styles.emergencyCallButton, emergencyCallDisabled ? styles.emergencyCallDisabled : null]}
         >
-          <Ionicons name="call-outline" size={30} color="#FFFFFF" />
+          <Icon name="call-outline" size={30} color="#FFFFFF" />
         </Pressable>
       </View>
     </View>

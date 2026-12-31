@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../rust/agenda"
+rustc --version
+cargo --version
+cargo fmt --check
+cargo check --locked
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked
+cargo build --locked
+cargo build --release --locked

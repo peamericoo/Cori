@@ -48,5 +48,6 @@ export function when(wall: string) {
 }
 
 export function zoneName(timezone: string) {
+  if (timezone === "America/Sao_Paulo") return "São Paulo";
   return timezone.replace(/^America\//, "").replaceAll("_", " ");
 }

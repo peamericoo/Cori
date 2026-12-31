@@ -9,10 +9,11 @@
 }
 .co-depth {
   display: block;
+  isolation: isolate;
   position: absolute;
   inset: -22px -11px;
   transform: translate3d(var(--dx, 0), var(--dy, 0), 0);
-  transition: transform 0.36s ease-out;
+  transition: transform var(--co-nav) var(--co-ease);
 }
 .co-depth img {
   position: absolute;
@@ -21,16 +22,15 @@
   height: 100%;
   max-width: none;
   object-fit: cover;
+  object-position: center;
+  z-index: 0;
 }
-.co-depth .co-dissolve {
-  animation: co-dissolve 0.9s ease-in-out forwards;
+/* The incoming photo fades over a fully opaque previous layer. */
+.co-depth img:first-child {
+  z-index: 1;
 }
-@keyframes co-dissolve {
-  to {
-    opacity: 0;
-  }
-}
-.co-landscape > .co-greece:before {
+.co-arrival > .co-greece::before,
+.co-landscape > .co-greece::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -38,7 +38,7 @@
   background: linear-gradient(180deg, #fff1d3cd, #fff1d379 21%, transparent 49%);
 }
 .co-login .co-landscape .co-mark {
-  color: #123f39;
+  color: var(--brand);
   text-shadow: 0 1px 14px #fff5d5;
 }
 .co-greece.co-panorama {
@@ -48,15 +48,8 @@
   mask-image: linear-gradient(transparent, #000 22%, #000 61%, transparent);
   -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 61%, transparent);
 }
-.co-journey .co-greece.co-panorama {
-  margin: -6px calc(-1 * var(--edge)) 0;
-  height: clamp(96px, 21svh, 205px);
-}
-.jr-content > .co-greece.co-panorama {
-  margin-inline: calc(-1 * clamp(16px, 5vw, 28px));
-}
 .co dialog > .co-panorama {
-  margin: -24px -24px 4px;
+  margin: calc(-1 * var(--co-dialog-inset)) calc(-1 * var(--co-dialog-inset)) 4px;
   height: 126px;
   mask-image: linear-gradient(#000 44%, transparent);
   -webkit-mask-image: linear-gradient(#000 44%, transparent);
@@ -64,33 +57,16 @@
 .co dialog h1 {
   font-size: 25px;
 }
-.co .pt-scene > .co-greece {
-  z-index: -1;
-  width: 100%;
-  background: none;
-  mask-image: linear-gradient(90deg, transparent 12%, #0005 49%, #000 84%);
-  -webkit-mask-image: linear-gradient(90deg, transparent 12%, #0005 49%, #000 84%);
-}
-.co .pt-scene > .co-greece:after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(95deg, var(--brand) 0%, transparent 84%);
-}
-.co.pt .pt-scene time,
-.co.pt .pt-scene p {
-  text-shadow: 0 2px 6px #051b2588;
-}
 .co.co-office .co-home > header {
-  min-height: 212px;
+  min-height: var(--co-vista-height);
   border-radius: 0;
   overflow: visible;
   box-shadow: none;
   background: transparent;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: start;
-  padding-inline: 0;
-  gap: 20px;
+  padding: var(--co-heading-inset) 0 0;
+  gap: 14px;
 }
 .co-office .co-home > header .co-greece {
   z-index: -1;
@@ -114,36 +90,26 @@
     0 0 9px var(--paper),
     0 1px 4px var(--paper);
 }
-.co.co-office .co-home > header h1 {
-  font-size: clamp(31px, 8.4vw, 43px);
-}
 .co.co-office .co-home > header p {
   color: var(--ink);
   font-weight: 500;
-}
-.co.co-office .co-home > header .co-primary {
-  min-height: 48px;
-  box-shadow:
-    0 4px 18px #0f272420,
-    var(--rim);
 }
 .co.co-office .co-home .co-metrics {
   margin-top: 7px;
 }
 @media (max-width: 850px) {
-  .co.co-office .co-home > header {
-    min-height: clamp(168px, 23svh, 220px);
-    padding: 16px 6px;
+  :root {
+    --co-vista-height: clamp(106px, 13.6svh, 138px);
   }
   .co-office #office:has(.co-home) {
-    padding: 0 0 calc(24px + env(safe-area-inset-bottom));
+    padding: 0 0 24px;
   }
   .co-office #office > .co-home {
-    padding-inline: 16px;
+    padding-inline: var(--co-edge);
   }
   .co-office #office > .co-home > header {
-    margin-inline: -16px;
-    padding-inline: 22px;
+    margin-inline: calc(-1 * var(--co-edge));
+    padding-inline: var(--co-edge);
   }
   .co-office .co-home > header .co-greece {
     inset: 0 0 -8px;
@@ -154,26 +120,296 @@
     border: 1px solid color-mix(in srgb, var(--stroke) 56%, transparent);
   }
 }
-@media (max-width: 370px) {
-  .co-office #office > .co-home {
-    padding-inline: 10px;
-  }
-  .co-office #office > .co-home > header {
-    margin-inline: -10px;
-    padding-inline: 16px;
-  }
-}
-@media (max-height: 560px) {
-  .co-journey .co-greece.co-panorama {
-    height: 54px;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .co-depth {
     transform: none;
     transition: none;
   }
-  .co-dissolve {
+}
+
+/* Two masks let the panorama disappear into the actual theme without
+   painting over labels or flattening the photograph on the open side. */
+.co .co-vista {
+  --vista-bleed: 0px;
+  position: relative;
+  isolation: isolate;
+  min-height: var(--co-vista-height);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  gap: 9px;
+  margin-block: 0 14px;
+  padding-block: var(--co-heading-inset) 0;
+}
+.co .co-vista > .co-greece {
+  z-index: -1;
+  inset: -6px calc(-1 * var(--vista-bleed)) -16px;
+  background: none;
+  pointer-events: none;
+  --vista-y: linear-gradient(transparent, #000 19%, #000 62%, transparent);
+  mask-image: var(--vista-y);
+  -webkit-mask-image: var(--vista-y);
+}
+.co .co-vista .co-depth {
+  --vista-x: linear-gradient(98deg, transparent 7%, #0001 30%, #0003 48%, #000d 71%, #000 83%);
+  -webkit-mask-image: var(--vista-x);
+  mask-image: var(--vista-x);
+}
+.co .co-vista :is([data-scene="visits"], [data-scene="response"], [data-scene="hours"]) .co-depth {
+  --vista-x: linear-gradient(95deg, transparent 12%, #0001 43%, #0003 60%, #000e 82%);
+}
+.co .co-vista .co-depth img {
+  object-position: 78% 53%;
+}
+.co .co-vista h1,
+.co .co-vista p,
+.co .co-vista .pt-zone {
+  color: var(--ink);
+  text-shadow:
+    0 0 10px var(--paper),
+    0 1px 4px var(--paper);
+  margin: 0;
+}
+.co .co-vista .co-quiet {
+  color: var(--ink);
+  background: var(--glass);
+  border-radius: 50%;
+  box-shadow: var(--rim);
+}
+.co .fin > .co-vista,
+.co .crdesk .crdesk-cover.co-vista {
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.co .crdesk .crdesk-cover.co-vista {
+  display: grid;
+  margin-bottom: 0;
+  justify-content: normal;
+  align-content: start;
+  padding-block: var(--co-heading-inset) 0;
+}
+.co .co-planner > .co-vista .cal-tools {
+  flex-direction: row-reverse;
+  gap: 8px;
+}
+.co.co-office main.co-legacy > .co-vista {
+  flex: none;
+}
+.co.pt .co-vista {
+  --vista-bleed: var(--co-edge);
+  margin: 0;
+  gap: 5px;
+}
+.co.pt .co-vista h1 {
+  max-width: 75%;
+  line-height: 1.1;
+}
+.co.pt .pt-check .co-vista {
+  min-height: auto;
+  padding-bottom: 10px;
+}
+.co.pt .pt-content:has(.pt-hero) {
+  isolation: isolate;
+  position: relative;
+}
+.co.pt .pt-content:has(.pt-hero) .pt-heading {
+  position: static;
+  isolation: auto;
+  min-height: auto;
+  padding-bottom: 1px;
+}
+.co.pt .pt-content:has(.pt-hero) .pt-heading > .co-greece {
+  inset: 0 0 auto;
+  height: clamp(244px, 63vw, 290px);
+}
+.co.pt .pt-content:has(.pt-hero) .co-depth {
+  --vista-x: linear-gradient(95deg, transparent 9%, #0001 35%, #0002 51%, #000b 72%, #000 86%);
+}
+.co.pt .pt-hero .pt-actions button:not(.co-primary) {
+  background: var(--glass);
+}
+@media (max-width: 850px) {
+  .co-office #office:has(> section > .co-vista),
+  .co-office #office:has(.crdesk > .co-vista) {
+    padding-inline: 0;
+  }
+  .co-office #office > section:has(> .co-vista),
+  .co-office #office .crdesk:has(> .co-vista) {
+    padding-inline: var(--co-edge);
+  }
+  .co-office #office > section.co-config {
+    max-width: 100%;
+  }
+  .co-office .co-vista {
+    --vista-bleed: var(--co-edge);
+  }
+}
+@media (max-width: 370px) {
+  .co.pt .co-vista h1 {
+    max-width: 80%;
+  }
+}
+@media (min-width: 650px) {
+  .co .co-vista > .co-greece {
+    max-width: 820px;
+    margin-left: auto;
+  }
+  .co .co-vista .co-depth {
+    --vista-x: linear-gradient(
+      95deg,
+      transparent 5%,
+      #0001 25%,
+      #000b 56%,
+      #000 75%,
+      #000b 91%,
+      transparent 99%
+    );
+  }
+}
+@media (forced-colors: active) {
+  .co .co-greece {
     display: none;
+  }
+}
+
+/* Reserve the same first line for the office, patient, diary and full-screen steps.
+   Longer prompts wrap below it, never shifting the starting point. */
+.co.co-office #office {
+  padding-top: 0;
+}
+.co:is(.pt, .jr-shell) :is(.pt-content, .jr-content) {
+  padding-inline: var(--co-edge);
+}
+.co.co-office .co-home > header,
+.co.co-office .co-vista,
+.co.pt .pt-heading,
+.co.jr-shell .co-vista,
+.co.co-journey .co-vista {
+  align-items: flex-start;
+  padding-top: var(--co-heading-inset);
+  margin-top: 0;
+}
+.co.co-office .fin > header .co-info-line {
+  align-items: flex-start;
+}
+.co.co-office main .co-vista {
+  align-content: start;
+}
+.co.co-office .co-vista .co-info,
+.co.co-office .fin > header > button,
+.co.co-office .crdesk .crdesk-tools {
+  margin-top: calc((var(--co-title-size) * 1.16 - 46px) / 2);
+}
+.co:is(.co-office, .pt, .jr-shell, .co-journey) :is(.co-vista, .co-home > header) h1 {
+  font: 400 var(--co-title-size)/1.16 var(--serif);
+  letter-spacing: -0.03em;
+  margin: 0;
+  padding: 0;
+  align-self: flex-start;
+  overflow-wrap: anywhere;
+}
+.co:not(.co-office) .co-vista > .co-greece {
+  --vista-bleed: var(--co-edge);
+}
+.co.co-journey .co-progress,
+.co.jr-shell .jr-path {
+  position: absolute;
+  top: var(--co-bar);
+  inset-inline: var(--co-edge);
+  margin: 0;
+  z-index: 1;
+}
+.co.jr-shell .jr-content {
+  position: relative;
+}
+.co.jr-shell .jr-path {
+  top: 0;
+}
+.co.jr-shell .co-vista,
+.co.co-journey .co-question-title.co-vista {
+  min-height: 0;
+  padding-bottom: 0;
+  margin-bottom: 0;
+}
+.co.co-journey .co-question-title.co-vista {
+  margin-bottom: 20px;
+}
+.co.jr-shell .co-vista:has(.co-greece),
+.co.co-journey:not(.co-short) .co-question-title.co-vista {
+  min-height: clamp(104px, 15svh, 142px);
+}
+.co.co-journey .co-vista > .co-greece.co-panorama {
+  position: absolute;
+  height: auto;
+  margin: 0;
+}
+.co:is(.co-journey, .jr-shell) .co-vista h1 {
+  width: min(82%, 420px);
+  text-wrap: balance;
+}
+.co:is(.co-journey, .jr-shell) .co-vista .co-depth {
+  --vista-x: linear-gradient(95deg, transparent 15%, #0001 57%, #0004 77%, #000c);
+}
+.co.pt .pt-check {
+  margin-top: 0;
+}
+@media (min-width: 851px) {
+  :root {
+    --co-edge: 28px;
+  }
+  .co.co-office #office {
+    padding-top: var(--co-bar);
+  }
+}
+@media (max-width: 370px) {
+  :root {
+    --co-edge: 10px;
+  }
+}
+@media (max-height: 580px) {
+  .co.co-journey.co-short .co-vista h1 {
+    width: 100%;
+  }
+}
+
+/* Show the horizon between the masks instead of magnifying a portrait to
+   span a desktop monitor. Keep finite image bounds on ultrawide screens. */
+@media (min-width: 851px) {
+  .co-office .co-home > header .co-greece,
+  .co-office .co-vista > .co-greece {
+    left: auto;
+    right: 0;
+    width: min(82%, 750px);
+    mask-image: linear-gradient(transparent, #000 16%, #000 78%, transparent);
+    -webkit-mask-image: linear-gradient(transparent, #000 16%, #000 78%, transparent);
+  }
+  .co-office .co-home > header .co-depth,
+  .co-office .co-vista .co-depth {
+    mask-image: linear-gradient(90deg, transparent, #0001 16%, #000 52%, #000 85%, transparent);
+    -webkit-mask-image: linear-gradient(
+      90deg,
+      transparent,
+      #0001 16%,
+      #000 52%,
+      #000 85%,
+      transparent
+    );
+  }
+  .co-office .co-home > header .co-depth img,
+  .co-office .co-vista .co-depth img {
+    object-position: 70% 50%;
+  }
+}
+
+@media (min-width: 851px) and (max-height: 820px) {
+  .co.pt .pt-page,
+  .co.pt .pt-hero {
+    gap: 10px;
+  }
+  .co.pt .pt-page {
+    margin-top: 8px;
   }
 }

@@ -11,28 +11,19 @@ from sqlalchemy import Select, select, text
 from sqlalchemy.orm import Session
 
 from app.models import (
-    Activity,
-    ActivityTemplate,
     AssignmentIdempotencyKey,
     ClinicalForm,
     FormTemplate,
     Patient,
     Psychologist,
 )
-from app.schemas.activity import ActivityRecurrenceRule
 from app.schemas.template import (
-    ActivityTemplateAssignRequest,
-    ActivityTemplateCreateRequest,
-    ActivityTemplateUpdateRequest,
     FormTemplateAssignRequest,
     FormTemplateCreateRequest,
     FormTemplateUpdateRequest,
 )
 from app.services.form_service import _normalize_sections
 from app.services.timeline_service import append_timeline_event
-
-ACTIVITY_STATUS_SCHEDULED = "scheduled"
-ACTIVITY_STATUS_ASSIGNED = "assigned"
 
 FORM_STATUS_SCHEDULED = "scheduled"
 FORM_STATUS_ASSIGNED = "assigned"
@@ -46,22 +37,9 @@ class TemplateAssignmentServiceError(Exception):
 
 
 @dataclass(frozen=True)
-class ActivityTemplateAssignResult:
-    activity: Activity
-    replayed: bool
-
-
-@dataclass(frozen=True)
 class FormTemplateAssignResult:
     form: ClinicalForm
     replayed: bool
-
-
-@dataclass(frozen=True)
-class ActivitiesDispatchRunResult:
-    processed: int
-    dispatched: int
-    dispatched_activities: list[Activity]
 
 
 def _utcnow() -> datetime:
@@ -115,35 +93,6 @@ def _normalize_send_mode(
     return normalized
 
 
-def _normalize_due_at(value: datetime) -> datetime:
-    return _normalize_datetime(value=value, field_name="due_at")
-
-
-def _normalize_recurrence(
-    *,
-    recurrence_rule: ActivityRecurrenceRule,
-    recurrence_interval: int,
-    recurrence_end_at: datetime | None,
-    due_at: datetime,
-) -> tuple[ActivityRecurrenceRule, int, datetime | None]:
-    if recurrence_rule == "none":
-        return "none", 1, None
-
-    if recurrence_end_at is None:
-        return recurrence_rule, recurrence_interval, None
-
-    normalized_end = _normalize_datetime(
-        value=recurrence_end_at,
-        field_name="recurrence_end_at",
-    )
-    if normalized_end <= due_at:
-        raise TemplateAssignmentServiceError(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="recurrence_end_at deve ser maior que due_at.",
-        )
-    return recurrence_rule, recurrence_interval, normalized_end
-
-
 def _sections_payload(
     sections_payload: list[dict[str, Any]],
 ) -> dict[str, object]:
@@ -155,12 +104,6 @@ def _sections_payload(
 def _json_fingerprint(payload: dict[str, object]) -> str:
     raw = json.dumps(payload, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
-
-
-def _build_activity_token_window(*, due_at: datetime, now: datetime) -> tuple[str, datetime]:
-    expires_at = max(now + timedelta(days=30), due_at + timedelta(days=180))
-    token = secrets.token_urlsafe(32)
-    return token, expires_at
 
 
 class TemplateAssignmentService:
@@ -327,154 +270,6 @@ class TemplateAssignmentService:
             )
         return record, True
 
-    def list_activity_templates(
-        self,
-        db: Session,
-        *,
-        tenant_id: UUID,
-        include_archived: bool,
-        limit: int,
-        offset: int,
-    ) -> list[ActivityTemplate]:
-        query: Select[tuple[ActivityTemplate]] = select(ActivityTemplate).where(
-            ActivityTemplate.tenant_id == tenant_id
-        )
-        if not include_archived:
-            query = query.where(ActivityTemplate.archived_at.is_(None))
-        query = query.order_by(ActivityTemplate.updated_at.desc())
-        query = query.limit(max(1, min(limit, 500))).offset(max(0, offset))
-        return list(db.scalars(query).all())
-
-    def get_activity_template(
-        self,
-        db: Session,
-        *,
-        tenant_id: UUID,
-        template_id: UUID,
-        include_archived: bool = False,
-    ) -> ActivityTemplate | None:
-        query: Select[tuple[ActivityTemplate]] = select(ActivityTemplate).where(
-            ActivityTemplate.tenant_id == tenant_id,
-            ActivityTemplate.id == template_id,
-        )
-        if not include_archived:
-            query = query.where(ActivityTemplate.archived_at.is_(None))
-        return db.scalar(query)
-
-    def create_activity_template(
-        self,
-        db: Session,
-        *,
-        tenant_id: UUID,
-        actor_user_id: UUID,
-        payload: ActivityTemplateCreateRequest,
-    ) -> ActivityTemplate:
-        psychologist = self.get_psychologist_for_user(
-            db,
-            tenant_id=tenant_id,
-            user_id=actor_user_id,
-        )
-
-        document_url = _clean_optional(payload.document_url)
-        if payload.activity_type == "document_reading" and document_url is None:
-            raise TemplateAssignmentServiceError(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Template document_reading exige document_url.",
-            )
-
-        template = ActivityTemplate(
-            tenant_id=tenant_id,
-            psychologist_id=psychologist.id,
-            title=payload.title.strip(),
-            description=_clean_optional(payload.description),
-            instructions=_clean_optional(payload.instructions),
-            document_url=document_url,
-            configuration=payload.configuration or {},
-            activity_type=payload.activity_type,
-        )
-        db.add(template)
-        db.flush()
-        return template
-
-    def update_activity_template(
-        self,
-        db: Session,
-        *,
-        tenant_id: UUID,
-        actor_user_id: UUID,
-        template_id: UUID,
-        payload: ActivityTemplateUpdateRequest,
-    ) -> ActivityTemplate:
-        template = self.get_activity_template(
-            db,
-            tenant_id=tenant_id,
-            template_id=template_id,
-        )
-        if template is None:
-            raise TemplateAssignmentServiceError(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Template de atividade nao encontrado.",
-            )
-
-        self.get_psychologist_for_user(
-            db,
-            tenant_id=tenant_id,
-            user_id=actor_user_id,
-        )
-
-        if payload.title is not None:
-            template.title = payload.title.strip()
-        if payload.description is not None:
-            template.description = _clean_optional(payload.description)
-        if payload.instructions is not None:
-            template.instructions = _clean_optional(payload.instructions)
-        if payload.document_url is not None:
-            template.document_url = _clean_optional(payload.document_url)
-        if payload.configuration is not None:
-            template.configuration = payload.configuration
-        if payload.activity_type is not None:
-            template.activity_type = payload.activity_type
-
-        if (
-            template.activity_type == "document_reading"
-            and _clean_optional(template.document_url) is None
-        ):
-            raise TemplateAssignmentServiceError(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Template document_reading exige document_url.",
-            )
-        db.flush()
-        return template
-
-    def archive_activity_template(
-        self,
-        db: Session,
-        *,
-        tenant_id: UUID,
-        actor_user_id: UUID,
-        template_id: UUID,
-    ) -> ActivityTemplate:
-        template = self.get_activity_template(
-            db,
-            tenant_id=tenant_id,
-            template_id=template_id,
-        )
-        if template is None:
-            raise TemplateAssignmentServiceError(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Template de atividade nao encontrado.",
-            )
-        self.get_psychologist_for_user(
-            db,
-            tenant_id=tenant_id,
-            user_id=actor_user_id,
-        )
-
-        if template.archived_at is None:
-            template.archived_at = _utcnow()
-            db.flush()
-        return template
-
     def list_form_templates(
         self,
         db: Session,
@@ -602,251 +397,6 @@ class TemplateAssignmentService:
             template.archived_at = _utcnow()
             db.flush()
         return template
-
-    def assign_activity_template(
-        self,
-        db: Session,
-        *,
-        tenant_id: UUID,
-        actor_user_id: UUID,
-        template_id: UUID,
-        payload: ActivityTemplateAssignRequest,
-        idempotency_key: str,
-    ) -> ActivityTemplateAssignResult:
-        template = self.get_activity_template(
-            db,
-            tenant_id=tenant_id,
-            template_id=template_id,
-        )
-        if template is None:
-            raise TemplateAssignmentServiceError(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Template de atividade nao encontrado.",
-            )
-
-        now = _utcnow()
-        scheduled_send_at = _normalize_send_mode(
-            send_mode=payload.send_mode,
-            scheduled_send_at=payload.scheduled_send_at,
-            now=now,
-        )
-
-        due_at = _normalize_due_at(payload.due_at)
-
-        override = payload.overrides
-        recurrence_rule = (
-            override.recurrence_rule if override and override.recurrence_rule else "none"
-        )
-        recurrence_interval = (
-            override.recurrence_interval
-            if override and override.recurrence_interval is not None
-            else 1
-        )
-        recurrence_end_at = override.recurrence_end_at if override else None
-        recurrence_rule, recurrence_interval, recurrence_end_at = _normalize_recurrence(
-            recurrence_rule=recurrence_rule,
-            recurrence_interval=recurrence_interval,
-            recurrence_end_at=recurrence_end_at,
-            due_at=due_at,
-        )
-
-        try:
-            patient_id = UUID(payload.patient_id)
-        except ValueError as exc:
-            raise TemplateAssignmentServiceError(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="patient_id invalido.",
-            ) from exc
-
-        patient = self._get_patient_for_tenant(
-            db,
-            tenant_id=tenant_id,
-            patient_id=patient_id,
-        )
-        psychologist = self.get_psychologist_for_user(
-            db,
-            tenant_id=tenant_id,
-            user_id=actor_user_id,
-        )
-
-        title = (
-            override.title.strip() if override and override.title is not None else template.title
-        )
-        description = (
-            _clean_optional(override.description)
-            if override and override.description is not None
-            else template.description
-        )
-        instructions = (
-            _clean_optional(override.instructions)
-            if override and override.instructions is not None
-            else template.instructions
-        )
-        document_url = (
-            _clean_optional(override.document_url)
-            if override and override.document_url is not None
-            else template.document_url
-        )
-        configuration = (
-            override.configuration
-            if override and override.configuration is not None
-            else template.configuration
-        )
-        activity_type = (
-            override.activity_type
-            if override and override.activity_type is not None
-            else template.activity_type
-        )
-
-        if activity_type == "document_reading" and _clean_optional(document_url) is None:
-            raise TemplateAssignmentServiceError(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Atividade document_reading exige document_url.",
-            )
-
-        request_fingerprint = _json_fingerprint(
-            {
-                "template_id": str(template_id),
-                **payload.model_dump(mode="json", exclude_none=True),
-            }
-        )
-        operation = f"activity_template_assign:{template_id}"
-        idempotency_record, is_replay = self._claim_idempotency(
-            db,
-            tenant_id=tenant_id,
-            actor_user_id=actor_user_id,
-            operation=operation,
-            idempotency_key=idempotency_key,
-            request_fingerprint=request_fingerprint,
-            resource_type="activity",
-        )
-
-        if is_replay:
-            if idempotency_record.resource_id is None:
-                raise TemplateAssignmentServiceError(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Atribuicao com esta chave esta em processamento.",
-                )
-            existing = db.scalar(
-                select(Activity).where(
-                    Activity.id == idempotency_record.resource_id,
-                    Activity.tenant_id == tenant_id,
-                )
-            )
-            if existing is None:
-                raise TemplateAssignmentServiceError(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Atribuicao idempotente nao encontrada para replay.",
-                )
-            return ActivityTemplateAssignResult(activity=existing, replayed=True)
-
-        token, expires_at = _build_activity_token_window(due_at=due_at, now=now)
-        final_status = (
-            ACTIVITY_STATUS_ASSIGNED
-            if payload.send_mode == "immediate"
-            else ACTIVITY_STATUS_SCHEDULED
-        )
-
-        activity = Activity(
-            tenant_id=tenant_id,
-            patient_id=patient.id,
-            psychologist_id=psychologist.id,
-            created_by_user_id=actor_user_id,
-            updated_by_user_id=actor_user_id,
-            source_activity_id=None,
-            source_template_id=template.id,
-            activity_type=activity_type,
-            title=title,
-            description=description,
-            instructions=instructions,
-            document_url=document_url,
-            configuration=configuration,
-            status=final_status,
-            due_at=due_at,
-            scheduled_send_at=scheduled_send_at,
-            assigned_at=now,
-            recurrence_rule=recurrence_rule,
-            recurrence_interval=recurrence_interval,
-            recurrence_end_at=recurrence_end_at,
-            execution_elapsed_seconds=0,
-            patient_access_token_hash=_hash_token(token),
-            patient_access_token_expires_at=expires_at,
-        )
-        db.add(activity)
-        db.flush()
-
-        timeline_event_type = "assigned" if payload.send_mode == "immediate" else "scheduled"
-        append_timeline_event(
-            db,
-            tenant_id=tenant_id,
-            patient_id=patient.id,
-            activity_id=activity.id,
-            actor_type="psychologist",
-            actor_id=actor_user_id,
-            event_type=timeline_event_type,
-            payload={
-                "send_mode": payload.send_mode,
-                "scheduled_send_at": scheduled_send_at.isoformat()
-                if scheduled_send_at is not None
-                else None,
-                "source_template_id": str(template.id),
-                "title": activity.title,
-                "due_at": activity.due_at.isoformat(),
-            },
-        )
-
-        idempotency_record.resource_id = activity.id
-        db.flush()
-        return ActivityTemplateAssignResult(activity=activity, replayed=False)
-
-    def dispatch_scheduled_activities(
-        self,
-        db: Session,
-        *,
-        tenant_id: UUID | None = None,
-        now: datetime | None = None,
-    ) -> ActivitiesDispatchRunResult:
-        reference = now or _utcnow()
-        query: Select[tuple[Activity]] = select(Activity).where(
-            Activity.status == ACTIVITY_STATUS_SCHEDULED,
-            Activity.scheduled_send_at.is_not(None),
-            Activity.scheduled_send_at <= reference,
-        )
-        if tenant_id is not None:
-            query = query.where(Activity.tenant_id == tenant_id)
-
-        scheduled = list(db.scalars(query).all())
-        dispatched = 0
-        dispatched_activities: list[Activity] = []
-
-        for activity in scheduled:
-            activity.status = ACTIVITY_STATUS_ASSIGNED
-            activity.assigned_at = reference
-            append_timeline_event(
-                db,
-                tenant_id=activity.tenant_id,
-                patient_id=activity.patient_id,
-                activity_id=activity.id,
-                actor_type="system",
-                event_type="assigned",
-                payload={
-                    "send_mode": "scheduled",
-                    "scheduled_send_at": activity.scheduled_send_at.isoformat()
-                    if activity.scheduled_send_at is not None
-                    else None,
-                    "source_template_id": str(activity.source_template_id)
-                    if activity.source_template_id is not None
-                    else None,
-                },
-            )
-            dispatched += 1
-            dispatched_activities.append(activity)
-
-        return ActivitiesDispatchRunResult(
-            processed=len(scheduled),
-            dispatched=dispatched,
-            dispatched_activities=dispatched_activities,
-        )
 
     def assign_form_template(
         self,

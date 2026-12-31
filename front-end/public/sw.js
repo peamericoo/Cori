@@ -1,7 +1,7 @@
 /* eslint-env serviceworker */
-const STATIC_CACHE = "cori-public-v1";
+const STATIC_CACHE = "cori-public-v2";
 const OFFLINE = "/offline.html";
-const STATIC_FILES = [OFFLINE, "/icons/cori-192.png", "/icons/cori-512.png"];
+const STATIC_FILES = [OFFLINE, "/theme.js", "/icons/cori-192.png", "/icons/cori-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

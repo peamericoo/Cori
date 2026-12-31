@@ -1,6 +1,5 @@
 export type NotificationCategory =
   | "sessions"
-  | "activities"
   | "forms"
   | "documents"
   | "notifications"
@@ -17,7 +16,6 @@ export type NotificationStatus =
 export type NotificationRuleCategory =
   | "all"
   | "sessions"
-  | "activities"
   | "forms"
   | "documents"
   | "notifications"
@@ -87,7 +85,6 @@ export interface UnifiedTimelineEvent {
   actorLabel?: string;
   actorId: string | null;
   sessionId: string | null;
-  activityId: string | null;
   formId: string | null;
   notificationDeliveryId: string | null;
   payload: Record<string, unknown>;
